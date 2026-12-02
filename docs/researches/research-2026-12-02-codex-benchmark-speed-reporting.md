@@ -2,7 +2,7 @@
 title: "Interpreting Speed in Codex Benchmark Reports"
 created-date: 2026-12-02
 modified-date: 2026-12-02
-status: in-progress
+status: completed
 agent: codex
 ---
 
