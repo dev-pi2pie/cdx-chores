@@ -10,7 +10,7 @@ Resolve the terminal reporting concerns in [issue #100](https://github.com/dev-p
 | Phase | Changes and decisions | Checkpoints | Verification | Reviewed range and outcome |
 | --- | --- | --- | --- | --- |
 | 1 | Label both speed columns, simplify the compact footer, and retain the timing notes with spacing before the prompt source. | `f3d5ad6e` | 40 focused tests passed, covering both modes and both selectors. The paired synthetic output check also passed. | `97a4e21c..f3d5ad6e` · No material findings. |
-| 2 | Select the compact comparison layout from the formatted table width and wrap labeled fields at grapheme boundaries. | Pending | 9 renderer, 2 display-width, 23 presentation, and 14 JSON tests passed. The Node build and synthetic PTY probe passed. | Pending |
+| 2 | Select the compact layout from the formatted table width and wrap labeled fields at grapheme boundaries. Add permanent Node CLI coverage for the switch below exact fit. | `a869aad1`, `146c4f8d` | Build and synthetic PTY probe passed on `a869aad1`. On `146c4f8d`, 9 renderer, 2 display-width, 24 presentation, and 14 JSON tests passed. | `f3d5ad6e..a869aad1` · Code review found no maintainability issues. Test review found a missing CLI regression. Re-review of `f3d5ad6e..146c4f8d` confirmed the test fix. |
 
 ## Before and after
 
