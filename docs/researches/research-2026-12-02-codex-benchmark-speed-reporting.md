@@ -1,7 +1,8 @@
 ---
 title: "Interpreting Speed in Codex Benchmark Reports"
 created-date: 2026-12-02
-status: draft
+modified-date: 2026-12-02
+status: in-progress
 agent: codex
 ---
 
@@ -61,6 +62,11 @@ First token (s): 0.23 (2 samples)
 Output tok/s: 80.0
 Turn (s): 1.00
 ```
+
+## Related Plans
+
+- [Implementation plan](../plans/plan-2026-12-02-codex-benchmark-speed-reporting.md)
+- [Implementation record](../plans/jobs/2026-12-02-codex-benchmark-speed-reporting.md)
 
 [^issue]: [GitHub issue #100](https://github.com/dev-pi2pie/cdx-chores/issues/100).
 [^original]: [Original benchmark research and live check](research-2026-11-18-codex-cli-benchmark.md#first-live-check) and [terminal report rationale](research-2026-11-18-codex-cli-benchmark.md#metrics-and-reporting).

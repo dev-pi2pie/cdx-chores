@@ -1,7 +1,7 @@
 ---
 title: "Codex benchmark speed reporting and compact layout"
 created-date: 2026-12-02
-status: draft
+status: active
 agent: codex
 ---
 
@@ -10,6 +10,8 @@ agent: codex
 Resolve [issue #100](https://github.com/dev-pi2pie/cdx-chores/issues/100) by making the requested speed explicit in terminal reports and explaining the serving-tier limitation in the guide. Let the compact comparison switch from a table to labeled blocks when the table would wrap. The fit decision covers the comparison headers and rows. The terminal may wrap prompt source, displayed prompt text, and token totals independently. Preserve trial diagnostics, timing and token calculations, and the JSON report contract, including `servedSpeed: null`.
 
 ## Unified job record
+
+[Implementation record](jobs/2026-12-02-codex-benchmark-speed-reporting.md)
 
 When this plan is adopted, add it to the research's **Related Plans** section. When Phase 1 begins, create one `docs/plans/jobs/YYYY-MM-DD-codex-benchmark-speed-reporting.md` with the actual implementation start date and `in-progress` status. Link this plan, the research, and the issue from the record, and link the record from the plan and research. Use the same record through closeout and capture implementation decisions, changed files, validation commands and outcomes, before/after comparisons, review findings, and any remaining limits.
 
@@ -24,9 +26,9 @@ Add a compact before/after table using the same synthetic fixtures and terminal 
 
 ## Phase 1. Clarify terminal report wording
 
-- [ ] Capture baseline outputs for both terminal modes using completed fixture trials, and capture the JSON contract and an unavailable trial diagnostic for comparison.
-- [ ] Use `Requested speed` in both terminal modes. Make the compact footer exactly `Medians`. Remove the served-speed sentence from the detailed report, retain both timing notes, and add a blank line before `Prompt source`.
-- [ ] Verify both terminal modes with both selectors, `--case MODEL=SPEED` and `--codex-speed`. Assert the requested speed in the completed row, the expected footer or timing notes, and the absence of the old caveat. Check JSON and unavailable-speed diagnostics against the baseline. [Renderer tests](../../test/codex-benchmark/render.unit.test.ts) · [CLI presentation tests](../../test/codex-benchmark/benchmark-presentation.app.test.ts) · [JSON tests](../../test/codex-benchmark/benchmark-json.app.test.ts)
+- [x] Capture baseline outputs for both terminal modes using completed fixture trials, and capture the JSON contract and an unavailable trial diagnostic for comparison.
+- [x] Use `Requested speed` in both terminal modes. Make the compact footer exactly `Medians`. Remove the served-speed sentence from the detailed report, retain both timing notes, and add a blank line before `Prompt source`.
+- [x] Verify both terminal modes with both selectors, `--case MODEL=SPEED` and `--codex-speed`. Assert the requested speed in the completed row, the expected footer or timing notes, and the absence of the old caveat. Check JSON and unavailable-speed diagnostics against the baseline. [Renderer tests](../../test/codex-benchmark/render.unit.test.ts) · [CLI presentation tests](../../test/codex-benchmark/benchmark-presentation.app.test.ts) · [JSON tests](../../test/codex-benchmark/benchmark-json.app.test.ts)
 
 ## Phase 2. Adapt the compact comparison to terminal width
 

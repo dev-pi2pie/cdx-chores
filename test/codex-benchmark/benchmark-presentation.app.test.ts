@@ -70,7 +70,6 @@ test.each([false, true])(
         ]).completion;
         expect(run.ok).toBe(true);
         expect(run.stdout).toContain(compact ? "Effort" : "Reasoning effort");
-        expect(run.stdout).toMatch(/served speed unknown|Served speed is unknown/u);
         const rows = run.stdout
           .split("\n")
           .filter((line) => /^(known|missing|partial|mixed) /u.test(line));
@@ -102,22 +101,41 @@ test("excludes a failed measured trial from inherited settings", async () => {
   );
 });
 
-test("shows explicit speed and effort when the configured settings differ", async () => {
-  const configured = { serviceTier: "priority", reasoningEffort: "low" };
-  await withRunnerFixture({ threadSettings: [configured, configured] }, async ({ options }) => {
-    const run = await startCliBenchmark(options, [
-      "--codex-model",
-      "model-a",
-      "--codex-speed",
-      "standard",
-      "--codex-reasoning-effort",
-      "high",
-      "--no-color",
-    ]).completion;
-    expect(run.ok).toBe(true);
-    expect(run.stdout).toMatch(/^model-a +Standard +High +1\/1 /mu);
-  });
-});
+test.each([
+  { selector: "case", compact: false },
+  { selector: "case", compact: true },
+  { selector: "matrix", compact: false },
+  { selector: "matrix", compact: true },
+])(
+  "shows requested speed and the expected report notes ($selector, compact=$compact)",
+  async ({ selector, compact }) => {
+    const configured = { serviceTier: "priority", reasoningEffort: "low" };
+    await withRunnerFixture({ threadSettings: [configured, configured] }, async ({ options }) => {
+      const run = await startCliBenchmark(options, [
+        ...(selector === "case"
+          ? ["--case", "model-a=standard"]
+          : ["--codex-model", "model-a", "--codex-speed", "standard"]),
+        "--codex-reasoning-effort",
+        "high",
+        ...(compact ? ["--compact"] : []),
+        "--no-color",
+      ]).completion;
+      expect(run.ok).toBe(true);
+      expect(run.stdout).toMatch(/^Model +Requested speed +/mu);
+      expect(run.stdout).toMatch(/^model-a +Standard +High +1\/1 /mu);
+      expect(run.stdout).not.toMatch(/served speed (?:is )?unknown/iu);
+      if (compact) {
+        expect(run.stdout).toEndWith("\nMedians\n");
+      } else {
+        expect(run.stdout).toEndWith(
+          "\nCodex first token can precede visible text.\n" +
+            "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n\n" +
+            "Prompt source · built-in sample\n",
+        );
+      }
+    });
+  },
+);
 
 function usageRows(stdout: string): string[][] {
   return stdout

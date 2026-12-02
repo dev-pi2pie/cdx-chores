@@ -191,7 +191,7 @@ export function renderBenchmarkReport(
   const settings = measuredSettings(report.trials);
   const header = [
     "Model",
-    compact ? "Requested" : "Requested speed",
+    "Requested speed",
     compact ? "Effort" : "Reasoning effort",
     compact ? "Done" : "Completed",
     compact ? "First token (s)" : "Codex first token (s)",
@@ -229,9 +229,9 @@ export function renderBenchmarkReport(
   renderTable(runtime, header, rows, compact ? 4 : header.length);
   stdout.write(
     compact
-      ? "\nMedians · served speed unknown\n"
-      : "\nServed speed is unknown. Codex first token can precede visible text.\n" +
-          "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n",
+      ? "\nMedians\n"
+      : "\nCodex first token can precede visible text.\n" +
+          "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n\n",
   );
 
   const { prompt } = report;
