@@ -48,7 +48,9 @@ The exact-fit result depends on the renderer and terminal agreeing on character 
 
 Use the guide to explain that the serving tier is unobserved. Use `Requested speed` in both terminal modes so the selection is clear in a standalone comparison. Keep the compact footer to `Medians`. In detailed mode, retain both timing notes and put a blank line before `Prompt source` so the notes read together. Trial-specific diagnostics belong on stderr. [^issue] [^guide] [^renderer]
 
-For compact terminal output, choose the layout from the formatted table's display width and the available stdout width at print time. Use the table when it fits. Otherwise print one labeled block per model and requested speed pair. Keep fields in table order, wrap long values within their fields, and preserve the full model identifier and each metric's sample count. Use a consistent table for redirected stdout.
+For the compact comparison, use the display width of the formatted table headers and rows to decide whether the table fits the terminal width at print time. If it would wrap, print one labeled block per model and requested speed pair. Keep fields in table order, wrap long values within their fields, and preserve the full model identifier and each metric's sample count. Use a consistent table for redirected stdout.
+
+The terminal may wrap the prompt source path, displayed prompt text, and token totals independently. At a given terminal width, the same comparison should use the same layout with or without those sections.
 
 ```text
 Model: <model>
