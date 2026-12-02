@@ -2,7 +2,14 @@ import { expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { startCliBenchmark, withRunnerFixture, withStderrTtyPreload } from "./fixtures/runner";
+import { getDisplayWidth } from "../../src/cli/text-display-width";
+import { REPO_ROOT } from "../helpers/cli-test-utils";
+import {
+  buildNodeCaller,
+  startCliBenchmark,
+  withRunnerFixture,
+  withStderrTtyPreload,
+} from "./fixtures/runner";
 
 const startup = "1 combination · 1 measured trial + 1 warm-up\n";
 
@@ -70,7 +77,6 @@ test.each([false, true])(
         ]).completion;
         expect(run.ok).toBe(true);
         expect(run.stdout).toContain(compact ? "Effort" : "Reasoning effort");
-        expect(run.stdout).toMatch(/served speed unknown|Served speed is unknown/u);
         const rows = run.stdout
           .split("\n")
           .filter((line) => /^(known|missing|partial|mixed) /u.test(line));
@@ -102,22 +108,44 @@ test("excludes a failed measured trial from inherited settings", async () => {
   );
 });
 
-test("shows explicit speed and effort when the configured settings differ", async () => {
-  const configured = { serviceTier: "priority", reasoningEffort: "low" };
-  await withRunnerFixture({ threadSettings: [configured, configured] }, async ({ options }) => {
-    const run = await startCliBenchmark(options, [
-      "--codex-model",
-      "model-a",
-      "--codex-speed",
-      "standard",
-      "--codex-reasoning-effort",
-      "high",
-      "--no-color",
-    ]).completion;
-    expect(run.ok).toBe(true);
-    expect(run.stdout).toMatch(/^model-a +Standard +High +1\/1 /mu);
-  });
-});
+test.each([
+  { selector: "case", compact: false },
+  { selector: "case", compact: true },
+  { selector: "matrix", compact: false },
+  { selector: "matrix", compact: true },
+])(
+  "shows requested speed and the expected report notes ($selector, compact=$compact)",
+  async ({ selector, compact }) => {
+    const configured = { serviceTier: "priority", reasoningEffort: "low" };
+    await withRunnerFixture({ threadSettings: [configured, configured] }, async ({ options }) => {
+      const run = await startCliBenchmark(options, [
+        ...(selector === "case"
+          ? ["--case", "model-a=standard"]
+          : ["--codex-model", "model-a", "--codex-speed", "standard"]),
+        "--codex-reasoning-effort",
+        "high",
+        ...(compact ? ["--compact"] : []),
+        "--no-color",
+      ]).completion;
+      expect(run.ok).toBe(true);
+      expect(run.stdout).toMatch(/^Model +Requested speed +/mu);
+      expect(run.stdout).toMatch(/^model-a +Standard +High +1\/1 /mu);
+      expect(run.stdout).not.toMatch(/served speed (?:is )?unknown/iu);
+      if (compact) {
+        expect(run.stdout.split("\n").slice(1)).toEqual([
+          expect.stringMatching(/^model-a +Standard +High +1\/1 /u),
+          "",
+        ]);
+      } else {
+        expect(run.stdout).toEndWith(
+          "\nCodex first token can precede visible text.\n" +
+            "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n\n" +
+            "Prompt source · built-in sample\n",
+        );
+      }
+    });
+  },
+);
 
 function usageRows(stdout: string): string[][] {
   return stdout
@@ -126,6 +154,106 @@ function usageRows(stdout: string): string[][] {
     .split("\n")
     .map((line) => line.trim().split(/ {2,}/));
 }
+
+test("switches to labeled blocks through the Node CLI when the compact table would wrap", async () => {
+  await withRunnerFixture({}, async ({ options, start }) => {
+    const caller = await buildNodeCaller(join(REPO_ROOT, "src/bin.ts"), options.cwd);
+    const run = (nodeOptions: string[] = []) =>
+      start({
+        executable: "node",
+        args: [
+          ...nodeOptions,
+          caller,
+          "codex-bench",
+          "--runs",
+          "1",
+          "--case",
+          "model-a=fast",
+          "--case",
+          "model-b=ultrafast",
+          "--compact",
+          "--no-color",
+        ],
+        cwd: options.cwd,
+        env: options.env ?? process.env,
+        timeoutMs: 5_000,
+        graceMs: 600,
+        cleanupMs: 1_500,
+      }).completion;
+
+    const redirected = await run();
+    expect(redirected.exitCode).toBe(0);
+    expect(redirected.stdout).toMatch(/^Model +Requested speed +/u);
+    expect(redirected.stdout).toMatch(/^model-a +Fast +Inherited \(Medium\) +1\/1 /mu);
+    const width = Math.max(...redirected.stdout.split("\n").map(getDisplayWidth));
+    const preload = join(options.cwd, "narrow-stdout.mjs");
+    await writeFile(
+      preload,
+      `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${width - 1} } });`,
+    );
+
+    const narrow = await run(["--import", preload]);
+    expect(narrow.exitCode).toBe(0);
+    expect(narrow.stdout).toContain(
+      "Model: model-a\nRequested speed: Fast\nEffort: Inherited (Medium)\nDone: 1/1\n" +
+        "First token (s): 0.20\nOutput tok/s: 100.0\nTurn (s): 0.80\n",
+    );
+    expect(narrow.stdout).toContain(
+      "Model: model-b\nRequested speed: Ultrafast\nEffort: Inherited\nDone: 0/1\n" +
+        "First token (s): —\nOutput tok/s: —\nTurn (s): —\n",
+    );
+    expect(narrow.stdout).toEndWith("Turn (s): —\n");
+    expect(narrow.stderr).toBe(redirected.stderr);
+  });
+});
+
+test.each(["prompt source", "prompt text", "token totals"] as const)(
+  "keeps each compact layout with long %s",
+  async (section) => {
+    const usage = { total_tokens: 1_000_000_000_000_000 };
+    await withRunnerFixture({ usageSnapshots: [usage, usage] }, async ({ options }) => {
+      const args = ["--compact", "--no-color"];
+      const baseline = await startCliBenchmark(options, args).completion;
+      expect(baseline.exitCode).toBe(0);
+      const columns = getDisplayWidth(baseline.stdout.split("\n")[0]!);
+      const preload = join(options.cwd, "stdout-tty.mjs");
+
+      let optionalLine: string;
+      if (section === "token totals") {
+        args.push("--show-token-usage");
+        optionalLine =
+          "Tokens · 1,000,000,000,000,000 warm-up (partial) · " +
+          "1,000,000,000,000,000 measured (partial) · 2,000,000,000,000,000 total (partial)";
+      } else {
+        const longText = "x".repeat(columns + 10);
+        const file = section === "prompt source" ? `${longText}.txt` : "prompt.txt";
+        await writeFile(join(options.cwd, file), longText);
+        args.push("--prompt-file", file);
+        if (section === "prompt text") args.push("--show-prompt");
+        optionalLine = section === "prompt source" ? `Prompt source · ${file}` : longText;
+      }
+
+      expect(getDisplayWidth(optionalLine)).toBeGreaterThan(columns);
+      for (const width of [columns, columns - 1]) {
+        await writeFile(
+          preload,
+          `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${width} } });`,
+        );
+        const run = await startCliBenchmark(options, args, preload).completion;
+        expect(run.exitCode).toBe(0);
+        if (width === columns) {
+          expect(run.stdout).toStartWith(`${baseline.stdout}\n`);
+        } else {
+          expect(run.stdout).toStartWith("Model: Inherited\n");
+          expect(run.stdout).toMatch(/\nTurn \(s\): [^\n]+\n\n/u);
+        }
+        expect(run.stdout).not.toMatch(/^Medians$/mu);
+        expect(run.stdout.split("\n")).toContain(optionalLine);
+        if (section === "prompt source") expect(run.stdout).not.toContain("\nPrompt\n");
+      }
+    });
+  },
+);
 
 test("redirects startup and running partial usage to stderr, with prompt and totals on stdout", async () => {
   await withRunnerFixture({ usageSnapshots: [{ input_tokens: 45 }] }, async ({ options }) => {

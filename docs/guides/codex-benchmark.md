@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-11-22
+modified-date: 2026-12-02
 status: completed
 agent: codex
 ---
@@ -74,7 +74,7 @@ cdx-chores codex-bench --prompt-file examples/playground/codex-bench-prompt/summ
 
 ## Read The Results
 
-The benchmark marks a trial completed when Codex confirms completion for its thread and turn. The report shows the requested speed. Codex does not report which speed served the request.
+The benchmark marks a trial completed when Codex confirms completion for its thread and turn. The **Requested speed** column shows the speed selected through `--case MODEL=SPEED` or `--codex-speed`. Codex does not report which speed served the request.
 
 The report groups trials by model and requested speed. The speed and reasoning columns show inherited values when available from completed measured trials. For example, `Inherited (configured Fast)` describes the configured thread tier and `Inherited (Low)` describes the reported effort. Unavailable values show as `Inherited`. A `partial` label means only some completed measured trials supplied the same reported value. `Mixed` means the reported values differ.
 
@@ -86,7 +86,9 @@ The report groups trials by model and requested speed. The speed and reasoning c
 
 Read **Turn time** alongside **Output tok/s**. A task can require several reasoning steps even when it asks for a short answer. A simpler prompt can ask for a much longer response. A short answer can finish sooner yet show a lower token rate because the time before the first token accounts for a larger share of the turn. To compare models or speeds, keep the prompt and its output instructions the same.
 
-The detailed table shows a single value for one usable sample, minimum–maximum for two, and minimum / median / maximum for three or more. `--compact` shows medians. Each metric can have fewer usable samples than completed trials. A usable sample comes from a completed prompt-only response with one assistant text message in the final-answer phase when Codex supplies it, without a model reroute or tool activity. The table uses `—` for unavailable metrics.
+The detailed table shows a single value for one usable sample, minimum–maximum for two, and minimum / median / maximum for three or more. In `--compact`, each performance metric shows the median of its own usable measured samples for that model and requested speed. With one usable sample, the median is that sample's value. A row with `Done 3/3` may show `(2 samples)` for one metric when only two of those trials supplied a usable value. A usable sample comes from a completed prompt-only response with one assistant text message in the final-answer phase when Codex supplies it, without a model reroute or tool activity. The report shows `—` for an unavailable metric.
+
+Compact output uses a table when the CLI's display-width estimate for the comparison headers and rows fits the reported terminal width. Otherwise, it uses one labeled block per model and requested speed. Terminals can assign different widths to some characters, so a table near the width limit may still wrap. The terminal may wrap the prompt source path, displayed prompt text, and token totals independently. Redirected output uses the table, as does a terminal that reports no usable width.
 
 In compact mode, **Output tok/s** is the median of the usable measured trials’ individual output rates. With `--show-token-usage`, the **Tokens** line sums reported usage across requests, including input and output tokens. It shows warm-up, measured, and invocation totals. To reproduce a trial’s rate, divide that trial’s output tokens by its own turn time in seconds. The detailed terminal view shows per-request counts as well as totals. Totals include attributable usage from failed or interrupted attempts, with incomplete coverage marked partial.
 
@@ -166,4 +168,5 @@ Both callers require child close for successful shutdown. For a separately owned
 
 ## Related Research
 
+- [Interpreting Speed in Codex Benchmark Reports](../researches/research-2026-12-02-codex-benchmark-speed-reporting.md)
 - [Evidence for Codex benchmark lifecycle decisions](../researches/research-2026-11-20-codex-benchmark-lifecycle-evidence.md)

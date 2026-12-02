@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { renderBenchmarkReport } from "../../src/cli/codex-bench/render";
 import { buildBenchmarkReport } from "../../src/cli/codex-bench/report";
+import { getDisplayWidth } from "../../src/cli/text-display-width";
 import { createCapturedRuntime } from "../helpers/cli-test-utils";
 
 function report() {
@@ -21,6 +22,16 @@ function report() {
       prompt: { source: "built-in", path: null, text: "Fixture prompt" },
     },
   );
+}
+
+function compactOutput(
+  result: ReturnType<typeof report>,
+  terminal?: { isTTY: boolean; columns?: number },
+) {
+  const { runtime, stdout } = createCapturedRuntime({ colorEnabled: false });
+  Object.assign(stdout, terminal);
+  renderBenchmarkReport(runtime, result, { compact: true });
+  return stdout.text;
 }
 
 test.each([
@@ -51,9 +62,8 @@ test("compact renders medians and labels metrics with fewer usable samples", () 
   const { runtime, stdout } = createCapturedRuntime();
   renderBenchmarkReport(runtime, result, { compact: true });
   expect(stdout.text).toMatch(
-    /Inherited +Inherited +Inherited +3\/3 +2\.31 +45\.0 \(2 samples\) +— \(0 samples\)/u,
+    /Inherited +Inherited +Inherited +3\/3 +2\.31 +45\.0 \(2 samples\) +— \(0 samples\)\n$/u,
   );
-  expect(stdout.text).toContain("Medians · served speed unknown");
   expect(stdout.text).not.toContain("Tokens ·");
 });
 
@@ -77,4 +87,66 @@ test("escapes selected model and opted-in prompt text, and labels partial token 
   expect(stdout.text).toContain("模型\\u009b");
   expect(stdout.text).toContain("first\n\\u001b[31mnext\\u200f");
   expect(stdout.text).toMatch(/Invocation total \(partial\) +12 +— +—/u);
+});
+
+test.each(["model-a", "model-" + "Ａ".repeat(32)])(
+  "selects the compact layout by formatted display width for %s",
+  (model) => {
+    const result = report();
+    const group = result.summaries[0]!;
+    group.model = model;
+    group.requestedSpeed = "fast";
+    group.completedMeasuredTrials = 3;
+    group.codexFirstTokenMs = { sampleCount: 2, min: 820, median: 1_050, max: 1_280 };
+    result.summaries.push({
+      ...group,
+      model: "model-b",
+      requestedSpeed: "ultrafast",
+      completedMeasuredTrials: 0,
+      codexFirstTokenMs: { sampleCount: 0, min: null, median: null, max: null },
+    });
+    const table = compactOutput(result);
+    expect(table).toContain("1.05 (2 samples)");
+    const width = Math.max(...table.split("\n").map(getDisplayWidth));
+
+    for (const columns of [width + 1, width]) {
+      expect(compactOutput(result, { isTTY: true, columns })).toBe(table);
+    }
+    const blocks = compactOutput(result, { isTTY: true, columns: width - 1 });
+    expect(blocks).toContain(
+      `Model: ${model}\nRequested speed: Fast\nEffort: Inherited\nDone: 3/3\n` +
+        "First token (s): 1.05 (2 samples)\n",
+    );
+    expect(blocks).toContain(
+      "Model: model-b\nRequested speed: Ultrafast\nEffort: Inherited\nDone: 0/3\n" +
+        "First token (s): —\nOutput tok/s: —\nTurn (s): —\n",
+    );
+
+    const narrow = compactOutput(result, { isTTY: true, columns: 24 });
+    const modelField = narrow.split("Requested speed:")[0]!;
+    expect(
+      modelField
+        .replace(/^Model: */u, "")
+        .split("\n")
+        .map((line) => line.trimStart())
+        .join(""),
+    ).toBe(model);
+    expect(narrow).toContain("First token (s):\n  1.05 (2 samples)\n");
+    expect(narrow).toEndWith("Turn (s): —\n");
+    for (const line of narrow.split("\n")) {
+      expect(getDisplayWidth(line)).toBeLessThanOrEqual(24);
+    }
+  },
+);
+
+test("keeps the compact table when stdout lacks a usable terminal width", () => {
+  const result = report();
+  const table = compactOutput(result);
+  for (const terminal of [
+    { isTTY: false, columns: 1 },
+    { isTTY: true },
+    { isTTY: true, columns: 0 },
+  ]) {
+    expect(compactOutput(result, terminal)).toBe(table);
+  }
 });
