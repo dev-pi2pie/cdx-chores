@@ -9,7 +9,8 @@ Resolve the terminal reporting concerns in [issue #100](https://github.com/dev-p
 
 | Phase | Changes and decisions | Checkpoints | Verification | Reviewed range and outcome |
 | --- | --- | --- | --- | --- |
-| 1 | Label both speed columns, simplify the compact footer, and retain the timing notes with spacing before the prompt source. | Baseline `97a4e21c` | 40 focused tests passed, covering both modes and both selectors. The paired synthetic output check also passed. | Pending |
+| 1 | Label both speed columns, simplify the compact footer, and retain the timing notes with spacing before the prompt source. | `f3d5ad6e` | 40 focused tests passed, covering both modes and both selectors. The paired synthetic output check also passed. | `97a4e21c..f3d5ad6e` · No material findings. |
+| 2 | Select the compact comparison layout from the formatted table width and wrap labeled fields at grapheme boundaries. | Pending | 9 renderer, 2 display-width, 23 presentation, and 14 JSON tests passed. The Node build and synthetic PTY probe passed. | Pending |
 
 ## Before and after
 
@@ -20,3 +21,14 @@ Resolve the terminal reporting concerns in [issue #100](https://github.com/dev-p
 | JSON and unavailable speed | Fast recorded `sentTier: "priority"` and `servedSpeed: null`. The unavailable Ultrafast trial recorded `sentTier: null`, `servedSpeed: null`, and an unavailable diagnostic on stderr. | Same fields, status, and diagnostic. |
 
 Phase 1 focused checks used `bun test --config=/dev/null` with the [renderer](../../../test/codex-benchmark/render.unit.test.ts), [CLI presentation](../../../test/codex-benchmark/benchmark-presentation.app.test.ts), and [JSON report](../../../test/codex-benchmark/benchmark-json.app.test.ts) test files.
+
+Phase 2 reran those files and the [display-width tests](../../../test/cli-foundations/inline-rendering/display-width.unit.test.ts). It also ran `bun run build` and a synthetic app-server probe through the Node CLI with controlled stdout widths. Both sides of the layout comparison used the same completed Fast and unavailable Ultrafast pairs.
+
+| Available width | Before layout change (`f3d5ad6e`) | Adaptive comparison |
+| --- | --- | --- |
+| Redirected stdout | 91-column table. | 91-column table. |
+| 95 columns | Table fits. | Table fits. |
+| 80 columns | 91-column table exceeds the available width. | Labeled blocks retain the Fast median and the unavailable row's `0/1` and `—` values. |
+| 24 columns | 91-column table exceeds the available width. | Labeled blocks wrap the long fields. The widest printed line is 21 columns. |
+
+The updated CLI also printed the table at exactly 91 columns and blocks at 90. Terminal replay at 91 columns fit under the renderer's single-width treatment of `—`. Treating the three placeholders as double-width wrapped the unavailable row at 91 columns and fit at 94. This evidence covers controlled PTYs and terminal emulation. Direct visual checks in interactive terminals remain open.

@@ -2,7 +2,7 @@ import type { SavedTokenUsage } from "../../adapters/codex/benchmark/rollout";
 import type { CodexSpeed } from "../../utils/codex-execution";
 import { getCliColors } from "../colors";
 import { safeTerminalText } from "../terminal-text";
-import { getDisplayWidth, padToDisplayWidth } from "../text-display-width";
+import { getDisplayWidth, padToDisplayWidth, wrapToDisplayWidth } from "../text-display-width";
 import type { CliRuntime } from "../types";
 import { benchmarkGroupKey, type buildBenchmarkReport } from "./report";
 import { createTokenUsageAccumulator } from "./usage";
@@ -88,11 +88,36 @@ function metricCell(
     : `${value} (${metric.sampleCount} ${sampleLabel})`;
 }
 
-function renderTable(
+function renderComparisonBlocks(
+  stdout: NodeJS.WritableStream,
+  header: string[],
+  rows: string[][],
+  columns: number,
+): void {
+  const indent = columns > 3 ? "  " : "";
+  for (const [index, row] of rows.entries()) {
+    if (index > 0) stdout.write("\n");
+    for (const [column, value] of row.entries()) {
+      const label = `${header[column]}:`;
+      const field = `${label} ${value}`;
+      if (getDisplayWidth(field) <= columns) {
+        stdout.write(`${field}\n`);
+        continue;
+      }
+      stdout.write(`${wrapToDisplayWidth(label, columns).join("\n")}\n`);
+      for (const line of wrapToDisplayWidth(value, columns - indent.length)) {
+        stdout.write(`${indent}${line}\n`);
+      }
+    }
+  }
+}
+
+function renderRows(
   runtime: CliRuntime,
   header: string[],
   rows: string[][],
   numericFrom = header.length,
+  availableColumns?: number,
 ): void {
   const widths = header.map((label, column) =>
     rows.reduce(
@@ -100,6 +125,13 @@ function renderTable(
       getDisplayWidth(label),
     ),
   );
+  if (availableColumns !== undefined) {
+    const tableWidth = widths.reduce((total, width) => total + width, (header.length - 1) * 2);
+    if (tableWidth > availableColumns) {
+      renderComparisonBlocks(runtime.stdout, header, rows, availableColumns);
+      return;
+    }
+  }
   const rowText = (row: string[]) =>
     row
       .map((cell, index) => {
@@ -172,12 +204,7 @@ function renderTokenUsage(runtime: CliRuntime, report: Report, compact: boolean)
   }
   const colors = getCliColors(runtime, runtime.stdout);
   runtime.stdout.write(`\n${colors.bold("Reported token usage")}\n`);
-  renderTable(
-    runtime,
-    ["Request", "Model", "Requested speed", "Input", "Output", "Total"],
-    rows,
-    3,
-  );
+  renderRows(runtime, ["Request", "Model", "Requested speed", "Input", "Output", "Total"], rows, 3);
 }
 
 export function renderBenchmarkReport(
@@ -185,7 +212,7 @@ export function renderBenchmarkReport(
   report: Report,
   { compact = false }: { compact?: boolean } = {},
 ): void {
-  const { stdout } = runtime;
+  const stdout = runtime.stdout as NodeJS.WritableStream & { isTTY?: boolean; columns?: number };
   const colors = getCliColors(runtime, stdout);
   const { completedMeasuredTrials, measuredTrials, requested, warmupTrials } = report.run;
   const settings = measuredSettings(report.trials);
@@ -226,7 +253,10 @@ export function renderBenchmarkReport(
       `Codex benchmark completed ${completedMeasuredTrials}/${measuredTrials} measured trials (${warmupTrials} warm-ups).\n\n`,
     );
   }
-  renderTable(runtime, header, rows, compact ? 4 : header.length);
+  const columns = compact && stdout.isTTY ? stdout.columns : undefined;
+  const availableColumns =
+    columns !== undefined && Number.isSafeInteger(columns) && columns > 0 ? columns : undefined;
+  renderRows(runtime, header, rows, compact ? 4 : header.length, availableColumns);
   stdout.write(
     compact
       ? "\nMedians\n"

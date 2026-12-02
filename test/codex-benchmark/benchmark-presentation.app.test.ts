@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { getDisplayWidth } from "../../src/cli/text-display-width";
 import { startCliBenchmark, withRunnerFixture, withStderrTtyPreload } from "./fixtures/runner";
 
 const startup = "1 combination · 1 measured trial + 1 warm-up\n";
@@ -144,6 +145,46 @@ function usageRows(stdout: string): string[][] {
     .split("\n")
     .map((line) => line.trim().split(/ {2,}/));
 }
+
+test.each(["prompt source", "prompt text", "token totals"] as const)(
+  "keeps the exact-fit compact comparison table with long %s",
+  async (section) => {
+    const usage = { total_tokens: 1_000_000_000_000_000 };
+    await withRunnerFixture({ usageSnapshots: [usage, usage] }, async ({ options }) => {
+      const args = ["--compact", "--no-color"];
+      const baseline = await startCliBenchmark(options, args).completion;
+      expect(baseline.exitCode).toBe(0);
+      const columns = getDisplayWidth(baseline.stdout.split("\n")[0]!);
+      const preload = join(options.cwd, "stdout-tty.mjs");
+      await writeFile(
+        preload,
+        `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${columns} } });`,
+      );
+
+      let optionalLine: string;
+      if (section === "token totals") {
+        args.push("--show-token-usage");
+        optionalLine =
+          "Tokens · 1,000,000,000,000,000 warm-up (partial) · " +
+          "1,000,000,000,000,000 measured (partial) · 2,000,000,000,000,000 total (partial)";
+      } else {
+        const longText = "x".repeat(columns + 10);
+        const file = section === "prompt source" ? `${longText}.txt` : "prompt.txt";
+        await writeFile(join(options.cwd, file), longText);
+        args.push("--prompt-file", file);
+        if (section === "prompt text") args.push("--show-prompt");
+        optionalLine = section === "prompt source" ? `Prompt source · ${file}` : longText;
+      }
+
+      expect(getDisplayWidth(optionalLine)).toBeGreaterThan(columns);
+      const run = await startCliBenchmark(options, args, preload).completion;
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout).toStartWith(baseline.stdout);
+      expect(run.stdout.split("\n")).toContain(optionalLine);
+      if (section === "prompt source") expect(run.stdout).not.toContain("\nPrompt\n");
+    });
+  },
+);
 
 test("redirects startup and running partial usage to stderr, with prompt and totals on stdout", async () => {
   await withRunnerFixture({ usageSnapshots: [{ input_tokens: 45 }] }, async ({ options }) => {
