@@ -41,8 +41,8 @@ Add a compact before/after table using the same synthetic fixtures and terminal 
 
 ## Phase 3. Docs validation
 
-- [ ] Update the benchmark guide with the verified report behavior. Explain how both selectors request a speed, what the column shows for inherited settings, and why the serving tier remains unobserved. Explain that each compact metric takes the median of its usable measured samples and that a one-sample median equals that sample. Describe the compact layout decision and its scope, including redirected output. [Benchmark guide](../guides/codex-benchmark.md)
-- [ ] Update the research with verified implementation evidence. Check the plan, research, and unified job record links, along with anchors, examples, and lifecycle metadata, against the [documentation policy](../../DOCUMENTATION_POLICY.md).
+- [x] Update the benchmark guide with the verified report behavior. Explain how both selectors request a speed, what the column shows for inherited settings, and why the serving tier remains unobserved. Explain that each compact metric takes the median of its usable measured samples and that a one-sample median equals that sample. Describe the compact layout decision and its scope, including redirected output. [Benchmark guide](../guides/codex-benchmark.md)
+- [x] Update the research with verified implementation evidence. Check the plan, research, and unified job record links, along with anchors, examples, and lifecycle metadata, against the [documentation policy](../../DOCUMENTATION_POLICY.md).
 - [ ] Review the affected docs against the product behavior and recorded evidence. Resolve findings, record the exact reviewed range and outcome, and reconcile the plan checklist and plan, research, and job statuses. Mark work complete when the checks and evidence support it.
 
 ## Related Research

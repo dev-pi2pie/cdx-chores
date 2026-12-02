@@ -65,6 +65,10 @@ Output tok/s: 80.0
 Turn (s): 1.00
 ```
 
+## Implementation evidence
+
+The CLI checks verified both speed selectors, the timing notes in detailed mode, and the JSON serving-tier field. In the built Node CLI, a synthetic compact comparison fit at 91 display columns and switched to labeled blocks at 90. The footer follow-up removed the standalone `Medians` line while retaining sample annotations and separating optional output. The guide now explains how to read the calculated values and when the compact layout changes. See the implementation record for the before/after outputs and reviewed revisions. [^guide]
+
 ## Related Plans
 
 - [Implementation plan](../plans/plan-2026-12-02-codex-benchmark-speed-reporting.md)
