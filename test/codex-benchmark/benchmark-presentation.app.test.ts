@@ -132,7 +132,10 @@ test.each([
       expect(run.stdout).toMatch(/^model-a +Standard +High +1\/1 /mu);
       expect(run.stdout).not.toMatch(/served speed (?:is )?unknown/iu);
       if (compact) {
-        expect(run.stdout).toEndWith("\nMedians\n");
+        expect(run.stdout.split("\n").slice(1)).toEqual([
+          expect.stringMatching(/^model-a +Standard +High +1\/1 /u),
+          "",
+        ]);
       } else {
         expect(run.stdout).toEndWith(
           "\nCodex first token can precede visible text.\n" +
@@ -199,13 +202,13 @@ test("switches to labeled blocks through the Node CLI when the compact table wou
       "Model: model-b\nRequested speed: Ultrafast\nEffort: Inherited\nDone: 0/1\n" +
         "First token (s): —\nOutput tok/s: —\nTurn (s): —\n",
     );
-    expect(narrow.stdout).toEndWith("\nMedians\n");
+    expect(narrow.stdout).toEndWith("Turn (s): —\n");
     expect(narrow.stderr).toBe(redirected.stderr);
   });
 });
 
 test.each(["prompt source", "prompt text", "token totals"] as const)(
-  "keeps the exact-fit compact comparison table with long %s",
+  "keeps each compact layout with long %s",
   async (section) => {
     const usage = { total_tokens: 1_000_000_000_000_000 };
     await withRunnerFixture({ usageSnapshots: [usage, usage] }, async ({ options }) => {
@@ -214,10 +217,6 @@ test.each(["prompt source", "prompt text", "token totals"] as const)(
       expect(baseline.exitCode).toBe(0);
       const columns = getDisplayWidth(baseline.stdout.split("\n")[0]!);
       const preload = join(options.cwd, "stdout-tty.mjs");
-      await writeFile(
-        preload,
-        `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${columns} } });`,
-      );
 
       let optionalLine: string;
       if (section === "token totals") {
@@ -235,11 +234,23 @@ test.each(["prompt source", "prompt text", "token totals"] as const)(
       }
 
       expect(getDisplayWidth(optionalLine)).toBeGreaterThan(columns);
-      const run = await startCliBenchmark(options, args, preload).completion;
-      expect(run.exitCode).toBe(0);
-      expect(run.stdout).toStartWith(baseline.stdout);
-      expect(run.stdout.split("\n")).toContain(optionalLine);
-      if (section === "prompt source") expect(run.stdout).not.toContain("\nPrompt\n");
+      for (const width of [columns, columns - 1]) {
+        await writeFile(
+          preload,
+          `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${width} } });`,
+        );
+        const run = await startCliBenchmark(options, args, preload).completion;
+        expect(run.exitCode).toBe(0);
+        if (width === columns) {
+          expect(run.stdout).toStartWith(`${baseline.stdout}\n`);
+        } else {
+          expect(run.stdout).toStartWith("Model: Inherited\n");
+          expect(run.stdout).toMatch(/\nTurn \(s\): [^\n]+\n\n/u);
+        }
+        expect(run.stdout).not.toMatch(/^Medians$/mu);
+        expect(run.stdout.split("\n")).toContain(optionalLine);
+        if (section === "prompt source") expect(run.stdout).not.toContain("\nPrompt\n");
+      }
     });
   },
 );

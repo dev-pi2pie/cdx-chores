@@ -62,9 +62,8 @@ test("compact renders medians and labels metrics with fewer usable samples", () 
   const { runtime, stdout } = createCapturedRuntime();
   renderBenchmarkReport(runtime, result, { compact: true });
   expect(stdout.text).toMatch(
-    /Inherited +Inherited +Inherited +3\/3 +2\.31 +45\.0 \(2 samples\) +— \(0 samples\)/u,
+    /Inherited +Inherited +Inherited +3\/3 +2\.31 +45\.0 \(2 samples\) +— \(0 samples\)\n$/u,
   );
-  expect(stdout.text).toEndWith("\nMedians\n");
   expect(stdout.text).not.toContain("Tokens ·");
 });
 
@@ -107,6 +106,7 @@ test.each(["model-a", "model-" + "Ａ".repeat(32)])(
       codexFirstTokenMs: { sampleCount: 0, min: null, median: null, max: null },
     });
     const table = compactOutput(result);
+    expect(table).toContain("1.05 (2 samples)");
     const width = Math.max(...table.split("\n").map(getDisplayWidth));
 
     for (const columns of [width + 1, width]) {
@@ -132,7 +132,7 @@ test.each(["model-a", "model-" + "Ａ".repeat(32)])(
         .join(""),
     ).toBe(model);
     expect(narrow).toContain("First token (s):\n  1.05 (2 samples)\n");
-    expect(narrow).toEndWith("\nMedians\n");
+    expect(narrow).toEndWith("Turn (s): —\n");
     for (const line of narrow.split("\n")) {
       expect(getDisplayWidth(line)).toBeLessThanOrEqual(24);
     }

@@ -184,7 +184,7 @@ function renderTokenUsage(runtime: CliRuntime, report: Report, compact: boolean)
       ["total", report.tokenUsage],
     ] as const;
     runtime.stdout.write(
-      `Tokens · ${fields
+      `\nTokens · ${fields
         .map(([label, usage]) =>
           usageLabel(
             `${formatBenchmarkTokenCount(usage.totals.totalTokens)} ${label}`,
@@ -257,18 +257,18 @@ export function renderBenchmarkReport(
   const availableColumns =
     columns !== undefined && Number.isSafeInteger(columns) && columns > 0 ? columns : undefined;
   renderRows(runtime, header, rows, compact ? 4 : header.length, availableColumns);
-  stdout.write(
-    compact
-      ? "\nMedians\n"
-      : "\nCodex first token can precede visible text.\n" +
-          "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n\n",
-  );
+  if (!compact) {
+    stdout.write(
+      "\nCodex first token can precede visible text.\n" +
+        "Turn output tok/s includes reasoning tokens and uses the full turn duration.\n\n",
+    );
+  }
 
   const { prompt } = report;
   const source =
     prompt.source === "file" ? safeTerminalText(prompt.path ?? unavailable) : "built-in sample";
   if (!compact || prompt.source === "file" || prompt.text !== undefined)
-    stdout.write(`Prompt source · ${source}\n`);
+    stdout.write(`${compact ? "\n" : ""}Prompt source · ${source}\n`);
   if (prompt.text !== undefined) {
     const text = prompt.text.replaceAll("\r\n", "\n").split("\n").map(safeTerminalText).join("\n");
     stdout.write(`\n${colors.bold("Prompt")}\n${text}${text.endsWith("\n") ? "" : "\n"}`);
