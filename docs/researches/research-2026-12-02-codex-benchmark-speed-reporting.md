@@ -14,13 +14,13 @@ Explain why `codex-bench` reports that served speed is unknown and what readers 
 
 The original benchmark compared first-token time, output rate, and turn duration across requested speeds. Its first live check recorded the tier sent with each request and the resulting timings. The app-server reported the configured thread tier and the turn's completion status. The integration had no documented field for the serving tier. The original research proposed a note below the table to make that limit visible. A Fast trial can finish sooner while its serving tier remains unobserved. [^original]
 
-The first detailed renderer placed `Served speed is unknown.` beside two timing notes. Compact mode carried it into `Medians · served speed unknown`. Both modes print the caveat even when every measured trial completes. Issue #100 describes how that placement can make the caveat read like a warning about the current run. The guide already explains the limitation alongside the results and JSON fields. [^detailed-commit] [^compact-commit] [^renderer] [^issue] [^guide]
+The first detailed renderer placed `Served speed is unknown.` beside two timing notes. Compact mode carried it into `Medians · served speed unknown`. Both modes printed the caveat even when every measured trial completed. Issue #100 describes how that placement could make the caveat read like a warning about the current run. The guide already explains the limitation alongside the results and JSON fields. [^detailed-commit] [^compact-commit] [^issue] [^guide]
 
 ## What each report mode establishes
 
 | Mode | Evidence a reader gets | How to read it |
 | --- | --- | --- |
-| Compact | `Requested`, `Done`, and the median of the usable samples for each metric. | `Fast` identifies the selection for the row. `3/3` counts measured turns that completed. A metric can use fewer samples than the completion count. |
+| Compact | `Requested speed`, `Done`, and the median of the usable samples for each metric. | `Fast` identifies the selection for the row. `3/3` counts measured turns that completed. A metric can use fewer samples than the completion count. |
 | Detailed | `Requested speed`, `Completed`, timing summaries, and notes on first-token timing and throughput. | The speed and completion columns carry the same meaning as in compact mode. The timing columns show a single value for one usable sample, a range for two, and minimum / median / maximum for three or more. The first recorded token can precede visible text, and throughput includes reasoning tokens over the full turn duration. |
 | JSON | Per-trial `requestedSpeed`, `configuredTier`, `sentTier`, `status`, and `servedSpeed`, plus report summaries. | A reader can distinguish the selection, the reported thread configuration, the explicit tier on a queued `turn/start` write, and the trial outcome. `servedSpeed: null` records the lack of a serving-tier observation. |
 
@@ -47,7 +47,9 @@ The exact-fit result depends on the renderer and terminal agreeing on character 
 
 ## Recommended presentation
 
-Use the guide to explain that the serving tier is unobserved. Use `Requested speed` in both terminal modes so the selection is clear in a standalone comparison. Keep the compact footer to `Medians`. In detailed mode, retain both timing notes and put a blank line before `Prompt source` so the notes read together. Trial-specific diagnostics belong on stderr. [^issue] [^guide] [^renderer]
+Use the guide to explain that the serving tier is unobserved. Use `Requested speed` in both terminal modes so the selection is clear in a standalone comparison. In detailed mode, retain both timing notes and put a blank line before `Prompt source` so the notes read together. Trial-specific diagnostics belong on stderr. [^issue] [^guide] [^renderer]
+
+The initial Phase 1 change left `Medians` as a standalone compact footer. Omit it in the follow-up and explain the calculation in the guide. Each compact metric shows the median of its own usable measured samples for that model and requested speed. With one usable sample, the median is that sample's value. Keep sample-count annotations when a metric uses fewer samples than the completed-trial count. [^report]
 
 For the compact comparison, use the display width of the formatted table headers and rows to decide whether the table fits the terminal width at print time. If it would wrap, print one labeled block per model and requested speed pair. Keep fields in table order, wrap long values within their fields, and preserve the full model identifier and each metric's sample count. Use a consistent table for redirected stdout.
 

@@ -29,6 +29,7 @@ Add a compact before/after table using the same synthetic fixtures and terminal 
 - [x] Capture baseline outputs for both terminal modes using completed fixture trials, and capture the JSON contract and an unavailable trial diagnostic for comparison.
 - [x] Use `Requested speed` in both terminal modes. Make the compact footer exactly `Medians`. Remove the served-speed sentence from the detailed report, retain both timing notes, and add a blank line before `Prompt source`.
 - [x] Verify both terminal modes with both selectors, `--case MODEL=SPEED` and `--codex-speed`. Assert the requested speed in the completed row, the expected footer or timing notes, and the absence of the old caveat. Check JSON and unavailable-speed diagnostics against the baseline. [Renderer tests](../../test/codex-benchmark/render.unit.test.ts) · [CLI presentation tests](../../test/codex-benchmark/benchmark-presentation.app.test.ts) · [JSON tests](../../test/codex-benchmark/benchmark-json.app.test.ts)
+- [ ] Follow-up. Remove the standalone `Medians` footer from compact tables and labeled blocks. Verify both layouts preserve sample-count annotations and keep the optional prompt and token-usage sections readable. Record the before/after output and the follow-up's separate reviewed range in the unified job record.
 
 ## Phase 2. Adapt the compact comparison to terminal width
 
@@ -40,7 +41,7 @@ Add a compact before/after table using the same synthetic fixtures and terminal 
 
 ## Phase 3. Docs validation
 
-- [ ] Update the benchmark guide with the verified report behavior. Explain how both selectors request a speed, what the column shows for inherited settings, and why the serving tier remains unobserved. Describe the compact layout decision and its scope, including redirected output. [Benchmark guide](../guides/codex-benchmark.md)
+- [ ] Update the benchmark guide with the verified report behavior. Explain how both selectors request a speed, what the column shows for inherited settings, and why the serving tier remains unobserved. Explain that each compact metric takes the median of its usable measured samples and that a one-sample median equals that sample. Describe the compact layout decision and its scope, including redirected output. [Benchmark guide](../guides/codex-benchmark.md)
 - [ ] Update the research with verified implementation evidence. Check the plan, research, and unified job record links, along with anchors, examples, and lifecycle metadata, against the [documentation policy](../../DOCUMENTATION_POLICY.md).
 - [ ] Review the affected docs against the product behavior and recorded evidence. Resolve findings, record the exact reviewed range and outcome, and reconcile the plan checklist and plan, research, and job statuses. Mark work complete when the checks and evidence support it.
 
