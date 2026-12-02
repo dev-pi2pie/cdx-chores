@@ -3,7 +3,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { getDisplayWidth } from "../../src/cli/text-display-width";
-import { startCliBenchmark, withRunnerFixture, withStderrTtyPreload } from "./fixtures/runner";
+import { REPO_ROOT } from "../helpers/cli-test-utils";
+import {
+  buildNodeCaller,
+  startCliBenchmark,
+  withRunnerFixture,
+  withStderrTtyPreload,
+} from "./fixtures/runner";
 
 const startup = "1 combination · 1 measured trial + 1 warm-up\n";
 
@@ -145,6 +151,58 @@ function usageRows(stdout: string): string[][] {
     .split("\n")
     .map((line) => line.trim().split(/ {2,}/));
 }
+
+test("switches to labeled blocks through the Node CLI when the compact table would wrap", async () => {
+  await withRunnerFixture({}, async ({ options, start }) => {
+    const caller = await buildNodeCaller(join(REPO_ROOT, "src/bin.ts"), options.cwd);
+    const run = (nodeOptions: string[] = []) =>
+      start({
+        executable: "node",
+        args: [
+          ...nodeOptions,
+          caller,
+          "codex-bench",
+          "--runs",
+          "1",
+          "--case",
+          "model-a=fast",
+          "--case",
+          "model-b=ultrafast",
+          "--compact",
+          "--no-color",
+        ],
+        cwd: options.cwd,
+        env: options.env ?? process.env,
+        timeoutMs: 5_000,
+        graceMs: 600,
+        cleanupMs: 1_500,
+      }).completion;
+
+    const redirected = await run();
+    expect(redirected.exitCode).toBe(0);
+    expect(redirected.stdout).toMatch(/^Model +Requested speed +/u);
+    expect(redirected.stdout).toMatch(/^model-a +Fast +Inherited \(Medium\) +1\/1 /mu);
+    const width = Math.max(...redirected.stdout.split("\n").map(getDisplayWidth));
+    const preload = join(options.cwd, "narrow-stdout.mjs");
+    await writeFile(
+      preload,
+      `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: ${width - 1} } });`,
+    );
+
+    const narrow = await run(["--import", preload]);
+    expect(narrow.exitCode).toBe(0);
+    expect(narrow.stdout).toContain(
+      "Model: model-a\nRequested speed: Fast\nEffort: Inherited (Medium)\nDone: 1/1\n" +
+        "First token (s): 0.20\nOutput tok/s: 100.0\nTurn (s): 0.80\n",
+    );
+    expect(narrow.stdout).toContain(
+      "Model: model-b\nRequested speed: Ultrafast\nEffort: Inherited\nDone: 0/1\n" +
+        "First token (s): —\nOutput tok/s: —\nTurn (s): —\n",
+    );
+    expect(narrow.stdout).toEndWith("\nMedians\n");
+    expect(narrow.stderr).toBe(redirected.stderr);
+  });
+});
 
 test.each(["prompt source", "prompt text", "token totals"] as const)(
   "keeps the exact-fit compact comparison table with long %s",
