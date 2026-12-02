@@ -43,13 +43,13 @@ A terminal column is one horizontal character cell. An ASCII letter or space use
 
 Both tables fit at their measured widths. Forcing either table to render one column below its measured width wrapped the last cell of each row. At 80 columns, the short-identifier fixture used labeled blocks. Each `Turn (s)` field stayed on one line, and the repeated first-token label made the two medians easy to compare. The Fast median showed `(2 samples)` alongside its value. At 24 columns, long identifiers and annotated metrics needed continuation lines, making comparisons slower to scan. Redirected stdout used the table and was identical across the widths tested for each fixture.
 
-The exact-fit result depends on the renderer and terminal agreeing on character widths. When the terminal treated the three `—` placeholders in the unavailable row as two columns each, the row needed three additional columns. Product integration and direct visual checks in interactive terminals still need verification.
+The exact-fit result depends on the renderer and terminal agreeing on character widths. When the terminal treated the three `—` placeholders in the unavailable row as two columns each, the row needed three additional columns. Controlled PTY checks through the Node CLI verified the layout switch. Direct visual checks in interactive terminals remain open.
 
 ## Recommended presentation
 
 Use the guide to explain that the serving tier is unobserved. Use `Requested speed` in both terminal modes so the selection is clear in a standalone comparison. In detailed mode, retain both timing notes and put a blank line before `Prompt source` so the notes read together. Trial-specific diagnostics belong on stderr. [^issue] [^guide] [^renderer]
 
-The initial Phase 1 change left `Medians` as a standalone compact footer. Omit it in the follow-up and explain the calculation in the guide. Each compact metric shows the median of its own usable measured samples for that model and requested speed. With one usable sample, the median is that sample's value. Keep sample-count annotations when a metric uses fewer samples than the completed-trial count. [^report]
+The initial Phase 1 change left `Medians` as a standalone compact footer. The Phase 1 follow-up removed it from both compact layouts and added spacing before optional prompt and token output. Explain the calculation in the guide. Each compact metric shows the median of its own usable measured samples for that model and requested speed. With one usable sample, the median is that sample's value. The terminal still shows sample-count annotations when a metric uses fewer samples than the completed-trial count. [^report]
 
 For the compact comparison, use the display width of the formatted table headers and rows to decide whether the table fits the terminal width at print time. If it would wrap, print one labeled block per model and requested speed pair. Keep fields in table order, wrap long values within their fields, and preserve the full model identifier and each metric's sample count. Use a consistent table for redirected stdout.
 
