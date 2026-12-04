@@ -73,7 +73,7 @@ Reserve stdout for the report. Text and JSON include the available background co
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
 
-For Dark, use `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. For Light, use `bgWhiteBright` with regular `black` and underline the version. Black reached at least 8.53:1 across the four Light profiles. The earlier blue candidate ranged from 3.13:1 to 5.10:1. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
+For Dark, use `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. For Light, invert the terminal’s default foreground and background, bold the product name, and underline the version. The fixed black-on-bright-white candidate reached at least 8.53:1 in the sampled profiles. A live light profile rendered its bright-white slot gray, which muted the badge. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
 
 ### Diagnostic Palette
 

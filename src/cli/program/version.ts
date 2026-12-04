@@ -93,7 +93,7 @@ export function getFormattedVersionLabel(runtime: CliRuntime): string {
 
   const versionText = `ver.${version}`;
   if (getCliPalette(runtime).theme === "light") {
-    return pc.bgWhiteBright(pc.black(pc.italic(` cdx-chores ${pc.underline(versionText)} `)));
+    return pc.inverse(` ${pc.bold("cdx-chores")} ${pc.underline(versionText)} `);
   }
   return pc.bgBlack(
     pc.bold(pc.italic(` ${pc.whiteBright("cdx-chores")} ${pc.cyanBright(versionText)} `)),

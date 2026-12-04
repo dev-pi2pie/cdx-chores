@@ -156,9 +156,10 @@ test("both version badges preserve plain text and honor per-stream eligibility",
     const light = await render(["--version", "--color-theme", "light"]);
     const dark = await render(["--version"]);
     const plain = await render(["--version", "--color-theme=light"], false);
-    expect(light).toContain("\u001b[107m");
+    expect(light).toContain("\u001b[7m");
+    expect(light).toContain("\u001b[1mcdx-chores");
     expect(light).toContain("\u001b[4mver.");
-    expect(light).not.toContain("\u001b[1m");
+    expect(light).not.toMatch(/\u001b\[(30|107)m/u);
     expect(dark).toContain("\u001b[40m");
     expect(dark).toContain("\u001b[97mcdx-chores");
     expect(dark).toContain("\u001b[96mver.");
