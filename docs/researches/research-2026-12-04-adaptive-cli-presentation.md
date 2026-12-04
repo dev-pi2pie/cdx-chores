@@ -100,6 +100,14 @@ In iTerm2, an independent `OSC 11` reader measured white → black → reset to 
 
 Earlier terminal-specific experiments used AppleScript in Terminal.app and iTerm2. The Ghostty and Rex interfaces examined exposed pane identity or rendered content without a live background reading. Those results are historical controls. [^ghostty-background] [^rex-block]
 
+#### Foreground reply ownership
+
+In a controlled macOS PTY, the same Node.js probe received a white RGB reply followed by `DA1` in two runs. In the first run both replies belonged to the probe. In the second they belonged to an earlier caller, and the driver held the probe’s own black reply pair until after exit. The probe saw identical bytes and reported Light in both runs. The fresh reader received the withheld black pair. When the earlier caller resumed its own read first, it received that black pair instead of its white pair. Neither reply identifies the request that produced it. [^osc] [^handoff-replay]
+
+The probe separated typed `a` and `b` from fragmented replies, read both back from Node’s stream buffer, and put them back with `unshift()` before exiting. The next process received only the later `z`. A one-byte read in the control left `a` in the kernel input queue, and the next process received `az`. All query trials matched the original terminal settings after the probe and reader exited. In the one-byte control, macOS set its pending-input flag. [^stream-unshift] [^handoff-replay]
+
+Node.js 22.23.5 and 26.13.1 reproduced these results. Delaying either reply past exit also delivered it to the next reader, including after a timeout or typed interrupt. A bounded foreground read of this untagged exchange cannot distinguish the two ownership histories or take responsibility for a reply delivered after exit. Built Doctor keeps this query disabled.
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
@@ -173,6 +181,7 @@ The research runner uses Bun to host an isolated PTY and Node.js to run the fixt
 bun run build
 bun scripts/spikes/adaptive-color-research.mjs
 bun scripts/spikes/adaptive-color-research.mjs pty
+bun scripts/spikes/adaptive-color-research.mjs handoff
 bun scripts/spikes/adaptive-color-research.mjs version
 node scripts/spikes/adaptive-color-research.mjs palette
 ```
@@ -220,6 +229,10 @@ If a later change enables active probing in the menu, exercise both transitions 
 [^terminal-palettes]: [Windows Terminal profile defaults](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-appearance#color-scheme), [bundled ANSI palettes at revision `5f7dc28`](https://github.com/microsoft/terminal/blob/5f7dc283013152f89bfb76950515c33f45157ad7/src/cascadia/TerminalSettingsModel/defaults.json), and [intense text formatting](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-appearance#intense-text-formatting).
 
 [^foreground-query]: Lip Gloss v2.1.1 is the reference for the [query order, parser, and deadline](https://github.com/charmbracelet/lipgloss/blob/v2.1.1/terminal.go#L12-L46) and [terminal mode restoration](https://github.com/charmbracelet/lipgloss/blob/v2.1.1/query.go#L11-L25).
+
+[^handoff-replay]: [Foreground reply and keystroke trials](../../scripts/spikes/adaptive-color-research/handoff.mjs) and [probe and successor processes](../../scripts/spikes/adaptive-color-research/handoff-fixture.mjs).
+
+[^stream-unshift]: [Node.js readable stream buffering](https://nodejs.org/api/stream.html#readableunshiftchunk-encoding).
 
 [^ghostty-background]: [Ghostty’s macOS scripting dictionary](https://ghostty.org/docs/features/applescript) and [libghostty effective and default colors](https://lib.ghostty.org/vt/guide-colors.html).
 

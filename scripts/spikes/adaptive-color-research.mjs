@@ -6,6 +6,7 @@ import { stripVTControlCharacters } from "node:util";
 
 import { checkContrast } from "./adaptive-color-research/contrast.mjs";
 import { backgroundQuery, lightReply } from "./adaptive-color-research/fixture.mjs";
+import { checkForegroundHandoff } from "./adaptive-color-research/handoff.mjs";
 
 const repoUrl = new URL("../../", import.meta.url);
 const repo = fileURLToPath(repoUrl);
@@ -14,24 +15,27 @@ const fixture = fileURLToPath(new URL("./adaptive-color-research/fixture.mjs", i
 const node = process.env.CDX_RESEARCH_NODE ?? "node";
 const processTimeoutMs = 5_000;
 
-async function withPty(run, signal) {
+async function withPty(run, { signal, foregroundSession = false } = {}) {
   let output = "";
   let child;
-  const terminal = new Bun.Terminal({
+  const options = {
     data(_terminal, bytes) {
       output += Buffer.from(bytes).toString("latin1");
     },
-  });
+  };
+  // Allocating the PTY at spawn gives the child a controlling terminal. Other fixtures reuse a PTY across spawns.
+  let terminal = foregroundSession ? undefined : new Bun.Terminal(options);
   try {
     return await run({
       start(args) {
         output = "";
         child = Bun.spawn([node, ...args], {
           cwd: repo,
-          terminal,
+          terminal: terminal ?? options,
           timeout: processTimeoutMs,
           signal,
         });
+        terminal ??= child.terminal;
         return child;
       },
       async waitFor(marker) {
@@ -50,7 +54,7 @@ async function withPty(run, signal) {
     });
   } finally {
     if (child?.exitCode === null) child.kill();
-    terminal.close();
+    terminal?.close();
     await child?.exited;
   }
 }
@@ -184,13 +188,16 @@ async function measureVersion() {
                       ");",
                   ),
               ];
-        await withPty(async (pty) => {
-          const start = performance.now();
-          const child = pty.start([...preload, builtCli, "--version"]);
-          assert.equal(await child.exited, 0);
-          durations.push(performance.now() - start);
-          assert.match(stripVTControlCharacters(await pty.waitFor("ver.")), /cdx-chores ver\./);
-        }, operation.signal);
+        await withPty(
+          async (pty) => {
+            const start = performance.now();
+            const child = pty.start([...preload, builtCli, "--version"]);
+            assert.equal(await child.exited, 0);
+            durations.push(performance.now() - start);
+            assert.match(stripVTControlCharacters(await pty.waitFor("ver.")), /cdx-chores ver\./);
+          },
+          { signal: operation.signal },
+        );
         completed++;
       }
     }
@@ -218,13 +225,15 @@ async function measureVersion() {
 
 async function main(args) {
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
-    console.log("Usage: bun scripts/spikes/adaptive-color-research.mjs [all|pty|version|palette]");
+    console.log(
+      "Usage: bun scripts/spikes/adaptive-color-research.mjs [all|pty|handoff|version|palette]",
+    );
     return;
   }
   const mode = args[0] ?? "all";
   assert(
-    args.length <= 1 && ["all", "pty", "version", "palette"].includes(mode),
-    "Expected one of all, pty, version, or palette.",
+    args.length <= 1 && ["all", "pty", "handoff", "version", "palette"].includes(mode),
+    "Expected one of all, pty, handoff, version, or palette.",
   );
   if (mode !== "palette") {
     assert(globalThis.Bun?.Terminal, "PTY checks require Bun with Bun.Terminal support.");
@@ -236,6 +245,7 @@ async function main(args) {
     await checkDeadlines();
     await checkHandoff();
   }
+  if (mode === "all" || mode === "handoff") await checkForegroundHandoff(withPty);
   if (mode === "all" || mode === "version") {
     if (!(await measureVersion())) return;
   }
