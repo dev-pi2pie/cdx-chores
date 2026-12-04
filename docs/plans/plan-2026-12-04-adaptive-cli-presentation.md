@@ -52,6 +52,8 @@ Qualify one portable Node.js terminal query for standalone `doctor --terminal-th
 
 **Qualify shell handoff before enabling the query**
 
+The foreground query failed qualification on Node.js 22.23.5 and 26.13.1. It consumed queued keys and accepted an earlier caller’s Light reply for a black pane. A future candidate must preserve the keys and deliver each reply to its caller in these cases before the built-terminal checks begin. [Foreground reply ownership](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
+
 - [x] Measure Light → Dark → Light in the same Ghostty and Rex panes with a disposable `OSC 11` background request followed by a primary device attributes request (`DA1`). Controlled PTY replay reproduced lost keys, stale measurements, and late replies at the next reader. [Prototype results](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-probe-results-in-ghostty-and-rex)
 - [ ] Establish how the foreground command identifies its own RGB reply, preserves typed bytes and handles outstanding replies when it exits. Parse fragmented RGB and `DA1` under one bounded deadline. `DA1` carries no request identifier. Keep the production query disabled while these conditions remain unresolved.
 - [ ] In a disposable PTY, test success, timeout, and interruption. Queue keys before RGB, alongside `DA1`, and after exit. Exercise a stale pair with a different RGB, a competing client expecting its own reply, missing replies, and separate delays of RGB and `DA1` past exit. A fresh reader on the same TTY must receive exactly the queued keys in order, with the original settings and zero reply bytes.

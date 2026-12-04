@@ -6,13 +6,13 @@ status: in-progress
 agent: codex
 ---
 
-Phase 1 is complete. Phase 2 retains the Doctor report and styling. Phase 2.2 is open on shell handoff. [Implementation plan](../plan-2026-12-04-adaptive-cli-presentation.md) · [Research](../../researches/research-2026-12-04-adaptive-cli-presentation.md)
+Phase 1 is complete. Phase 2 retains the Doctor report and styling. The foreground query failed the Phase 2.2 shell handoff check. [Implementation plan](../plan-2026-12-04-adaptive-cli-presentation.md) · [Research](../../researches/research-2026-12-04-adaptive-cli-presentation.md)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1. Palette and version badge        | Shared Light and Dark palettes, global option, readable badges            | `affff72b`, `b7802d52`, `e6d14694`, `fb94f88d`, `55a19597`, `26dd9a10` | 2,748 unit and 2,811 app cases, Node.js PTY and live badge checks | `1df34993..26dd9a10` · No remaining findings                             |
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
-| 2.2. Calling pane’s live background | Foreground query research and three independent terminal checks           | `ddaacfee`, `fe477dc4`, `ccbd91f9`                                     | Prototype readings and replay below                               | Research and plan reviewed in `26dd9a10..ccbd91f9`. Live acceptance open |
+| 2.2. Calling pane’s live background | Built query gated on shell handoff | `ccbd91f9`, `2b69282e` | Prototype readings and foreground replay below | Handoff review resolved. All three live checks open |
 
 ## Phase 1 evidence
 
@@ -29,5 +29,6 @@ Range review reproduced two reporting errors. Invalid relative luminance produce
 
 ## Phase 2.2 evidence
 
-- Ghostty and Rex each returned Light → Dark → Light to the standalone prototype. Controlled PTY replay consumed typed keys, accepted a stale color, and delivered delayed reply bytes to the next reader. [Replay results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-probe-results-in-ghostty-and-rex)
+- The foreground query failed qualification. Review of `bc8e4697..2cce22b0` found a missing foreground-process-group assertion. With the assertion in place at `2b69282e`, 11 controlled PTY trials on each of Node.js 22.23.5 and 26.13.1 reproduced the expected key loss, incorrect reply ownership and delayed replies reaching the next reader. Re-review of `bc8e4697..2b69282e` found no remaining issues. [Foreground reply ownership](../../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
+- Ghostty and Rex each returned Light → Dark → Light to the standalone prototype. The initial research and plan were reviewed in `26dd9a10..ccbd91f9`. [Prototype results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-probe-results-in-ghostty-and-rex)
 - An independent iTerm2 reader measured white → black → white. The input check used a separate script-backed process after that reader exited. All three built-Doctor checks remain open pending a qualified foreground query. [Phase 2.2 checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-22-detect-the-calling-panes-live-background)
