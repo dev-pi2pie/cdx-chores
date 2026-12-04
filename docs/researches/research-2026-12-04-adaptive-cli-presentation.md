@@ -10,7 +10,7 @@ agent: codex
 
 Keep CLI text legible on light and dark terminals, let users inspect the theme or select a palette, and show a shared waiting indicator during Codex requests.
 
-## Starting point before Phase 1
+## Original CLI behavior
 
 `getCliColors` enabled `picocolors` per stream. Diagnostic labels used fixed ANSI colors, and Doctor styled its reports separately. The version badge had a black background and a bright cyan version number. Its product name inherited the terminal foreground, which could be dark on light profiles. [^color-contract] [^renderers]
 
@@ -66,7 +66,7 @@ Palette for this invocation  Dark (fallback)
 
 ### Detecting the Calling Pane’s Background
 
-Phase 2.2 evaluates one foreground query over standard terminal I/O in ordinary iTerm2, Ghostty, and Rex panes, without AppleScript, terminal-specific tools, or a custom launcher. Classify the pane’s background at invocation time using the shared luminance cutoff. Each terminal needs its own built-Doctor pass on macOS. [Luminance cutoff](#background-detection-and-nodejs-compatibility) · [Implementation plan](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-detect-the-calling-panes-live-background)
+The candidate uses one foreground query over standard terminal I/O in ordinary iTerm2, Ghostty, and Rex panes, without AppleScript, terminal-specific tools, or a custom launcher. Classify the pane’s background at invocation time using the shared luminance cutoff. Each terminal needs its own built-Doctor pass on macOS. [Luminance cutoff](#background-detection-and-nodejs-compatibility)
 
 #### Foreground Background Probe
 
@@ -120,7 +120,7 @@ The proposed slots reach at least 4.68:1 on the four sampled Dark profiles and 5
 
 ### Doctor Report Palette
 
-Apply these roles to compact and detailed Doctor reports. The current detailed Node.js value uses standard white, which matches the `#FAFAFA` background on One Half Light. [^renderers] [^terminal-palettes]
+Compact and detailed Doctor reports use the terminal foreground for values. The original detailed report printed the Node.js version in standard white, which matched the `#FAFAFA` background on One Half Light. [^renderers] [^terminal-palettes]
 
 | Doctor report role                                                      | Treatment                                                                                       |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -156,14 +156,14 @@ Ordinary `md to-pdf` uses Pandoc and WeasyPrint. Progress there can describe doc
 
 After the Codex helper rollout, adopt the shared animation in `codex-bench` first. [^benchmark-progress]
 
-| Surface                                 | Current feedback                                                                                                | Adoption direction                                                                                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `codex-bench`                           | Stderr shows trial position, elapsed time, and the switch from `Waiting for text` to `Streaming`.               | Animate until first text. The presenter owns counts, streaming state, and redirected output. Clear before the report, including JSON. [^benchmark-progress] |
-| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` shows a temporary stderr message.                                            | Use the indicator until font search or custom input opens. The workflow owns the deadline and fallback. [^font-discovery-wait]                              |
-| Interactive Markdown PDF font search    | Inquirer already uses the same Braille frames during longer searches or validation.                             | Let the prompt draw its own loading prefix. [^font-search-wait]                                                                                             |
-| `video frames`, direct and interactive  | An ASCII spinner accompanies phase, elapsed time, and frame counts, with interactive pause and cancel controls. | Reuse frames in the existing presenter, which owns counters, controls, and logs. [^frame-progress]                                                          |
-| `video gif`                             | Static messages mark palette generation and rendering.                                                          | Consider a transient label for each FFmpeg phase. The command owns phase messages and the output path. [^gif-progress]                                      |
-| Markdown PDF Profile signal collection  | `Collecting Markdown PDF profile signals...` marks local preparation.                                           | If useful, label that local wait and hand off to the Codex indicator at the helper call. [^pdf-profile-preparation]                                         |
+| Surface                                 | Current feedback                                                                                                          | Adoption direction                                                                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `codex-bench`                           | Stderr shows trial position, elapsed time, and the switch from `Waiting for text` to `Streaming`.                         | Animate until first text. The presenter owns counts, streaming state, and redirected output. Clear before the report, including JSON. [^benchmark-progress] |
+| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` shows a temporary stderr message.                                                      | Use the indicator until font search or custom input opens. The workflow owns the deadline and fallback. [^font-discovery-wait]                              |
+| Interactive Markdown PDF font search    | Inquirer already uses the same Braille frames during longer searches or validation.                                       | Let the prompt draw its own loading prefix. [^font-search-wait]                                                                                             |
+| `video frames`, direct and interactive  | An ASCII spinner shows the current operation, elapsed time, and frame counts, with interactive pause and cancel controls. | Reuse frames in the existing presenter, which owns counters, controls, and logs. [^frame-progress]                                                          |
+| `video gif`                             | Static messages mark palette generation and rendering.                                                                    | Consider a transient label for palette generation and another for rendering. The command owns both messages and the output path. [^gif-progress]            |
+| Markdown PDF Profile signal collection  | `Collecting Markdown PDF profile signals...` marks local preparation.                                                     | If useful, label that local wait and hand off to the Codex indicator at the helper call. [^pdf-profile-preparation]                                         |
 
 ## Reproducing the Research Checks
 
@@ -197,7 +197,7 @@ If a later change enables active probing in the menu, exercise both transitions 
 
 ## Evidence To Collect
 
-- Qualify reply ownership and byte-for-byte shell handoff in a controlled PTY. Then verify the built query against the three terminal checks in [Phase 2.2](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-detect-the-calling-panes-live-background).
+- Qualify reply ownership and byte-for-byte shell handoff in a controlled PTY. Then verify the built query and shell handoff independently in iTerm2, Ghostty, and Rex. [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - Check the neighboring grays through the qualified query and verify the reported palette belongs to that invocation.
 - In the shared resolver tests, check that omitted and explicit `auto` agree, detected Light and Dark select their palettes, missing evidence falls back to Dark, explicit overrides win, and invalid values give a usage error.
 - Run one parity check with identical supplied Light evidence in `auto`. A standard subcommand and interactive launch both select Light, and the menu sends no background query.
@@ -267,7 +267,7 @@ If a later change enables active probing in the menu, exercise both transitions 
 
 [^pdf-waits]: [Profile orchestration](../../src/cli/markdown-pdf/profile-codex/orchestration.ts), [Template preparation](../../src/cli/markdown-pdf/template-codex/prepare.ts), and [Interactive page information and request planning](../../src/cli/interactive/markdown/codex-page-information-preparation.ts).
 
-[^pdf-project-wait]: [Project phase orchestration](../../src/cli/markdown-pdf/project-codex/prepared.ts) and [Interactive Codex progress presenter](../../src/cli/interactive/markdown/codex-progress.ts).
+[^pdf-project-wait]: [Project Profile and Template orchestration](../../src/cli/markdown-pdf/project-codex/prepared.ts) and [Interactive Codex progress presenter](../../src/cli/interactive/markdown/codex-progress.ts).
 
 [^pdf-project-revision-test]: [Interactive Markdown PDF page-information revision tests](../../test/markdown-pdf/interactive/codex-authoring/page-information-lifecycle.app.test.ts).
 
@@ -281,6 +281,6 @@ If a later change enables active probing in the menu, exercise both transitions 
 
 [^frame-progress]: [Video frame progress presenter](../../src/cli/actions/video-frames-progress.ts) and [Interactive operation and controls](../../src/cli/interactive/video-frames/operation.ts).
 
-[^gif-progress]: [GIF conversion phases](../../src/cli/actions/video.ts).
+[^gif-progress]: [GIF palette generation and rendering](../../src/cli/actions/video.ts).
 
 [^pdf-profile-preparation]: [Markdown PDF Profile signal collection and orchestration](../../src/cli/markdown-pdf/profile-codex/prepare.ts).
