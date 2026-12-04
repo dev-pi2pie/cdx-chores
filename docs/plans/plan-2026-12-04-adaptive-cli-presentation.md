@@ -34,7 +34,7 @@ Use `git rev-parse --short=8 <commit>` for commit references. For each phase che
 - [x] Apply the research’s palette roles to shared diagnostics. Use the terminal foreground for labels on unmeasured backgrounds in `auto`. Give `--version` its specified foreground and background pairs and apply the global choice on the version fast path without a lookup.
 - [x] Test the resolver once, including omitted and explicit `auto`, detected Light and Dark, missing evidence, overrides, and invalid values. Run one parity check with the same supplied Light evidence in `auto` for a standard subcommand and an interactive launch. Both select Light, and the menu sends no background query.
 - [x] Check stdout and stderr independently with piped input, redirection, `--no-color`, and empty `NO_COLOR`. Check canonical diagnostic text after stripping styling. Verify both badge color pairs in a PTY running the built CLI.
-- [ ] Visually verify the Light badge and Dark fallback badge, including the name and version, on a light terminal.
+- [x] Visually verify the Light badge and Dark fallback badge, including the name and version, on a light terminal.
 
 ## Phase 2. Doctor inspection and report styling
 

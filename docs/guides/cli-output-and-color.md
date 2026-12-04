@@ -48,7 +48,7 @@ cdx-chores --color-theme=light
 cdx-chores --color-theme=light --version
 ```
 
-The interactive menu opens immediately. The Light version badge uses a near-white fill, a dark name, and a darker blue version on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
+The interactive menu opens immediately. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
 
 ## When Color Appears
 
