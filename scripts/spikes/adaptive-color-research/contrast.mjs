@@ -87,7 +87,7 @@ export function checkContrast() {
         ["black", "brightBlack"].map((slot) => contrast(profile, slot)),
       ),
     ),
-    "Light badge minimum": Math.min(
+    "Former ANSI Light badge minimum": Math.min(
       ...light.map((profile) => contrast(profile, "black", "brightWhite")),
     ),
     "Former blue badge range": [Math.min(...formerBadge), Math.max(...formerBadge)],
