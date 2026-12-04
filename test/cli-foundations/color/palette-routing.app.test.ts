@@ -145,9 +145,9 @@ test("both version badges preserve plain text and honor per-stream eligibility",
   const original = process.env.NO_COLOR;
   try {
     delete process.env.NO_COLOR;
-    const render = async (args: string[], tty = true) => {
+    const render = async (args: string[], tty = true, depth = 24) => {
       const { runtime, stdout, stderr } = createCapturedRuntime();
-      Object.assign(runtime.stdout, { isTTY: tty });
+      Object.assign(runtime.stdout, { isTTY: tty, getColorDepth: () => depth });
       Object.assign(runtime.stderr, { isTTY: true });
       await runCliInProcess(["node", "cdx-chores", ...args], runtime);
       expect(stderr.text).toBe("");
@@ -156,10 +156,18 @@ test("both version badges preserve plain text and honor per-stream eligibility",
     const light = await render(["--version", "--color-theme", "light"]);
     const dark = await render(["--version"]);
     const plain = await render(["--version", "--color-theme=light"], false);
-    expect(light).toContain("\u001b[7m");
+    expect(light).toContain("\u001b[48;2;244;248;252m");
     expect(light).toContain("\u001b[1mcdx-chores");
+    expect(light).toContain("\u001b[38;2;0;90;156m");
     expect(light).toContain("\u001b[4mver.");
     expect(light).not.toMatch(/\u001b\[(30|107)m/u);
+    const indexed = await render(["--version", "--color-theme=light"], true, 8);
+    expect(indexed).toContain("\u001b[48;5;255m");
+    expect(indexed).toContain("\u001b[38;5;25m");
+    const limited = await render(["--version", "--color-theme=light"], true, 4);
+    expect(limited).toContain("\u001b[7m");
+    expect(stripVTControlCharacters(indexed)).toBe(plain);
+    expect(stripVTControlCharacters(limited)).toBe(plain);
     expect(dark).toContain("\u001b[40m");
     expect(dark).toContain("\u001b[97mcdx-chores");
     expect(dark).toContain("\u001b[96mver.");
