@@ -81,8 +81,8 @@ test("global theme validation applies before the menu and version fast path", ()
   expect(runCli(["--help"]).stdout).toContain("--color-theme <theme>");
 });
 
-test("preserves a flag-shaped rename prefix and still passes dry-run to the action", () => {
-  const result = Bun.spawnSync({
+function runRenameWithRecorder(args: string[]) {
+  return Bun.spawnSync({
     cmd: [
       process.execPath,
       "-e",
@@ -95,19 +95,50 @@ test("preserves a flag-shaped rename prefix and still passes dry-run to the acti
       }));
       const { runCli } = await import("./src/command.ts");
       await runCli(["node", "cdx-chores", "rename", "file", "sample.txt", "--prefix",
-        "--color-theme=light", "--dry-run"]);
+        ...${JSON.stringify(args)}]);
       `,
     ],
     cwd: REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
   });
+}
+
+test("preserves a flag-shaped rename prefix and still passes dry-run to the action", () => {
+  const result = runRenameWithRecorder(["--color-theme=light", "--dry-run"]);
   expect(result.exitCode).toBe(0);
   expect(result.stderr.toString()).toBe("");
   expect(JSON.parse(result.stdout.toString())).toMatchObject({
     prefix: "--color-theme=light",
     dryRun: true,
   });
+});
+
+test("a version request in the rename prefix position still exits without invoking the action", () => {
+  const result = runRenameWithRecorder(["--version"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr.toString()).toBe("");
+  expect(result.stdout.toString()).toMatch(/^ cdx-chores ver\./u);
+});
+
+test("an existing global flag still leaves a missing required rename prefix invalid", () => {
+  const result = runRenameWithRecorder(["--no-color"]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.toString()).toBe("");
+  expect(result.stderr.toString()).toContain("option '--prefix <value>' argument missing");
+});
+
+test("an empty injected argv still follows the no-argument non-TTY route", async () => {
+  const { runtime, stderr } = createCapturedRuntime();
+  Object.assign(runtime, { stdin: { isTTY: false } });
+  const exitCode = process.exitCode;
+  try {
+    await runCliInProcess([], runtime);
+    expect(process.exitCode).toBe(2);
+    expect(stderr.text).toContain("interactive mode requires a TTY");
+  } finally {
+    process.exitCode = exitCode;
+  }
 });
 
 test("both version badges preserve plain text and honor per-stream eligibility", async () => {

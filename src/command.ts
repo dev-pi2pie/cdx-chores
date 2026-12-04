@@ -86,14 +86,17 @@ function normalizeCliArgv(argv: string[], program: Command): NormalizedCliArgv {
     );
     const value = args[index + 1];
     if (option && value !== undefined) {
-      // Inline flag-shaped values keep them opaque to Commander's parent parser.
-      if (option.long && value.startsWith("-")) {
+      // Protect the new flag as data. Existing global flags keep their original precedence.
+      if (option.long && (value === "--color-theme" || value.startsWith("--color-theme="))) {
         normalized.push(`${option.long}=${value}`);
-      } else {
-        normalized.push(arg, value);
+        index += 1;
+        continue;
       }
-      index += 1;
-      continue;
+      if (!value.startsWith("-")) {
+        normalized.push(arg, value);
+        index += 1;
+        continue;
+      }
     }
     command =
       command.commands.find((child) => child.name() === arg || child.aliases().includes(arg)) ??
@@ -141,7 +144,8 @@ export async function runCli(
   cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
   cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
 
-  if (normalized.argv.length === 2 && !normalized.themeError && !cliRuntime.stdin.isTTY) {
+  const opensMenu = normalized.argv.length <= 2 && !normalized.themeError;
+  if (opensMenu && !cliRuntime.stdin.isTTY) {
     cliRuntime.stderr.write(
       "No arguments provided and interactive mode requires a TTY. Use --help for commands.\n",
     );
@@ -151,7 +155,7 @@ export async function runCli(
 
   try {
     if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
-    if (normalized.argv.length === 2) await runInteractiveMode(cliRuntime);
+    if (opensMenu) await runInteractiveMode(cliRuntime);
     else await program.parseAsync(normalized.argv);
   } catch (error) {
     if (error instanceof CommanderError && error.code === "commander.version") return;
