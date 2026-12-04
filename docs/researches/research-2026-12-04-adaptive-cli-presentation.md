@@ -108,6 +108,12 @@ The probe separated typed `a` and `b` from fragmented replies, read both back fr
 
 Node.js 22.23.5 and 26.13.1 reproduced these results. Delaying either reply past exit also delivered it to the next reader, including after a timeout or typed interrupt. A bounded foreground read of this untagged exchange cannot distinguish the two ownership histories or take responsibility for a reply delivered after exit. Built Doctor keeps this query disabled.
 
+#### iTerm2 session API on macOS
+
+In iTerm2 3.7.9, an authenticated Python API client selected the calling pane using the session ID supplied by the process inside it. That pane started with a white background, wrote an `OSC 11` black override to stdout, then wrote `OSC 111` to reset it. A second pane held focus and showed black → white → black. After each output marker appeared, the client checked focus and read both panes over the API socket. Both `async_get_variable("colors.background")` and `async_get_profile().background_color` returned white → black → white for the calling pane and the inverse for the focused pane. The live variable represented black and white as 16-bit-per-channel Display P3 hex strings. [iTerm2 session API](https://iterm2.com/python-api/session.html#iterm2.Session.async_get_variable) · [Live color variables in 3.7.9](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/iTermColorScopeVariables.swift)
+
+The fixture ran in a disposable iTerm2 instance. Its script launcher supplied the API credential. The experiment used no AppleScript, keyboard input or terminal query replies, and both panes retained their original terminal settings. The calling pane’s process had no API credential of its own. This gives a macOS reference measurement for testing a portable detector. Authentication from an ordinary CLI invocation and detection in Ghostty and Rex remain open. [iTerm2 API authentication](https://iterm2.com/python-api-auth.html)
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
