@@ -1,4 +1,4 @@
-import { getCliColors } from "../colors";
+import { getCliColors, getCliPalette } from "../colors";
 import { resolveCliPalette, type TerminalTheme } from "../palette";
 import type { CliRuntime } from "../types";
 
@@ -13,17 +13,21 @@ const luminanceCutoff = Math.sqrt(0.0525) - 0.05;
 const unavailableReason =
   "No usable background source for this session. Set a palette with --color-theme.";
 
+function classifyLuminance(luminance: number): TerminalTheme {
+  return luminance >= luminanceCutoff ? "light" : "dark";
+}
+
 export function formatTerminalThemeReport(
   runtime: CliRuntime,
   json: boolean,
-  background?: TerminalBackground,
+  measurement?: TerminalBackground,
 ): string {
-  const theme = background
-    ? background.luminance >= luminanceCutoff
-      ? "light"
-      : "dark"
-    : undefined;
-  const palette = resolveCliPalette(runtime.colorTheme, theme);
+  const background =
+    measurement && measurement.luminance >= 0 && measurement.luminance <= 1
+      ? measurement
+      : undefined;
+  const theme = background && classifyLuminance(background.luminance);
+  const palette = theme ? resolveCliPalette(runtime.colorTheme, theme) : getCliPalette(runtime);
   if (json) {
     return JSON.stringify(
       {

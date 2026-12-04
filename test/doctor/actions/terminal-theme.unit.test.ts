@@ -23,3 +23,13 @@ test.each([
   });
   expect(formatTerminalThemeReport(runtime, false, background)).not.toContain("Background color");
 });
+
+test.each([NaN, Infinity, -0.1, 1.1])("ignores invalid relative luminance %s", (luminance) => {
+  const { runtime } = createActionTestRuntime({ colorEnabled: false });
+  const evidence = { luminance, source: "Invalid reading", backgroundColor: "#ffffff" };
+  for (const json of [false, true]) {
+    expect(formatTerminalThemeReport(runtime, json, evidence)).toBe(
+      formatTerminalThemeReport(runtime, json),
+    );
+  }
+});

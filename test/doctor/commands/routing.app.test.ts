@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Command } from "commander";
 
+import { runCli as runCliInProcess } from "../../../src/command";
 import { actionDoctor } from "../../../src/cli/actions";
 import type { DoctorOptions } from "../../../src/cli/actions/doctor";
 import { registerCliCommands } from "../../../src/cli/commands";
@@ -143,6 +144,20 @@ describe("doctor command routing", () => {
     expect(JSON.parse(forced.stdout)).toMatchObject({
       theme: "unknown",
       palette: { theme: "light", origin: "explicit" },
+    });
+  });
+
+  test("reports the invocation palette when the caller supplies a theme to runCli", async () => {
+    const { runtime, stdout, stderr } = createActionTestRuntime({ colorEnabled: false });
+    await runCliInProcess(["node", "test", "doctor", "--terminal-theme", "--json"], {
+      ...runtime,
+      terminalTheme: "light",
+    });
+    expect(stderr.text).toBe("");
+    expect(JSON.parse(stdout.text)).toMatchObject({
+      theme: "unknown",
+      source: null,
+      palette: { theme: "light", origin: "detected" },
     });
   });
 
