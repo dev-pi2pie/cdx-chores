@@ -186,7 +186,7 @@ bun scripts/spikes/adaptive-color-research.mjs version
 node scripts/spikes/adaptive-color-research.mjs palette
 ```
 
-Set `CDX_RESEARCH_NODE` to choose Node.js for the PTY checks. The version check demonstrates the delayed Braille indicator, which clears before results, on failure, and on Ctrl+C.
+Set `CDX_RESEARCH_NODE` to choose Node.js for the PTY checks. The `handoff` replay uses POSIX `stty` to compare terminal settings and Python 3 to verify that the Node probe belongs to its terminal’s foreground process group. The version check demonstrates the delayed Braille indicator, which clears before results, on failure, and on Ctrl+C.
 
 Both synthetic handoff outcomes reproduced on the Node.js versions below. Each `--version` result is the median spawn-to-exit time over 15 PTY runs. A preload timer simulates startup waiting on the existing build.
 

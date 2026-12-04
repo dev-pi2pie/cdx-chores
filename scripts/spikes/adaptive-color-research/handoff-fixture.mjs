@@ -14,6 +14,16 @@ function probe(control) {
   const input = process.stdin;
   assert(input.isTTY && process.stderr.isTTY);
   assert.equal(fstatSync(0).rdev, fstatSync(2).rdev);
+  // Inspect the Node probe's process group using its inherited input descriptor.
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      "import os, sys; sys.exit(os.getpgid(int(sys.argv[1])) != os.tcgetpgrp(0))",
+      String(process.pid),
+    ],
+    { stdio: [0, "ignore", 2] },
+  );
   input.setRawMode(true);
   if (control) {
     // One blocking read through a separate descriptor leaves the next byte in the kernel queue.
