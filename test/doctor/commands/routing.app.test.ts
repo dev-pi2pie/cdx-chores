@@ -14,6 +14,7 @@ function createProgram(
   } = {},
 ): {
   parse: (args: string[]) => Promise<unknown>;
+  stdout: { text: string };
   stderr: { text: string };
 } {
   const { runtime, stdout, stderr } = createActionTestRuntime({ colorEnabled: false });
@@ -29,6 +30,7 @@ function createProgram(
   registerCliCommands(program, runtime, options);
   return {
     parse: (args) => program.parseAsync(["node", "test", ...args]),
+    stdout,
     stderr,
   };
 }
@@ -55,6 +57,8 @@ describe("doctor command routing", () => {
   test.each([
     ["--details", "--json"],
     ["--json", "--details"],
+    ["--details", "--terminal-theme"],
+    ["--terminal-theme", "--details"],
   ] as const)("rejects conflicting view flags in order %s then %s", async (first, second) => {
     const fixture = createDoctorFixture();
     let actionCalls = 0;
@@ -73,12 +77,73 @@ describe("doctor command routing", () => {
     }
 
     expect(exitCode).toBe(1);
-    expect(program.stderr.text).toContain(
-      "error: option '--details' cannot be used with option '--json'",
-    );
+    const conflicting =
+      first === "--terminal-theme" || second === "--terminal-theme" ? "--terminal-theme" : "--json";
+    expect(program.stderr.text).toContain("cannot be used with option");
+    expect(program.stderr.text).toContain("--details");
+    expect(program.stderr.text).toContain(conflicting);
     expect(program.stderr.text).toContain("Usage: cdx-chores doctor [options]");
     expect(actionCalls).toBe(0);
     expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });
+  });
+
+  test.each([false, true])(
+    "reports supplied background evidence without dependency discovery (json=%s)",
+    async (json) => {
+      const source = "Test measurement";
+      const fixture = createDoctorFixture();
+      const program = createProgram({
+        actionDoctorImpl: async (runtime, options) => {
+          await actionDoctor(runtime, {
+            ...options,
+            inspectors: fixture.inspectors,
+            terminalBackground: {
+              luminance: 1,
+              backgroundColor: "#ffffff",
+              source,
+            },
+          });
+        },
+      });
+      await program.parse(["doctor", "--terminal-theme", ...(json ? ["--json"] : [])]);
+
+      expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });
+      expect(program.stderr.text).toBe("");
+      if (json) {
+        expect(JSON.parse(program.stdout.text)).toEqual({
+          theme: "light",
+          backgroundColor: "#ffffff",
+          source,
+          reason: null,
+          palette: { theme: "light", origin: "detected" },
+        });
+      } else {
+        expect(program.stdout.text).toMatch(/Terminal theme\s+Light/u);
+        expect(program.stdout.text).toMatch(/Source\s+Test measurement/u);
+        expect(program.stdout.text).toMatch(/Background color\s+#ffffff/u);
+        expect(program.stdout.text).toMatch(/Palette for this invocation\s+Light \(detected\)/u);
+      }
+    },
+  );
+
+  test("reports unknown independently of an explicit palette and keeps JSON on stdout", () => {
+    const automatic = runCli(["doctor", "--terminal-theme", "--json"]);
+    const forced = runCli(["doctor", "--terminal-theme", "--json", "--color-theme=light"]);
+    expect(automatic.exitCode).toBe(0);
+    expect(forced.exitCode).toBe(0);
+    expect(automatic.stderr).toBe("");
+    expect(forced.stderr).toBe("");
+    expect(JSON.parse(automatic.stdout)).toMatchObject({
+      theme: "unknown",
+      source: null,
+      backgroundColor: null,
+      reason: expect.stringContaining("--color-theme"),
+      palette: { theme: "dark", origin: "fallback" },
+    });
+    expect(JSON.parse(forced.stdout)).toMatchObject({
+      theme: "unknown",
+      palette: { theme: "light", origin: "explicit" },
+    });
   });
 
   test("exposes accepted help text and built-CLI conflict behavior", () => {

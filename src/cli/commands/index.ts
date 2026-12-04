@@ -50,8 +50,11 @@ export function registerCliCommands(
     .description("Check tool availability and current feature capabilities")
     .option("--json", "Output machine-readable JSON", false)
     .addOption(new Option("--details", "Output detailed human-readable evidence").conflicts("json"))
-    .action(async (options: { details?: boolean; json?: boolean }) => {
-      await actionDoctorImpl(runtime, { details: Boolean(options.details), json: options.json });
+    .addOption(
+      new Option("--terminal-theme", "Inspect the terminal background theme").conflicts("details"),
+    )
+    .action(async (options: { details?: boolean; json?: boolean; terminalTheme?: boolean }) => {
+      await actionDoctorImpl(runtime, { ...options, details: Boolean(options.details) });
     });
 
   registerDataCommands(program, runtime);

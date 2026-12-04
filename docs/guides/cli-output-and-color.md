@@ -50,6 +50,17 @@ cdx-chores --color-theme=light --version
 
 The interactive menu opens immediately. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
 
+## Inspect a Terminal Theme
+
+```bash
+cdx-chores doctor --terminal-theme
+cdx-chores doctor --terminal-theme --json
+```
+
+The inspector currently reports `Unknown` for the terminal background because live queries are disabled. With `auto`, the palette row shows `Dark (fallback)`. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly. The background result stays `Unknown`.
+
+The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
+
 ## When Color Appears
 
 Color appears on a target stream only when all of these conditions are true:

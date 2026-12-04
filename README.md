@@ -140,6 +140,14 @@ Machine-readable evidence:
 cdx-chores doctor --json
 ```
 
+Focused terminal theme inspection:
+
+```bash
+cdx-chores doctor --terminal-theme
+```
+
+The command reports the available background evidence and the palette selected for this invocation. [CLI output and color](docs/guides/cli-output-and-color.md#inspect-a-terminal-theme)
+
 ### Data
 
 JSON to CSV:
