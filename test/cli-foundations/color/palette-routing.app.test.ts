@@ -128,17 +128,15 @@ test("an existing global flag still leaves a missing required rename prefix inva
   expect(result.stderr.toString()).toContain("option '--prefix <value>' argument missing");
 });
 
-test("an empty injected argv still follows the no-argument non-TTY route", async () => {
-  const { runtime, stderr } = createCapturedRuntime();
-  Object.assign(runtime, { stdin: { isTTY: false } });
-  const exitCode = process.exitCode;
-  try {
-    await runCliInProcess([], runtime);
-    expect(process.exitCode).toBe(2);
-    expect(stderr.text).toContain("interactive mode requires a TTY");
-  } finally {
-    process.exitCode = exitCode;
-  }
+test("an empty injected argv still follows the no-argument non-TTY route", () => {
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, "-e", 'import { runCli } from "./src/command.ts"; await runCli([]);'],
+    cwd: REPO_ROOT,
+    stdin: "ignore",
+    stderr: "pipe",
+  });
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.toString()).toContain("interactive mode requires a TTY");
 });
 
 test("both version badges preserve plain text and honor per-stream eligibility", async () => {
@@ -160,7 +158,8 @@ test("both version badges preserve plain text and honor per-stream eligibility",
     expect(light).toContain("\u001b[1mcdx-chores");
     expect(light).toContain("\u001b[38;2;0;90;156m");
     expect(light).toContain("\u001b[1m\u001b[3mver.");
-    expect(light).not.toMatch(/\u001b\[(30|107)m/u);
+    expect(light).not.toContain("\u001b[30m");
+    expect(light).not.toContain("\u001b[107m");
     const indexed = await render(["--version", "--color-theme=light"], true, 8);
     expect(indexed).toContain("\u001b[48;5;255m");
     expect(indexed).toContain("\u001b[38;5;25m");
