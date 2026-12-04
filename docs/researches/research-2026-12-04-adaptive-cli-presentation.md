@@ -179,6 +179,7 @@ Real-menu handoff tests are required only if active probing is enabled. Exercise
 
 ## Related Plans
 
+- [Adaptive CLI color and Codex waiting indicators](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - [CLI diagnostic color contract](../plans/plan-2026-08-21-cli-diagnostic-color-contract.md), which established stream eligibility and canonical text.
 
 [^color-contract]: [CLI Output And Color](../guides/cli-output-and-color.md) and [shared color eligibility](../../src/cli/colors.ts).
