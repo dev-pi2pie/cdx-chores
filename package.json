@@ -55,7 +55,7 @@
     "@duckdb/node-api": "^2.0.1-r.1",
     "@inquirer/prompts": "8.8.1",
     "@inquirer/search": "4.4.1",
-    "@openai/codex-sdk": "^0.173.0",
+    "@openai/codex-sdk": "^0.174.0",
     "@shikijs/transformers": "^4.6.0",
     "commander": "^15.1.0",
     "dingbat-to-unicode": "1.0.2",
@@ -74,7 +74,7 @@
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "picocolors": "^1.1.1",
-    "tsdown": "0.23.7",
+    "tsdown": "0.23.8",
     "typescript": "^7.0.2"
   },
   "engines": {
