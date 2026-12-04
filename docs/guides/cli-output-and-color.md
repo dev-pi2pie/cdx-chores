@@ -57,7 +57,7 @@ cdx-chores doctor --terminal-theme
 cdx-chores doctor --terminal-theme --json
 ```
 
-The inspector currently reports `Unknown` for the terminal background because live queries are disabled. With `auto`, the palette row shows `Dark (fallback)`. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly. The background result stays `Unknown`.
+With live queries disabled, the inspector reports `Unknown` and gives the reason `Background unavailable` in both text and JSON. With `auto`, the palette row shows `Dark (fallback)`. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly.
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 

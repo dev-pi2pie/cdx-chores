@@ -58,7 +58,7 @@ The foreground query failed qualification on Node.js 22.23.5 and 26.13.1. It con
 - [ ] Establish how the foreground command identifies its own RGB reply, preserves typed bytes and handles outstanding replies when it exits. Parse fragmented RGB and `DA1` under one bounded deadline. `DA1` carries no request identifier. Keep the production query disabled while these conditions remain unresolved.
 - [ ] In a disposable PTY, test success, timeout, and interruption. Queue keys before RGB, alongside `DA1`, and after exit. Exercise a stale pair with a different RGB, a competing client expecting its own reply, missing replies, and separate delays of RGB and `DA1` past exit. A fresh reader on the same TTY must receive exactly the queued keys in order, with the original settings and zero reply bytes.
 - [ ] Integrate the qualified query only when Doctor owns the foreground TTY and its input and query writer refer to that same TTY. Send the query on matching terminal stderr so stdout can be redirected. Exercise ineligible sessions and unsupported platforms, verifying zero probe writes and unchanged terminal modes. Check that ordinary commands, `--version`, and the menu send no query.
-- [ ] When no background source is available, show `Background unavailable` in the text report’s Detection row and the JSON `reason` field. Keep palette override instructions in the CLI color guide and verify both output formats.
+- [x] When no background source is available, show `Background unavailable` in the text report’s Detection row and the JSON `reason` field. Keep palette override instructions in the CLI color guide and verify both output formats.
 
 **Verify built Doctor independently on macOS**
 

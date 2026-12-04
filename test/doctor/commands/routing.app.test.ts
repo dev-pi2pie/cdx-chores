@@ -128,6 +128,10 @@ describe("doctor command routing", () => {
   );
 
   test("reports unknown independently of an explicit palette and keeps JSON on stdout", () => {
+    const text = runCli(["doctor", "--terminal-theme"]);
+    expect(text.exitCode).toBe(0);
+    expect(text.stderr).toBe("");
+    expect(text.stdout).toMatch(/^Detection +Background unavailable$/mu);
     const automatic = runCli(["doctor", "--terminal-theme", "--json"]);
     const forced = runCli(["doctor", "--terminal-theme", "--json", "--color-theme=light"]);
     expect(automatic.exitCode).toBe(0);
@@ -138,7 +142,7 @@ describe("doctor command routing", () => {
       theme: "unknown",
       source: null,
       backgroundColor: null,
-      reason: expect.stringContaining("--color-theme"),
+      reason: "Background unavailable",
       palette: { theme: "dark", origin: "fallback" },
     });
     expect(JSON.parse(forced.stdout)).toMatchObject({

@@ -55,7 +55,7 @@ Open the menu immediately with the shared palette and existing prompt input flow
 
 Doctor currently leaves the terminal input untouched and reports `Unknown` with a reason. With a qualified measurement, it can report the theme and source even when exact RGB is unavailable. In that case, omit the text color row and return `backgroundColor: null` in JSON. Palette selection is independent of the measurement. [^doctor]
 
-For a session with no usable source, the proposed report uses the same short reason in text and JSON.
+When a session has no usable background source, the text Detection row and JSON `reason` field give the same explanation.
 
 ```text
 $ cdx-chores doctor --terminal-theme

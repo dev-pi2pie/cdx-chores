@@ -10,8 +10,7 @@ export interface TerminalBackground {
 }
 
 const luminanceCutoff = Math.sqrt(0.0525) - 0.05;
-const unavailableReason =
-  "No usable background source for this session. Set a palette with --color-theme.";
+const unavailableReason = "Background unavailable";
 
 function classifyLuminance(luminance: number): TerminalTheme {
   return luminance >= luminanceCutoff ? "light" : "dark";
