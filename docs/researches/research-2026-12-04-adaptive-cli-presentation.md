@@ -114,6 +114,22 @@ In iTerm2 3.7.9, an authenticated Python API client selected the calling pane us
 
 The fixture ran in a disposable iTerm2 instance. Its script launcher supplied the API credential, and the client refused AppleScript authentication. Both pane processes used `/dev/null` for stdin. After each marker they compared the terminal settings on their stdout TTY with the initial `tcgetattr` reading. All comparisons matched. The calling pane’s process had no inherited API cookie. This gives a macOS reference measurement for testing a portable detector. Ordinary CLI authentication, queued-key handoff and the Ghostty and Rex checks remain open. [iTerm2 API authentication](https://iterm2.com/python-api-auth.html)
 
+#### Ordinary Node.js process in iTerm2
+
+Fresh Node.js processes in the same iTerm2 3.7.9 pane inspected three inherited environment variables and the color depth of their output streams. The pane had a white default. Its shell wrote an `OSC 11` black override and then an `OSC 111` reset. For an independent reference, the disposable profile displayed `\(currentTab.currentSession.colors.background)` in its window title. A macOS observer confirmed each title before the shell launched the probe. The probe itself used only Node.js APIs. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts) · [Node.js TTY color depth](https://nodejs.org/docs/latest-v22.x/api/tty.html#writestreamgetcolordepthenv)
+
+| Pane state | iTerm2 reference | `COLORFGBG` | `TERM` | `COLORTERM` | Terminal stderr color depth |
+| --- | --- | --- | --- | --- | --- |
+| White default | `p3#ffffffffffff` | `0;15` | `xterm-256color` | `truecolor` | 24 |
+| Black override | `p3#000000000000` | `0;15` | `xterm-256color` | `truecolor` | 24 |
+| Reset to white | `p3#ffffffffffff` | `0;15` | `xterm-256color` | `truecolor` | 24 |
+
+Node.js 22.23.5 and 26.13.1 each produced these results with terminal and redirected stdout. Across the 12 invocations, stdout reported 24-bit capability on the terminal and no TTY color depth when redirected. None of the sampled signals distinguished the black pane from the white pane. A separate Node.js client in the same ordinary shell had a session ID and no inherited API cookie or key. The enabled, normally authenticated iTerm2 API returned HTTP 401 to its credential-free connection request. Neither client used Python, AppleScript or a terminal input read. [iTerm2 API authentication](https://iterm2.com/python-api-auth.html)
+
+To repeat the passive comparison, start a disposable pane with a white default. Run `node scripts/spikes/adaptive-color-research/passive-theme.ts` before the override, after `printf '\033]11;#000000\007'` switches the pane to black, and after `printf '\033]111\007'` restores white. Give the probe a new output filename to save the snapshot while keeping stdout on the terminal.
+
+In separate controlled PTY trials on both Node versions and with both stdout destinations, the passive probe preserved the terminal settings and a fresh reader received all three previously queued bytes (`61 62 0a`). These trials establish input preservation for this probe. A portable live background measurement remains open.
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
