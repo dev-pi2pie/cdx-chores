@@ -351,7 +351,7 @@ describe("visible inline text validation", () => {
       stdin.emit("keypress", "\r", { name: "return" });
       await nextRenderTick();
       expect(stdout.text).toContain(message);
-      if (colorEnabled) expect(stdout.text).toContain("\x1b[1m\x1b[31mError:");
+      if (colorEnabled) expect(stdout.text).toContain("\x1b[1mError:\x1b[22m");
       else expect(stdout.text).not.toContain("\x1b[31m");
       expect(stdin.rawModeCalls).toEqual([true]);
       stdin.emit("keypress", "\b", { name: "backspace" });

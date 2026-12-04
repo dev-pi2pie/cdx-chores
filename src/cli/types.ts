@@ -1,6 +1,10 @@
+import type { CliColorTheme, CliPalette, TerminalTheme } from "./palette";
+
 export interface CliRuntime {
   cwd: string;
   colorEnabled: boolean;
+  colorTheme?: CliColorTheme;
+  readonly palette?: CliPalette;
   now: () => Date;
   platform: NodeJS.Platform;
   stdout: NodeJS.WritableStream;
@@ -12,6 +16,7 @@ export interface CliRuntime {
 export interface RunCliOptions {
   cwd?: string;
   colorEnabled?: boolean;
+  terminalTheme?: TerminalTheme;
   now?: () => Date;
   platform?: NodeJS.Platform;
   stdout?: NodeJS.WritableStream;

@@ -1,7 +1,7 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-10-01
+modified-date: 2026-12-04
 status: completed
 agent: codex
 ---
@@ -16,11 +16,11 @@ Color is a presentation enhancement. Plain text is canonical: removing ANSI sequ
 
 The shared diagnostic roles style only the label or heading. Message bodies, remediation text, bullets, and help remain outside that emphasis.
 
-| Role    | Representative label | Eligible terminal style     | Typical stream |
-| ------- | -------------------- | --------------------------- | -------------- |
-| error   | `error:`             | bold standard red label     | stderr         |
-| warning | `Warning:`           | bold standard yellow label  | stderr         |
-| notice  | `Tip:`               | standard cyan, without bold | stderr         |
+| Role    | Example    | Dark palette      | Light palette    | Dark fallback with unknown background |
+| ------- | ---------- | ----------------- | ---------------- | ------------------------------------- |
+| Error   | `error:`   | Bold bright white | Bold black       | Bold terminal foreground              |
+| Warning | `Warning:` | Underlined yellow | Underlined black | Underlined terminal foreground        |
+| Notice  | `Tip:`     | Cyan              | Black            | Terminal foreground                   |
 
 For example, an eligible terminal may emphasize `error:` in this output, but the option name and help remain normal text:
 
@@ -37,9 +37,18 @@ Warning: legacy Codex timeout option is deprecated.
 Use --codex-docs-timeout <duration> instead.
 ```
 
-Only `Warning:` is bold yellow. The warning body and follow-up instruction are not colored or bold. `Tip:` is cyan but deliberately non-bold.
+The warning body and follow-up instruction retain their normal style. The terminal profile supplies the exact ANSI shades and may display bold in a brighter shade.
 
-The palette uses the standard ANSI red, yellow, and cyan roles. It does not select explicit bright-color variants. A terminal theme may still render bold text with a brighter appearance.
+## Choose a Palette
+
+`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses available background evidence or falls back to Dark. Set an explicit palette to override that choice.
+
+```bash
+cdx-chores --color-theme=light
+cdx-chores --color-theme=light --version
+```
+
+The interactive menu opens immediately. The version badge uses a matched foreground and background, including when a fresh `--version` uses the Dark fallback.
 
 ## When Color Appears
 
@@ -94,6 +103,6 @@ Structured and machine-oriented output remains plain data and must not store ANS
 
 `codex-info`, `codex-info models`, and `codex-info providers` use the same per-stream color eligibility for their human output. Headings, IDs, and literal selection markers receive restrained emphasis; external text is escaped before styling. Both default and `--details` views remain readable as plain text, and `--json` stays unstyled even on a TTY. See [Codex Execution Configuration](codex-execution-configuration.md) for the three views, configured-provider coverage, and catalog interpretation.
 
-The shared diagnostic roles do not recolor every terminal surface. Version branding, transient progress, TUI controls and hints, doctor reports, tables, SQL review, font `Info:` rows, highlights, and command-specific remediation retain their existing renderer ownership. Raw operational failures without a semantic label also remain unlabeled.
+Version branding, transient progress, TUI controls and hints, Doctor reports, tables, SQL review, font `Info:` rows, highlights, and command-specific remediation have dedicated renderers. Raw operational failures without a semantic label remain unlabeled.
 
 This boundary keeps the global contract narrow: shared error, warning, and notice labels are consistent, while feature-specific reports may preserve their own established information hierarchy.

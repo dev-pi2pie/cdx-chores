@@ -438,7 +438,7 @@ describe("cli action modules: md to-pdf assets", () => {
   });
 
   test.each([
-    ["TTY with color", true, true, "\u001b[36mInfo:\u001b[39m"],
+    ["TTY with the fallback palette", true, true, "Info:"],
     ["TTY without color", false, true, "Info:"],
     ["redirected stderr", true, false, "Info:"],
   ] as const)(

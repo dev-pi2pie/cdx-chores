@@ -1,5 +1,6 @@
 import { createColors } from "picocolors";
 
+import { resolveCliPalette } from "./palette";
 import type { CliRuntime } from "./types";
 
 export function isNoColorEnvSet(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -28,4 +29,16 @@ export function getCliColors(
 
 export function getProcessColors(enabled = resolveCliColorEnabled()) {
   return createColors(enabled && Boolean(process.stdout.isTTY));
+}
+
+export function getCliPalette(runtime: Pick<CliRuntime, "palette" | "colorTheme">) {
+  return runtime.palette ?? resolveCliPalette(runtime.colorTheme);
+}
+
+export function getCliPaletteAccent(
+  palette: ReturnType<typeof getCliPalette>,
+  colors: ReturnType<typeof getCliColors>,
+): (text: string) => string {
+  if (palette.origin === "fallback") return (text) => text;
+  return palette.theme === "light" ? colors.black : colors.cyan;
 }

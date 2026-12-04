@@ -14,7 +14,7 @@ describe("data stack alias warning rendering", () => {
     renderDataStackUnionByNameAliasWarning(runtime);
 
     expect(stderr.text).toBe(
-      "\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m --union-by-name is a canary compatibility alias. Use --schema-mode union-by-name.\n",
+      "\u001b[4mWarning:\u001b[24m --union-by-name is a canary compatibility alias. Use --schema-mode union-by-name.\n",
     );
     expect(stripAnsi(stderr.text)).toBe(
       "Warning: --union-by-name is a canary compatibility alias. Use --schema-mode union-by-name.\n",

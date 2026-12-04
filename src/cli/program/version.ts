@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getCliColors } from "../colors";
+import { getCliColors, getCliPalette } from "../colors";
 import type { CliRuntime } from "../types";
 import { EMBEDDED_PACKAGE_VERSION } from "./version-embedded";
 
@@ -91,5 +91,13 @@ export function getFormattedVersionLabel(runtime: CliRuntime): string {
   const version = resolvePackageVersion();
   const pc = getCliColors(runtime, runtime.stdout);
 
-  return pc.bgBlack(pc.bold(pc.italic(` cdx-chores ${pc.cyanBright(`ver.${version}`)} `)));
+  const versionText = `ver.${version}`;
+  if (getCliPalette(runtime).theme === "light") {
+    return pc.bgWhiteBright(
+      pc.black(pc.bold(pc.italic(` cdx-chores ${pc.underline(versionText)} `))),
+    );
+  }
+  return pc.bgBlack(
+    pc.bold(pc.italic(` ${pc.whiteBright("cdx-chores")} ${pc.cyanBright(versionText)} `)),
+  );
 }

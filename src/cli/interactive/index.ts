@@ -38,6 +38,7 @@ export async function runInteractiveMode(
     const action = await selectInteractiveActionImpl({
       stdin: runtime.stdin,
       stdout: runtime.stdout,
+      presentation: runtime,
       initialGroup,
     });
     initialGroup = undefined;

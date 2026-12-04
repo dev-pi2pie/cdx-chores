@@ -200,9 +200,7 @@ describe("font CLI list", () => {
       runner: async () => ({ ok: false, stdout: "", stderr: "private failure detail" }),
     });
 
-    expect(stderr.text).toBe(
-      "\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m fontconfig discovery failed.\n",
-    );
+    expect(stderr.text).toBe("\u001b[4mWarning:\u001b[24m fontconfig discovery failed.\n");
     expect(stderr.text.replace(ANSI_PATTERN, "")).toBe("Warning: fontconfig discovery failed.\n");
     expect(stderr.text.slice(stderr.text.indexOf(" fontconfig"))).not.toContain(ANSI_START);
   });

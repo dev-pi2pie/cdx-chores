@@ -1,7 +1,7 @@
 ---
 title: "Adaptive CLI color and Codex waiting indicators"
 created-date: 2026-12-04
-status: draft
+status: active
 agent: codex
 ---
 
@@ -17,7 +17,9 @@ Keep `picocolors` and the Node.js 22.23.5 runtime baseline. Preserve per-stream 
 
 ## Unified job record
 
-When Phase 1 implementation starts, mark the plan `active` and create one `docs/plans/jobs/YYYY-MM-DD-adaptive-cli-presentation.md` using the actual UTC start date and `in-progress` status. Link the job from this plan and link back to the plan and research from the job. Use this record through Docs Validation.
+[Implementation record](jobs/2026-12-04-adaptive-cli-presentation.md)
+
+Use the same job record from the start of Phase 1 through Docs Validation.
 
 Keep the record concise. Use one row per phase for changed files, implementation decisions, tests or smoke checks and their outcomes, and review findings or limits. Link to supporting evidence when a row needs more detail. Use repository-relative paths and omit machine-local details.
 
@@ -28,10 +30,11 @@ Use `git rev-parse --short=8 <commit>` for commit references. For each phase che
 
 ## Phase 1. Shared palette and version badge
 
-- [ ] Register global `--color-theme=auto|light|dark`. Resolve it once per invocation, before rendering. Explicit choices win. `auto` uses available background evidence or falls back to Dark. The menu opens immediately using the shared palette and its existing input flow.
-- [ ] Apply the research’s palette roles to shared diagnostics. Use the terminal foreground for labels on unmeasured backgrounds in `auto`. Give `--version` its specified foreground and background pairs and apply the global choice on the version fast path without a lookup.
-- [ ] Test the resolver once, including omitted and explicit `auto`, detected Light and Dark, missing evidence, overrides, and invalid values. Run one parity check with the same supplied Light evidence in `auto` for a standard subcommand and an interactive launch. Both select Light, and the menu sends no background query.
-- [ ] Check stdout and stderr independently with piped input, redirection, `--no-color`, and empty `NO_COLOR`. Check canonical diagnostic text after stripping styling. On a light terminal, verify the Light badge and confirm that the name and version remain readable on the Dark fallback badge from a fresh `--version`.
+- [x] Register global `--color-theme=auto|light|dark`. Resolve it once per invocation, before rendering. Explicit choices win. `auto` uses available background evidence or falls back to Dark. The menu opens immediately using the shared palette and its existing input flow.
+- [x] Apply the research’s palette roles to shared diagnostics. Use the terminal foreground for labels on unmeasured backgrounds in `auto`. Give `--version` its specified foreground and background pairs and apply the global choice on the version fast path without a lookup.
+- [x] Test the resolver once, including omitted and explicit `auto`, detected Light and Dark, missing evidence, overrides, and invalid values. Run one parity check with the same supplied Light evidence in `auto` for a standard subcommand and an interactive launch. Both select Light, and the menu sends no background query.
+- [x] Check stdout and stderr independently with piped input, redirection, `--no-color`, and empty `NO_COLOR`. Check canonical diagnostic text after stripping styling. Verify both badge color pairs in a PTY running the built CLI.
+- [ ] Visually verify the Light badge and Dark fallback badge, including the name and version, on a light terminal.
 
 ## Phase 2. Doctor inspection and report styling
 
