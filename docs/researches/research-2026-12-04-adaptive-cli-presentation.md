@@ -130,6 +130,18 @@ To repeat the passive comparison, start a disposable pane with a white default. 
 
 In separate controlled PTY trials on both Node versions and with both stdout destinations, the passive probe preserved the terminal settings and a fresh reader received all three previously queued bytes (`61 62 0a`). These trials establish input preservation for this probe. A portable live background measurement remains open.
 
+#### Ordinary Node.js process in Ghostty
+
+In a disposable Ghostty 1.4.0 split on macOS, the calling pane started with a configured white default, wrote a black background override, then reset it. The peer wrote black → white → black. A macOS accessibility observer checked the active window and focused split before and after each group of readings. The peer held focus at all six checks. Both pane processes had stdin connected to `/dev/null` and retained their initial TTY settings. The fixture issued no terminal queries. The effective colors were not independently observed in this run.
+
+The unchanged probe ran 12 times across Node.js 22.23.5 and 26.13.1, with stdout on the terminal and redirected at each stage. All three snapshots matched for each runtime and output destination. `TERM` was `xterm-ghostty`, `COLORTERM` was `truecolor`, and `COLORFGBG` was unset. Terminal streams reported 24-bit capability and redirected stdout had no TTY color depth. The probe produced no Light or Dark reading. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
+
+#### Ordinary Node.js process in Rex
+
+In a disposable split in the connected macOS Rex app’s session, the fixture requested a white default for the calling pane, wrote a black override, then reset it. The peer wrote black → white → black. Before and after each group of readings, Rex reported the peer as the focused block in the active window and its screen exports contained both panes’ stage markers. The HTML and VT exports did not report the effective background RGB. The fixture issued no terminal queries, read no shell input and preserved both panes’ TTY settings. The effective colors remain unconfirmed in this run. [Rex block methods](https://www.superlogical.com/rex/docs/automate/server-api#block-methods)
+
+The same probe ran 12 times using both Node.js versions and stdout destinations. All three snapshots matched for each combination. `TERM` was `xterm-256color`, `COLORTERM` was `truecolor`, and `COLORFGBG` was unset. Terminal streams reported 24-bit capability and redirected stdout had no TTY color depth. The probe produced no Light or Dark reading. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
