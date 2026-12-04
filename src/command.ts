@@ -18,14 +18,13 @@ interface NormalizedCliArgv {
   displayPathStyle: CliRuntime["displayPathStyle"];
 }
 
-function createRuntime(options: RunCliOptions, colorTheme: CliColorTheme): CliRuntime {
+function createRuntime(options: RunCliOptions): CliRuntime {
   let palette: CliPalette | undefined;
   return {
     cwd: options.cwd ?? process.cwd(),
     colorEnabled: options.colorEnabled ?? true,
-    colorTheme,
     get palette() {
-      return (palette ??= resolveCliPalette(colorTheme, options.terminalTheme));
+      return (palette ??= resolveCliPalette(this.colorTheme, options.terminalTheme));
     },
     now: options.now ?? (() => new Date()),
     platform: options.platform ?? process.platform,
@@ -36,12 +35,13 @@ function createRuntime(options: RunCliOptions, colorTheme: CliColorTheme): CliRu
   };
 }
 
-function normalizeCliArgv(argv: string[]): NormalizedCliArgv {
+function normalizeCliArgv(argv: string[], program: Command): NormalizedCliArgv {
   const normalized = argv.slice(0, 2);
   let displayPathStyle: CliRuntime["displayPathStyle"] = "relative";
   let noColorFlag = false;
   let colorTheme: CliColorTheme = "auto";
   let themeError: string | undefined;
+  let command = program;
 
   const args = argv.slice(2);
   for (let index = 0; index < args.length; index += 1) {
@@ -81,6 +81,23 @@ function normalizeCliArgv(argv: string[]): NormalizedCliArgv {
       continue;
     }
 
+    const option = command.options.find(
+      (candidate) => candidate.required && (candidate.long === arg || candidate.short === arg),
+    );
+    const value = args[index + 1];
+    if (option && value !== undefined) {
+      // Inline flag-shaped values keep them opaque to Commander's parent parser.
+      if (option.long && value.startsWith("-")) {
+        normalized.push(`${option.long}=${value}`);
+      } else {
+        normalized.push(arg, value);
+      }
+      index += 1;
+      continue;
+    }
+    command =
+      command.commands.find((child) => child.name() === arg || child.aliases().includes(arg)) ??
+      command;
     normalized.push(arg);
   }
 
@@ -97,31 +114,7 @@ export async function runCli(
   argv: string[] = process.argv,
   runtime: RunCliOptions = {},
 ): Promise<void> {
-  const normalized = normalizeCliArgv(argv);
-  const cliRuntime = createRuntime(runtime, normalized.colorTheme);
-  cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
-  cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
-  const args = normalized.argv.slice(2);
-
-  if (args.length === 0 && !normalized.themeError) {
-    if (!cliRuntime.stdin.isTTY) {
-      cliRuntime.stderr.write(
-        "No arguments provided and interactive mode requires a TTY. Use --help for commands.\n",
-      );
-      process.exitCode = 2;
-      return;
-    }
-
-    try {
-      await runInteractiveMode(cliRuntime);
-    } catch (error) {
-      const cliError = toCliError(error);
-      cliRuntime.stderr.write(`${cliError.message}\n`);
-      process.exitCode = cliError.exitCode;
-    }
-    return;
-  }
-
+  const cliRuntime = createRuntime(runtime);
   const program = new Command();
   configureCliProgramOutput(program, cliRuntime);
   program
@@ -143,10 +136,23 @@ export async function runCli(
   });
 
   registerCliCommands(program, cliRuntime);
+  const normalized = normalizeCliArgv(argv, program);
+  cliRuntime.colorTheme = normalized.colorTheme;
+  cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
+  cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
+
+  if (normalized.argv.length === 2 && !normalized.themeError && !cliRuntime.stdin.isTTY) {
+    cliRuntime.stderr.write(
+      "No arguments provided and interactive mode requires a TTY. Use --help for commands.\n",
+    );
+    process.exitCode = 2;
+    return;
+  }
 
   try {
     if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
-    await program.parseAsync(normalized.argv);
+    if (normalized.argv.length === 2) await runInteractiveMode(cliRuntime);
+    else await program.parseAsync(normalized.argv);
   } catch (error) {
     if (error instanceof CommanderError && error.code === "commander.version") return;
     const cliError = toCliError(error);

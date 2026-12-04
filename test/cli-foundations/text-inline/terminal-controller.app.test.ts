@@ -343,6 +343,7 @@ describe("visible inline text validation", () => {
         ghostText: "",
         initialValue: "x".repeat(513),
         colorEnabled,
+        palette: { theme: "light", origin: "explicit" },
         stdin: stdin as unknown as NodeJS.ReadStream,
         stdout: stdout as unknown as NodeJS.WritableStream,
         validate: (value) => (value.length > 512 ? message : true),
@@ -351,8 +352,8 @@ describe("visible inline text validation", () => {
       stdin.emit("keypress", "\r", { name: "return" });
       await nextRenderTick();
       expect(stdout.text).toContain(message);
-      if (colorEnabled) expect(stdout.text).toContain("\x1b[1mError:\x1b[22m");
-      else expect(stdout.text).not.toContain("\x1b[31m");
+      if (colorEnabled) expect(stdout.text).toContain("\x1b[1m\x1b[30mError:\x1b[39m\x1b[22m");
+      else expect(stdout.text).not.toContain("\x1b[30m");
       expect(stdin.rawModeCalls).toEqual([true]);
       stdin.emit("keypress", "\b", { name: "backspace" });
       await nextRenderTick();

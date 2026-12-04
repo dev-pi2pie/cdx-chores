@@ -28,6 +28,7 @@ export async function runInteractiveMode(
     stdin: runtime.stdin,
     stdout: runtime.stdout,
     colorEnabled: runtime.colorEnabled,
+    palette: runtime.palette,
   };
   const selectInteractiveActionImpl = impls.selectInteractiveActionImpl ?? selectInteractiveAction;
   const selectInteractiveDoctorOutputImpl =

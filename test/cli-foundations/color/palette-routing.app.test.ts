@@ -81,6 +81,35 @@ test("global theme validation applies before the menu and version fast path", ()
   expect(runCli(["--help"]).stdout).toContain("--color-theme <theme>");
 });
 
+test("preserves a flag-shaped rename prefix and still passes dry-run to the action", () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "-e",
+      `
+      import { mock } from "bun:test";
+      const actions = await import("./src/cli/actions/index.ts");
+      mock.module("./src/cli/actions/index.ts", () => ({
+        ...actions,
+        actionRenameFile: async (_runtime, options) => console.log(JSON.stringify(options)),
+      }));
+      const { runCli } = await import("./src/command.ts");
+      await runCli(["node", "cdx-chores", "rename", "file", "sample.txt", "--prefix",
+        "--color-theme=light", "--dry-run"]);
+      `,
+    ],
+    cwd: REPO_ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr.toString()).toBe("");
+  expect(JSON.parse(result.stdout.toString())).toMatchObject({
+    prefix: "--color-theme=light",
+    dryRun: true,
+  });
+});
+
 test("both version badges preserve plain text and honor per-stream eligibility", async () => {
   const original = process.env.NO_COLOR;
   try {
@@ -98,6 +127,7 @@ test("both version badges preserve plain text and honor per-stream eligibility",
     const plain = await render(["--version", "--color-theme=light"], false);
     expect(light).toContain("\u001b[107m");
     expect(light).toContain("\u001b[4mver.");
+    expect(light).not.toContain("\u001b[1m");
     expect(dark).toContain("\u001b[40m");
     expect(dark).toContain("\u001b[97mcdx-chores");
     expect(dark).toContain("\u001b[96mver.");

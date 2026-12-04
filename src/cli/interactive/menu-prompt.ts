@@ -1,4 +1,5 @@
 import { emitKeypressEvents } from "node:readline";
+import figures from "@inquirer/figures";
 import { select } from "@inquirer/prompts";
 import type { Context as InquirerPromptContext } from "@inquirer/type";
 
@@ -38,7 +39,7 @@ function getMenuTheme(runtime: MenuPresentation, output: NodeJS.WritableStream) 
   const colors = getCliColors(runtime, output);
   const accent = getCliPaletteAccent(getCliPalette(runtime), colors);
   return {
-    prefix: { idle: accent("?"), done: accent("✔") },
+    prefix: { idle: accent("?"), done: accent(figures.tick) },
     style: {
       answer: accent,
       description: accent,

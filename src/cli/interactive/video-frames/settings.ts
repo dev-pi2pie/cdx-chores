@@ -175,12 +175,13 @@ export async function promptFramePath(
       },
       stdin: io.input,
       stdout: io.output,
+      colorEnabled: io.colorEnabled,
+      palette: pathContext.palette,
       signal: io.signal,
       initialValue: draft?.initialValue,
       onChange: draft?.onChange,
       promptImpls: {
-        advancedInline: (config) =>
-          promptPathInlineGhost({ ...config, validate, colorEnabled: io.colorEnabled }),
+        advancedInline: (config) => promptPathInlineGhost({ ...config, validate }),
         simpleInput: async (config) => {
           const answer = await enterFrameValue(io, {
             message: config.message,

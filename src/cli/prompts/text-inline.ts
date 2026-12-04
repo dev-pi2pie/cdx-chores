@@ -1,6 +1,7 @@
 import { input } from "@inquirer/prompts";
 import { resolveCliColorEnabled } from "../colors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
+import type { CliPalette } from "../palette";
 
 import {
   beep,
@@ -33,6 +34,7 @@ export interface InlineTextPromptOptions {
   stdout?: NodeJS.WritableStream;
   validate: ValidationFn;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   signal?: AbortSignal;
   promptImpls?: {
     simpleInput?: typeof input;
@@ -100,6 +102,7 @@ export async function promptTextWithGhost(options: InlineTextPromptOptions): Pro
         stdout: options.stdout!,
         validate: options.validate,
         colorEnabled: options.colorEnabled,
+        palette: options.palette,
         signal: options.signal,
       });
     } catch (error) {
@@ -152,6 +155,7 @@ export async function promptTextInlineGhost(options: {
   stdout: NodeJS.WritableStream;
   validate: ValidationFn;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   signal?: AbortSignal;
 }): Promise<string> {
   options.signal?.throwIfAborted();
@@ -313,7 +317,10 @@ export async function promptTextInlineGhost(options: {
         }
         inlineRenderer.clear();
         const label = styleCliDiagnosticLabel(
-          { colorEnabled: options.colorEnabled ?? resolveCliColorEnabled() },
+          {
+            colorEnabled: options.colorEnabled ?? resolveCliColorEnabled(),
+            palette: options.palette,
+          },
           stdout,
           "error",
           "Error:",

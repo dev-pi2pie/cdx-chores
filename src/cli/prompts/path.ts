@@ -7,7 +7,12 @@ import { promptPathInlineGhost } from "./path-inline";
 
 export type PathPromptKind = "path" | "file" | "directory" | "csv";
 
-export interface PromptPathOptions {
+type PromptPathPresentation = {
+  colorEnabled?: boolean;
+  palette?: CliRuntime["palette"];
+};
+
+export interface PromptPathOptions extends PromptPathPresentation {
   message: string;
   kind?: PathPromptKind;
   optional?: boolean;
@@ -134,6 +139,8 @@ async function promptPathAdvanced(options: PromptPathOptions): Promise<string> {
       runtimeConfig: options.runtimeConfig!,
       stdin: options.stdin!,
       stdout: options.stdout!,
+      colorEnabled: options.colorEnabled,
+      palette: options.palette,
       signal: options.signal,
       initialValue: options.initialValue,
       onChange: options.onChange,
@@ -177,15 +184,17 @@ export async function promptRequiredPath(
   return await promptPath({ message, kind });
 }
 
-export async function promptOptionalPathWithHint(options: {
-  message: string;
-  defaultHint: string;
-  kind?: PathPromptKind;
-  runtimeConfig?: PathPromptRuntimeConfig;
-  cwd?: string;
-  stdin?: NodeJS.ReadStream;
-  stdout?: NodeJS.WritableStream;
-}): Promise<string | undefined> {
+export async function promptOptionalPathWithHint(
+  options: PromptPathPresentation & {
+    message: string;
+    defaultHint: string;
+    kind?: PathPromptKind;
+    runtimeConfig?: PathPromptRuntimeConfig;
+    cwd?: string;
+    stdin?: NodeJS.ReadStream;
+    stdout?: NodeJS.WritableStream;
+  },
+): Promise<string | undefined> {
   const value = await promptPath({
     message: options.message,
     kind: options.kind ?? "path",
@@ -195,21 +204,25 @@ export async function promptOptionalPathWithHint(options: {
     cwd: options.cwd,
     stdin: options.stdin,
     stdout: options.stdout,
+    colorEnabled: options.colorEnabled,
+    palette: options.palette,
   });
 
   return value.trim().length > 0 ? value : undefined;
 }
 
-export async function promptOptionalOutputPathChoice(options: {
-  message: string;
-  defaultHint: string;
-  kind?: PathPromptKind;
-  runtimeConfig?: PathPromptRuntimeConfig;
-  cwd?: string;
-  stdin?: NodeJS.ReadStream;
-  stdout?: NodeJS.WritableStream;
-  customMessage?: string;
-}): Promise<string | undefined> {
+export async function promptOptionalOutputPathChoice(
+  options: PromptPathPresentation & {
+    message: string;
+    defaultHint: string;
+    kind?: PathPromptKind;
+    runtimeConfig?: PathPromptRuntimeConfig;
+    cwd?: string;
+    stdin?: NodeJS.ReadStream;
+    stdout?: NodeJS.WritableStream;
+    customMessage?: string;
+  },
+): Promise<string | undefined> {
   const choice = await select<"default" | "custom">({
     message: `${options.message} destination`,
     choices: [
@@ -236,12 +249,14 @@ export async function promptOptionalOutputPathChoice(options: {
     cwd: options.cwd,
     stdin: options.stdin,
     stdout: options.stdout,
+    colorEnabled: options.colorEnabled,
+    palette: options.palette,
   });
 }
 
 export async function promptRequiredPathWithConfig(
   message: string,
-  options: {
+  options: PromptPathPresentation & {
     kind?: PathPromptKind;
     runtimeConfig?: PathPromptRuntimeConfig;
     cwd?: string;
@@ -256,6 +271,8 @@ export async function promptRequiredPathWithConfig(
     cwd: options.cwd,
     stdin: options.stdin,
     stdout: options.stdout,
+    colorEnabled: options.colorEnabled,
+    palette: options.palette,
   });
 }
 
