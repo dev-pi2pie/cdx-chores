@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { classifyLuminance, type TerminalTheme } from "../palette";
+import { classifySrgb, type TerminalTheme } from "../palette";
 import type { GhosttyLaunch } from "./launch";
 
 type ConfigFile = { path: string; optional: boolean };
@@ -51,11 +51,8 @@ function settings(contents: string) {
 function backgroundTheme(value: string | undefined): TerminalTheme | undefined {
   const hex = /^#?([0-9a-f]{6})$/iu.exec(value ?? "")?.[1];
   if (!hex) return;
-  const channel = (offset: number) => {
-    const srgb = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-  };
-  return classifyLuminance(0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4));
+  const channel = (offset: number) => parseInt(hex.slice(offset, offset + 2), 16) / 255;
+  return classifySrgb(channel(0), channel(2), channel(4));
 }
 
 export async function readFixedGhosttyTheme(
