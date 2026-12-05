@@ -58,7 +58,11 @@ The [pane RGB qualification procedure](../../researches/research-2026-12-04-adap
 
 ### Multi-source design verification
 
-The report examples distinguish declared Light, optional black RGB, and an explicit Dark palette. The shipped supplied-luminance and routing cases remain the compatibility baseline.
+The report examples distinguish declared Light, optional black RGB, and an explicit Dark palette. Build and 21 focused Doctor cases verified the shipped compatibility baseline. The source map was checked against the documented protocol and settings scopes and the existing passive and active trials. Ordinary-CLI access remains unqualified.
+
+| Checkpoint | Verified and reviewed range | Outcome |
+| --- | --- | --- |
+| Report meaning | `3834198f..4dee238c` | Clarified the RGB-only unknown report. Re-review passed. |
 
 ## Phase 2.3 evidence
 
