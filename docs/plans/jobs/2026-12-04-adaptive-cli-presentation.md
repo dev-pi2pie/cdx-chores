@@ -101,6 +101,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 | Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
 | iTerm2 variables and Apple Terminal profiles | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the checked sources. Both live-reader checks remain open. |
+| iTerm2 guide and fresh-profile evidence | `2a2e3369..c422efbd` | Review confirmed the profile and suite scope, both fresh cases and the documented limits after launch. |
 | Fresh Rex Light evidence | `0f604fbd..fcb4e2d5` | Review confirmed the app-owned Light result and the separate controlled Dark evidence. |
 | Fresh Ghostty evidence and guide | `c4908b79..0f604fbd` | Review confirmed the built output, both first-pane checks and the open status of the other terminals. |
 | Ghostty home-relative configuration includes | `09e18a64..e89f4eaa` | Test review found two cases where Ghostty reports invalid repeated includes. Both have regression tests. The corrected build passed real first-pane, override and input checks. Code and test re-review passed. |
@@ -262,7 +263,7 @@ In iTerm2 3.7.9, a fresh Node.js child matched its inherited `ITERM_PROFILE` to 
 
 On the runtime in `2a2e3369`, four fresh-pane cases passed on Node.js 22.23.5 (Light and Dark, each with default and explicit `auto`). Both callers used a nondefault profile with the same name across suites. Their defaults had opposite colors. With the peer focused, both Doctor formats on terminal and redirected stdout credited `iTerm2 profile`, with JSON palette origin `iterm2-profile`. An explicit opposite palette changed only the palette. The version badge, diagnostic and menu matched the automatic colors. Each successor received exactly `abc\n`, one queued Down selected Data, Return opened it and Escape restored shell settings. [Fresh-pane spike](../../../scripts/spikes/adaptive-color-research/fresh-pane.ts)
 
-Review of `fcb4e2d5..2a2e3369` added checks for profile lookup eligibility, command failures, timeout and interruption. The helpers close their input pipes and are cancelled together. Re-review passed. The source describes the saved launch profile. Same-pane switching has no live-reader claim.
+Review of `fcb4e2d5..2a2e3369` added checks for profile lookup eligibility, command failures, timeout and interruption. The helpers close their input pipes and are cancelled together. Re-review passed. The managed suites passed 2,774 unit tests and 2,825 application tests. The source describes the saved launch profile. Same-pane switching has no live-reader claim.
 
 ### iTerm2 ordinary shell
 
@@ -286,6 +287,12 @@ At `47ba998f`, a foreground Node.js probe owned the input of one disposable Term
 | Fixed black, return to Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
 
 Each scheme request received zero bytes within 1.2 seconds. The background replies were `rgb:ffff/ffff/ffff` for white and `rgb:0000/0000/0000` for black. The foreground change independently confirmed that the selected profile took effect over black. Terminal settings matched after all 24 requests. The probe ran with terminal stdout and exited before the disposable windows closed. The later ordinary-shell trial exercised built Doctor and shell handoff.
+
+### Fresh Apple Terminal windows
+
+Fresh Node.js 22.23.5 children in two Terminal.app 2.15 windows inherited `TERM=xterm-256color`. Inspector confirmed the selected Light and Dark profiles had white and near-black backgrounds. Neither child received `COLORFGBG` or `TERM_SESSION_CLASS_ID`. The shell integration uses `TERM_SESSION_ID` for session restoration. No verified mapping from that ID to a selected profile was found. The terminal type is configurable per profile, and the tested opposite profiles shared it. The launch probe read no shell input. [Terminal profile settings](https://support.apple.com/guide/terminal/change-profiles-advanced-settings-trmladvn/mac)
+
+The built CLI using the resolver from `2a2e3369` passed fallback controls in both fresh shells with the opposite peer focused. The session IDs differed while the default and startup profile settings matched across windows. Text and JSON on terminal and redirected stdout showed an unavailable theme and a Dark fallback palette. The Dark badge, diagnostic emphasis and first menu rendered as expected. The successor received exactly `abc\n` and one queued Down followed by Return opened Data. Escape restored terminal settings. Both result files passed. The fixture runner separately returned an error during cleanup because Terminal kept the finished windows open. Those fixture windows were then closed.
 
 ### Apple Terminal ordinary tab
 
