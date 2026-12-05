@@ -1,8 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
 import { runCli as runCliInProcess } from "../../../src/command";
+import * as collector from "../../../src/cli/doctor/collect-terminal-theme";
 import { createCapturedRuntime, REPO_ROOT, runCli } from "../../helpers/cli-test-utils";
 
 class PromptInput extends PassThrough {
@@ -22,6 +23,55 @@ class PromptOutput extends PassThrough {
     return this;
   }
 }
+
+test("auto collects for the destination that will render, and inspection reads once", async () => {
+  const read = spyOn(collector, "collectTerminalTheme");
+  const noColor = process.env.NO_COLOR;
+  const exitCode = process.exitCode;
+  try {
+    delete process.env.NO_COLOR;
+    const render = async (args: string[], out = true, err = false) => {
+      const { runtime, stdout, stderr } = createCapturedRuntime();
+      Object.assign(stdout, { isTTY: out, getColorDepth: () => 24 });
+      Object.assign(stderr, { isTTY: err });
+      read.mockClear();
+      await runCliInProcess(["node", "test", ...args], runtime);
+      return { out: stdout.text, err: stderr.text, calls: read.mock.calls.length };
+    };
+    for (const theme of ["light", "dark"] as const) {
+      read.mockResolvedValue({ theme, source: "test block" });
+      const badge = await render(theme === "light" ? ["--version"] : ["--color-theme=auto", "-V"]);
+      expect(badge.calls).toBe(1);
+      expect(badge.out).toContain(theme === "light" ? "\u001b[48;2;244;248;252m" : "\u001b[40m");
+      const diagnostic = await render(["doctor", "--unknown"], false, true);
+      expect(diagnostic.calls).toBe(1);
+      expect(diagnostic.err).toContain(theme === "light" ? "\u001b[30merror:" : "\u001b[97merror:");
+    }
+    expect((await render(["--version"], false, true)).calls).toBe(0);
+    expect((await render(["--help"], true, true)).calls).toBe(0);
+    for (const flag of ["--color-theme=light", "--color-theme=dark", "--no-color"]) {
+      expect((await render([flag, "--version"])).calls).toBe(0);
+    }
+    process.env.NO_COLOR = "";
+    expect((await render(["--version"])).calls).toBe(0);
+    for (const flag of ["--color-theme=light", "--no-color", "--color-theme=auto"]) {
+      const report = await render(["doctor", flag, "--terminal-theme", "--json"], false, true);
+      expect(report.calls).toBe(1);
+      expect(JSON.parse(report.out)).toMatchObject({ theme: "dark", source: "test block" });
+    }
+    delete process.env.NO_COLOR;
+    const inspected = await render(["doctor", "--terminal-theme"], true, true);
+    expect(inspected.calls).toBe(1);
+    expect(inspected.out).toContain("Dark (detected)");
+    read.mockResolvedValue(undefined);
+    expect((await render(["--version"])).out).toContain("\u001b[40m");
+  } finally {
+    read.mockRestore();
+    process.exitCode = exitCode;
+    if (noColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = noColor;
+  }
+});
 
 test("a standard subcommand and the interactive menu use the same Light evidence", async () => {
   const command = Bun.spawnSync({
@@ -52,18 +102,23 @@ test("a standard subcommand and the interactive menu use the same Light evidence
     }
   });
   const { stderr } = createCapturedRuntime();
+  const read = spyOn(collector, "collectTerminalTheme").mockResolvedValue({
+    theme: "light",
+    source: "test block",
+  });
   try {
     await runCliInProcess(["node", "cdx-chores"], {
       stdin: stdin as unknown as NodeJS.ReadStream,
       stdout,
       stderr: stderr as unknown as NodeJS.WritableStream,
-      terminalTheme: "light",
     });
     expect(stderr.text).toBe("");
     expect(menu).toContain("\u001b[30m");
     expect(stripVTControlCharacters(menu)).toContain("Choose a command");
     expect(menu).not.toContain("\u001b]11;");
+    expect(read).toHaveBeenCalledTimes(1);
   } finally {
+    read.mockRestore();
     if (original !== undefined) process.env.NO_COLOR = original;
     stdin.destroy();
     stdout.destroy();

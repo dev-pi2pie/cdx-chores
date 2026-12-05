@@ -4,7 +4,7 @@ export interface CliRuntime {
   cwd: string;
   colorEnabled: boolean;
   colorTheme?: CliColorTheme;
-  readonly palette?: CliPalette;
+  palette?: CliPalette;
   now: () => Date;
   platform: NodeJS.Platform;
   stdout: NodeJS.WritableStream;

@@ -1,11 +1,12 @@
 import { Command, CommanderError, Option } from "commander";
 
-import { resolveCliColorEnabled } from "./cli/colors";
+import { getCliColors, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
+import { collectTerminalTheme } from "./cli/doctor/collect-terminal-theme";
 import { toCliError } from "./cli/errors";
 import { runInteractiveMode } from "./cli/interactive";
 import { CLI_COLOR_THEMES, parseCliColorTheme, resolveCliPalette } from "./cli/palette";
-import type { CliColorTheme, CliPalette } from "./cli/palette";
+import type { CliColorTheme } from "./cli/palette";
 import { configureCliProgramOutput } from "./cli/program/output";
 import { getFormattedVersionLabel } from "./cli/program/version";
 import type { CliRuntime, RunCliOptions } from "./cli/types";
@@ -19,13 +20,9 @@ interface NormalizedCliArgv {
 }
 
 function createRuntime(options: RunCliOptions): CliRuntime {
-  let palette: CliPalette | undefined;
   return {
     cwd: options.cwd ?? process.cwd(),
     colorEnabled: options.colorEnabled ?? true,
-    get palette() {
-      return (palette ??= resolveCliPalette(this.colorTheme, options.terminalTheme));
-    },
     now: options.now ?? (() => new Date()),
     platform: options.platform ?? process.platform,
     stdout: options.stdout ?? process.stdout,
@@ -118,8 +115,19 @@ export async function runCli(
   runtime: RunCliOptions = {},
 ): Promise<void> {
   const cliRuntime = createRuntime(runtime);
-  const program = new Command();
-  configureCliProgramOutput(program, cliRuntime);
+  const program = new Command().exitOverride();
+  const { stdout, stderr } = cliRuntime;
+  let collected = false;
+  async function preparePalette(...streams: NodeJS.WritableStream[]) {
+    if (collected || cliRuntime.colorTheme !== "auto") return;
+    if (!streams.some((stream) => getCliColors(cliRuntime, stream).isColorSupported)) return;
+    collected = true;
+    const evidence = await collectTerminalTheme(cliRuntime);
+    if (evidence) cliRuntime.palette = resolveCliPalette(cliRuntime.colorTheme, evidence.theme);
+  }
+  const flushDiagnostic = configureCliProgramOutput(program, cliRuntime, () =>
+    preparePalette(stderr),
+  );
   program
     .name("cdx-chores")
     .description("CLI chores toolkit for file/media/document workflow helpers")
@@ -133,14 +141,24 @@ export async function runCli(
     )
     .option("-v, --version", "Show version information");
   program.on("option:version", () => {
-    const label = getFormattedVersionLabel(cliRuntime);
-    cliRuntime.stdout.write(`${label}\n`);
-    throw new CommanderError(0, "commander.version", label);
+    throw new CommanderError(0, "commander.version", "version");
+  });
+  program.hook("preAction", async (_root, command) => {
+    const options = command.opts();
+    // The inspector collects once itself, including for plain output and overrides.
+    if (options.terminalTheme) return;
+    if (options.json) {
+      // Benchmark JSON can still have styled progress and diagnostics on stderr.
+      if (command.name() === "codex-bench") await preparePalette(stderr);
+      return;
+    }
+    await preparePalette(stdout, stderr);
   });
 
   registerCliCommands(program, cliRuntime);
   const normalized = normalizeCliArgv(argv, program);
   cliRuntime.colorTheme = normalized.colorTheme;
+  cliRuntime.palette = resolveCliPalette(normalized.colorTheme, runtime.terminalTheme);
   cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
   cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
 
@@ -154,11 +172,23 @@ export async function runCli(
   }
 
   try {
-    if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
-    if (opensMenu) await runInteractiveMode(cliRuntime);
-    else await program.parseAsync(normalized.argv);
+    try {
+      if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
+      if (opensMenu) {
+        await preparePalette(stdout, stderr);
+        await runInteractiveMode(cliRuntime);
+      } else await program.parseAsync(normalized.argv);
+    } catch (error) {
+      if (!(error instanceof CommanderError)) throw error;
+      if (error.code === "commander.version") {
+        await preparePalette(stdout);
+        stdout.write(`${getFormattedVersionLabel(cliRuntime)}\n`);
+      } else {
+        await flushDiagnostic();
+        if (error.exitCode) process.exitCode = error.exitCode;
+      }
+    }
   } catch (error) {
-    if (error instanceof CommanderError && error.code === "commander.version") return;
     const cliError = toCliError(error);
     cliRuntime.stderr.write(`${cliError.message}\n`);
     process.exitCode = cliError.exitCode;
