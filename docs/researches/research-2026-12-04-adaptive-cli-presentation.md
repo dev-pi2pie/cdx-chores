@@ -28,7 +28,7 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 
 ## Background Detection and Node.js Compatibility
 
-Keep background measurement separate from palette selection so the shared resolver can use evidence from any supported lookup.
+Theme inspection gathers evidence about the invoking terminal session. Palette selection remains a separate decision for this invocation.
 
 `OSC 11` can return the terminal’s background RGB. Node’s `isTTY` identifies terminal streams, and `getColorDepth()` estimates available colors on either background. [^osc] [^node-tty]
 
@@ -38,7 +38,7 @@ Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slot
 
 ### Signals for Light or Dark
 
-Doctor classifies the calling pane’s effective default text background, including a pane-local override. With terminal appearance fixed at Light and an opposite-colored peer focused, white → black → reset must yield Light → Dark → Light. At the black step, `--color-theme=light` selects a Light palette while the inspected theme stays Dark. This is the acceptance standard for live inspection.
+The proposed collector can use several sources in one invocation. A verified scheme can supply Light or Dark when RGB is absent. A measured black background establishes a Dark *background*. If the session also declares Light, the resolver needs an explicit rule for which observation describes the reported theme. In the iTerm2 trial, the scheme reply tracked a pane override even with appearance fixed at Light.
 
 | Candidate signal | Scope | Access from Node.js | Limitation |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ The active query restored terminal settings but failed shell handoff. Built Doct
 
 #### Qualifying a pane RGB source
 
-Start with a fresh sRGB measurement of the calling pane. No tested ordinary-CLI transport has qualified. Use the following procedure for each candidate.
+Use this procedure to qualify a reader that claims to measure pane RGB. The reference value and luminance checks apply to that measurement. Other sources need references for their own claims, such as the active profile’s declared appearance. No tested ordinary-CLI RGB transport has qualified.
 
 1. **Establish access.** Identify the documented interface, how a stock Node.js CLI binds it to the calling pane, and where the reply goes. For example, a terminal-provided local socket or named pipe could be read with Node’s built-in networking if it exposes pane RGB and authorizes the ordinary invocation. No such interface has been established for the three target terminals. Record missing capabilities per terminal. Reopen a TTY candidate only with a concrete change that separates replies from shell keys, including replies arriving after exit.
 2. **Check the signal.** In a disposable calling pane, keep appearance fixed at Light and the opposite-colored peer focused. At white, black override, and reset, obtain a separate reference reading with `OSC 11` in the calling pane while the candidate is idle. Finish the reference read before starting the candidate. If the candidate itself uses `OSC 11`, use an independent pane-bound measurement instead. Compare RGB at the precision common to both and require Light → Dark → Light. Then vary appearance while holding the pane background fixed. A mismatch fails the source. A missing independent reference leaves it unverified.
@@ -118,7 +118,7 @@ Open the menu immediately with the shared palette and existing prompt input flow
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-With a measurement, Doctor reports theme, source, and any measured color, including `backgroundColor` supplied alongside luminance. When the measurement has no color, Doctor omits the text color row and returns `backgroundColor: null`. With no usable measurement, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
+The shipped inspector accepts a supplied luminance and optional `backgroundColor`. It reports the theme and source for valid luminance and uses the fallback below when the measurement is missing or invalid. The text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
 
 ```text
 $ cdx-chores doctor --terminal-theme
@@ -129,22 +129,24 @@ Palette for this invocation  Dark (fallback)
 
 #### Collector result
 
-The proposed TypeScript collector owns access to the terminal or platform. Its result has two forms.
+In the proposed TypeScript design, each reader returns an observation or an unavailable outcome. The collector passes the outcomes from eligible readers to the resolver together, so a missing RGB measurement can coexist with a usable scheme.
 
 | Result | Data and meaning |
 | --- | --- |
-| `observed` | A source label, the verified scope (`pane`, `app`, `profile`, or `desktop`), and one tagged value. Use `rgb` for sRGB channels at source precision, `luminance` for relative sRGB luminance in [0, 1], or `scheme` for a reported `light` or `dark`. A supplied luminance may also carry its measured display color. |
+| `observed` | The source, what it describes, its scope (such as pane, profile, app, or desktop), and its value. Distinguish declared appearance, a terminal’s reported scheme, and a measured background. Keep RGB or luminance at source precision. |
 | `unavailable` | The capability is missing or inaccessible, the reading is invalid or timed out, or the collector cannot establish its origin. A reason may identify the failed check internally. |
 
 For live collection, `pane` scope requires a fresh reading bound to the invoking session on its display host. If several panes share a window, the focused pane’s identity alone is insufficient. A verified app preference retains `app` scope. Over SSH, a desktop reading from the CLI host is unavailable if the terminal is displayed elsewhere.
 
-The resolver accepts two origins. `live` carries the collector result above. `supplied` carries the existing `terminalBackground` argument as the caller’s assertion about the pane, with its original source label. Validate its luminance without claiming a live identity or freshness check. When a caller supplies a measurement, skip live collection. The runtime’s separate `terminalTheme` option supplies palette context. [Doctor action](../../src/cli/actions/doctor.ts) · [CLI entry point](../../src/command.ts)
+The resolver accepts live observations or the existing `terminalBackground` argument. A supplied measurement carries the caller’s source label, luminance, and optional display color. Validate it and skip live collection. The runtime’s separate `terminalTheme` option supplies palette context. [Doctor action](../../src/cli/actions/doctor.ts) · [CLI entry point](../../src/command.ts)
 
 #### Resolve and render
 
-Give supplied and live evidence to one pure resolver. For live evidence, require verified pane scope and a qualified source. Convert valid sRGB channels to linear light and compute relative luminance at source precision. Accept finite relative luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). Format any display color after classification. A scheme-only source must demonstrate the same rule across its supported color space. Agreement on black and white is insufficient. [^contrast]
+The pure resolver needs a decision table for source eligibility, agreement, conflict, and missing evidence. A scheme derived from pane RGB and a reading of that same RGB share an origin. Two matching values in that case provide one underlying observation. Broader preferences need evidence that they apply to the invoking session. Source precedence and the verdict for a Light scheme with a black background remain open.
 
-Both renderers take one resolved report. A known result carries `light` or `dark`, its source, and a null reason. Display the measured RGB, including an existing `backgroundColor` supplied alongside luminance. When neither supplies a color, omit the text color row and emit `backgroundColor: null`. Unavailable evidence gives `Unknown` in text, `"unknown"` in JSON, null source and color, and `Background unavailable` in Detection and `reason`.
+For background classification, convert sRGB to linear light and compute relative luminance at source precision. Accept finite luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). A declared scheme already carries a Light or Dark value. Its qualification concerns what it describes and where it applies. [^contrast]
+
+Both renderers take one resolved report. A qualified scheme alone can produce `light` or `dark`, its source, and a null reason. Preserve any measured color, including `backgroundColor` supplied alongside luminance. Without a measured color, omit the text color row and emit `backgroundColor: null`. When the available evidence cannot resolve a theme, use the existing unavailable report with `Unknown` in text, `"unknown"` in JSON, and `Background unavailable` in Detection and `reason`.
 
 Resolve the palette independently. An explicit choice wins. With a known theme, `auto` uses that theme. With an unknown theme, retain the invocation’s palette, including a programmatically supplied palette hint. An ordinary invocation in `auto` then falls back to Dark. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
 
@@ -237,7 +239,7 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme inspection.** Identify an accessible transport for pane RGB, qualify the source, and verify shell handoff and built Doctor separately in each terminal. Check both sides of the luminance cutoff. [Qualification procedure](#qualifying-a-pane-rgb-source) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+- **Theme inspection.** Decide how to resolve independently scoped and conflicting signals. Qualify each selected source against an independent reference, then verify shell handoff and built Doctor for each terminal. [Collector design checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.

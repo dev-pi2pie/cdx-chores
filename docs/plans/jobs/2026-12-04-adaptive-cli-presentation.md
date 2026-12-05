@@ -6,14 +6,14 @@ status: in-progress
 agent: codex
 ---
 
-The inspector design is complete. Phase 2.3 starts by identifying an ordinary-CLI transport for pane RGB in each terminal. [Live inspection checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-qualify-and-implement-live-theme-inspection)
+Phase 2.2 is open for multi-source collector design. The next decision is what Doctor reports when qualified sources disagree about the invoking session. [Design checkpoints](../plan-2026-12-04-adaptive-cli-presentation.md#multi-source-collector-design)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1. Palette and version badge        | Shared Light and Dark palettes, global option, readable badges            | `affff72b`, `b7802d52`, `e6d14694`, `fb94f88d`, `55a19597`, `26dd9a10` | 2,748 unit and 2,811 app cases, Node.js PTY and live badge checks | `1df34993..26dd9a10` · No remaining findings                             |
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
-| 2.2. Inspector standard and collector design | Calling-pane background, scoped observations, shared resolver, pane RGB procedure | [Design checkpoints](#phase-22-evidence) | Supplied cases, 21 focused tests, built fallback, controlled PTY replay | `d7231428..6c51d436` · No remaining findings |
+| 2.2. Inspector standard and collector design | Background investigation reviewed. Multi-source design in progress. | [Earlier checkpoints](#phase-22-evidence) | Supplied cases, 21 focused tests, built fallback, controlled PTY replay for the earlier design | `d7231428..6c51d436` · Background design reviewed |
 | 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All three terminal checks open](#phase-23-evidence) |
 
 ## Phase 1 evidence
@@ -41,7 +41,7 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 
 ## Phase 2.2 evidence
 
-The [inspector standard](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark) requires Dark for a black calling pane at fixed Light appearance. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The earlier iTerm2 trial exercised the appearance disagreement in a disposable pane.
+The original design classified the calling pane by background. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The iTerm2 trial exercised the appearance disagreement in a disposable pane. The new checkpoints retain those results and reopen the rule for resolving multiple sources.
 
 The [collector result](../../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result) distinguishes a pane measurement from an app preference and a reading from the wrong display host. Traced Doctor’s supplied measurement and the runtime palette hint to their separate entry points.
 

@@ -10,7 +10,7 @@ agent: codex
 
 Use one palette policy for standard commands and the interactive menu. Add focused terminal-theme inspection and readable Light and Dark version badges. Adopt a delayed Braille waiting indicator through the existing Codex presenters, then reuse it in selected progress displays.
 
-Keep `picocolors` and the Node.js 22.23.5 runtime baseline. Preserve per-stream styling eligibility, canonical plain text, output destinations, exit behavior, and machine-readable payloads. Reserve live background detection for standalone `doctor --terminal-theme`. Reserve real-menu handoff tests for any later menu probing work. [Established CLI diagnostic color contract](plan-2026-08-21-cli-diagnostic-color-contract.md)
+Keep `picocolors` and the Node.js 22.23.5 runtime baseline. Preserve per-stream styling eligibility, canonical plain text, output destinations, exit behavior, and machine-readable payloads. Reserve live theme collection for standalone `doctor --terminal-theme`. Reserve real-menu handoff tests for any later menu probing work. [Established CLI diagnostic color contract](plan-2026-08-21-cli-diagnostic-color-contract.md)
 
 ## Related Research
 
@@ -55,25 +55,33 @@ The passive probes and the iTerm2 scheme trial are recorded with their limits in
 
 ## Phase 2.2. Define the inspector standard and design the collector
 
-Built Doctor classifies supplied luminance in the formatter. Ordinary CLI invocations have no live collector. Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Windows, without AppleScript, terminal-specific tools, or a custom launcher.
+Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Windows, without AppleScript, terminal-specific tools, or a custom launcher. Built Doctor accepts supplied luminance. The live design must also support Light or Dark from qualified evidence when RGB is absent.
 
-- [x] **Choose what Doctor reports.** Classify the calling pane’s effective default background. At fixed Light appearance, a black override yields Dark, including with a Light palette override. [Inspector standard](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
-- [x] **Define the collector result.** Record the source, scope, and tagged value of an observation. Return unavailable when access or origin cannot be established. [Collector result](../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result)
-- [x] **Define resolution and reporting.** Use one pure resolver for supplied and qualified live evidence. Classify at source precision and render text and JSON from one report with a separate invocation palette. [Resolution rules](../researches/research-2026-12-04-adaptive-cli-presentation.md#resolve-and-render)
-- [x] **Select the first candidate and write its qualification procedure.** Start with pane RGB. Require ordinary-CLI access, an independent pane reading, and exact shell handoff. [Pass and fail criteria](../researches/research-2026-12-04-adaptive-cli-presentation.md#qualifying-a-pane-rgb-source)
+**Completed background investigation**
 
-[Design decisions and verification](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence)
+- [x] Specified and checked the interpretation of supplied pane luminance, including a black background with an explicit Light palette.
+- [x] Distinguished a caller-supplied measurement from a live observation with a source, value, and scope.
+- [x] Traced supplied measurements through theme resolution, text and JSON reporting, and palette selection.
+- [x] Wrote the independent-reference and shell-handoff procedure for a pane RGB source. [Reviewed design and evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence)
+
+### Multi-source collector design
+
+- [ ] **Define the reported theme.** State what Light or Dark describes for the invoking session. Give expected results for a verified terminal scheme with no RGB and for a Light scheme with a measured black background. Decide what the background contributes in the second case. Keep the invocation palette separate.
+- [ ] **Map sources to the session.** Compare terminal-reported scheme, active profile or app appearance, desktop preference, inherited hints, and optional background measurement. For each, record what it observes, its scope and freshness, how an ordinary CLI could read it, and how to verify that it applies to this session and display host. Distinguish direct evidence, corroboration, and capability hints. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
+- [ ] **Sketch collection in TypeScript.** Trace standalone Doctor from a supplied measurement or eligible live readers to a set of observations, one pure resolver, and text or JSON. Specify what each reader returns on success, absence, or timeout. Define when it may run or stop, how it preserves shell input, and how usable evidence survives another reader’s failure. Include redirected stdout and the supplied-input path that skips collection.
+- [ ] **Write the resolver decision table.** Cover a qualified scheme alone, agreeing independent sources, correlated reports, conflicting sources, hints alone, and no usable evidence. For each row, specify the inspected theme, the source credited in both reports, any measured color, and the palette under `auto` and an explicit choice. Decide precedence and how to handle unresolved conflicts before choosing a live reader.
+- [ ] **Define the live acceptance cases.** For each source admitted by the decision table, name an independent reference for what it measures. Specify how to vary scheme and background separately, keep the opposite pane focused, and confirm which source explains each result. Record the reviewed table and cases in the job record before starting live qualification.
 
 ## Phase 2.3. Qualify and implement live theme inspection
 
-- [ ] **Find an ordinary-CLI transport for pane RGB.** For each terminal, identify a concrete interface, its access requirements, how it identifies the calling pane, and where replies are delivered. If no eligible interface is found, record the candidates checked and the access or handoff failure. Keep that terminal’s live check open and continue with the others. [Qualification procedure](../researches/research-2026-12-04-adaptive-cli-presentation.md#qualifying-a-pane-rgb-source)
-- [ ] **Qualify the source.** Compare the candidate with an independent reference for its scope. Vary terminal appearance and pane background separately. Check redirected stdout, missing or inaccessible capabilities, and a different display host. Record a mismatch or timeout against that candidate and continue independent checks.
+- [ ] **Identify accessible sources.** For each terminal, use the reviewed decision table to select candidate readers. Record each concrete interface, its access requirements, how it applies to the invoking session, and where any replies go. If none qualify, record why and keep that terminal’s live check open.
+- [ ] **Qualify each selected source.** Compare its readings with an independent reference for its scope. Vary terminal appearance and pane background separately. Check redirected stdout, missing or inaccessible capabilities, and a different display host. Record a mismatch or timeout against that candidate and continue independent checks.
 - [ ] **Verify shell handoff.** Test success, timeout, and interruption in a controlled PTY. A fresh reader must receive exactly the queued keys in order with the original terminal settings. For a TTY query, require foreground ownership and matching input and terminal stderr. Under a bounded deadline, exercise fragmented, missing, stale, competing, and late replies. Each caller must receive only its own reply, with zero reply bytes reaching the next reader after exit. Keep a failing transport disabled.
-- [ ] **Integrate the qualified collector.** Enable live collection only in standalone `doctor --terminal-theme`. Route supplied measurements through the same resolver. Test the luminance boundary at `#757575` (Dark) and `#767676` (Light). Verify text and JSON, the unavailable reason, Dark fallback in `auto`, and explicit palette selection. Preserve any measured color supplied with luminance. When the measurement has no color, omit the text color row and return `backgroundColor: null`. Verify zero probe writes or mode changes in ineligible sessions and zero queries from ordinary commands, `--version`, and the menu. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
+- [ ] **Integrate the qualified readers.** Enable live collection only in standalone `doctor --terminal-theme`. Exercise the reviewed decision table through the shared resolver and both report formats. Retain the supplied-luminance boundary at `#757575` (Dark) and `#767676` (Light), any supplied display color, and `backgroundColor: null` when color is absent. Verify the unavailable reason, palette fallback and overrides, zero probe writes or mode changes in ineligible sessions, and zero queries from ordinary commands, `--version`, and the menu. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 
 ### Verify built Doctor in each terminal
 
-Keep appearance fixed at Light, apply a black override to a white calling pane, then reset it. Keep an opposite-colored peer focused and independently confirm each state. Require Light → Dark → Light with matching sources in text and JSON, with terminal and redirected stdout. After each run, verify the next reader’s keys and terminal settings.
+Exercise independently confirmed Light → Dark → Light states for the reported theme while another pane has focus. Check the no-RGB case and the fixed-Light/black-background disagreement against the reviewed decision table. Require matching themes and sources in text and JSON with terminal and redirected stdout. After each run, verify the next reader’s keys and terminal settings.
 
 - [ ] iTerm2 calling session
 - [ ] Ghostty calling surface
