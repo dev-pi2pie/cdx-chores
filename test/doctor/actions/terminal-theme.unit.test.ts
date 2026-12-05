@@ -42,14 +42,20 @@ test("shows the measured background and the explicit palette separately", () => 
 
 test("formats the unavailable report and its fallback palette", () => {
   const text = formatTerminalThemeReport(runtime, false);
+  const json = formatTerminalThemeReport(runtime, true);
   expect(text).toMatch(/^Terminal theme +Not reported$/m);
   expect(text).toMatch(/^Detection +Background unavailable$/m);
   expect(text).toMatch(/^Palette +Dark \(fallback\)$/m);
-  expect(JSON.parse(formatTerminalThemeReport(runtime, true))).toEqual({
+  expect(JSON.parse(json)).toEqual({
     theme: "unknown",
     source: null,
     reason: "Background unavailable",
     backgroundColor: null,
     palette: { theme: "dark", origin: "fallback" },
   });
+  for (const luminance of [NaN, Infinity, -0.1, 1.1]) {
+    const invalid = { source: "Sample measurement", luminance, backgroundColor: "#ffffff" };
+    expect(formatTerminalThemeReport(runtime, false, invalid)).toBe(text);
+    expect(formatTerminalThemeReport(runtime, true, invalid)).toBe(json);
+  }
 });

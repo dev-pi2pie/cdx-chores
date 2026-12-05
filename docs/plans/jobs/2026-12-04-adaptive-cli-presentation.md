@@ -123,6 +123,8 @@ The earlier build and all 21 focused Doctor measurement and routing tests passed
 
 Four Doctor formatting cases passed with an empty environment apart from the executable search path. They cover Light, Dark, a measured background with an explicit palette, and the unavailable report. General CLI flag and version badge checks remain in the regular suites. The palette, Ghostty, iTerm2 and Rex replays passed as five directly invoked scripts. Real-pane styling and input handoff use the disposable-pane spikes. The suite audit found no remaining desktop-terminal launch or profile lookup in the terminal-theme tests. Codex CLI and Pandoc have separate integration suites with declared prerequisites. [Contributor testing guide](../../guides/testing.md#terminal-appearance-checks)
 
+Review of `14ae59e9..d58d5542` kept the native Apple reader research-only. Review of the migration at `d58d5542..e1288117` found one missing format check. Invalid supplied luminance now produces the same unavailable text and JSON as a missing measurement. All four formatting cases passed with 20 assertions.
+
 ### Fresh Ghostty panes
 
 On the runtime committed in `13340ac6`, Ghostty 1.4.0 and Node.js 22.23.5 passed four first-pane runs with the hint unset (fixed Light and Dark, each with default and explicit `auto`). An independent background reading confirmed each fixed theme, and the opposite-colored peer held focus. Doctor text and JSON on terminal and redirected stdout credited `Ghostty config`, with JSON origin `ghostty-configuration` and no measured RGB. An opposite launch hint changed the reported source. An opposite explicit flag changed only the palette.
