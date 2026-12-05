@@ -70,7 +70,8 @@ async function session(dir: string) {
       assert.equal(await earlierExit, 0);
     }
     const keys = runNode("successor");
-    mark(name + ":result=" + JSON.stringify({ ...report, keys, modesMatch }));
+    const successorModeMatches = stty("-g") === original;
+    mark(name + ":result=" + JSON.stringify({ ...report, keys, modesMatch, successorModeMatches }));
     // Start each pair from the same settings after the successor has consumed its line.
     if (stty("-g") !== original) stty(original);
   }
@@ -84,7 +85,10 @@ async function candidate(name: Trial) {
   );
   mark(name + ":pid=" + process.pid);
   if (name === "control") {
-    await delay(100);
+    await waitFor(
+      () => existsSync(join(process.env.CDX_SCHEME_PTY!, "control-queued")),
+      "control key",
+    );
     console.log(JSON.stringify({ outcome: "unread", scheme: null }));
   } else {
     console.log(
@@ -122,30 +126,37 @@ async function replay(requireClean: boolean) {
   let failedChecks = 0;
   try {
     for (const name of cases) {
-      const start = output.length;
+      const before = "<" + name + ":before>";
+      await waitFor(() => output.includes(before), name);
+      const start = output.indexOf(before);
       const current = () => output.slice(start);
-      // The next case may have started in the same output chunk as the previous result.
-      await waitFor(() => output.includes("<" + name + ":before>"), name);
       pty.write("a");
       writeFileSync(join(dir, name), "");
       await waitFor(() => current().includes("<" + name + ":pid="), "candidate start");
       if (name !== "control")
         await waitFor(() => current().split(":pid=")[1]?.includes(query) === true, "current query");
-      if (name === "control") pty.write("b");
+      if (name === "control") {
+        pty.write("b");
+        writeFileSync(join(dir, "control-queued"), "");
+      }
       if (name === "fragmented") {
         pty.write("b" + light.slice(0, 4));
-        await waitFor(
-          () => current().includes("<fragmented:received=6>"),
-          "partial reply with two keys",
-        );
+        if (requireClean) await delay(30);
+        else
+          await waitFor(
+            () => current().includes("<fragmented:received=6>"),
+            "partial reply with two keys",
+          );
         pty.write(light.slice(4));
       }
       if (name === "missing" || name === "timeout" || name === "interrupt") pty.write("b");
       if (name === "interrupt") {
-        await waitFor(
-          () => current().includes("<interrupt:received=2>"),
-          "keys before interruption",
-        );
+        if (requireClean) await delay(30);
+        else
+          await waitFor(
+            () => current().includes("<interrupt:received=2>"),
+            "keys before interruption",
+          );
         const pid = Number(/:pid=(\d+)>/.exec(current())![1]);
         process.kill(pid, "SIGINT");
       }
@@ -153,7 +164,7 @@ async function replay(requireClean: boolean) {
       if (name === "competing") {
         await waitFor(() => current().includes("<earlier-reading>"), "earlier caller");
         pty.write(dark + "\n");
-        await waitFor(() => current().includes("<earlier-got-dark>"), "competing reply");
+        await waitFor(() => /<earlier-bytes=[0-9a-f]+>/.test(current()), "competing reply");
       }
       await waitFor(() => current().includes("<successor-ready>"), "fresh reader");
       const late = ["timeout", "interrupt", "stale"].includes(name) ? dark : "";
@@ -164,8 +175,8 @@ async function replay(requireClean: boolean) {
       const controlKeys = Buffer.from("abc\n").toString("hex");
       if (name === "control") {
         assert.equal(result.keys, controlKeys);
-        assert.equal(result.modesMatch, true);
-      } else {
+        assert(result.modesMatch && result.successorModeMatches);
+      } else if (!requireClean) {
         const expected =
           name === "timeout" || name === "missing"
             ? "timeout"
@@ -175,10 +186,33 @@ async function replay(requireClean: boolean) {
         assert.equal(result.outcome, expected);
         if (expected === "reply") assert.equal(result.scheme, "light");
         assert.equal(result.keys, Buffer.from(late + "c\n").toString("hex"));
+        if (name === "competing")
+          assert(
+            current().includes("<earlier-bytes=" + Buffer.from(dark + "\n").toString("hex") + ">"),
+          );
       }
       const keysPreserved = result.keys === controlKeys;
-      const correctCaller = !["stale", "competing"].includes(name) || result.scheme === "dark";
-      const passed = keysPreserved && result.modesMatch && correctCaller;
+      // The current Dark reply is withheld until after the caller exits. Crediting Light is stale.
+      const expectedOutcome =
+        name === "control"
+          ? "unread"
+          : name === "fragmented"
+            ? "reply"
+            : name === "interrupt"
+              ? "interrupt"
+              : "timeout";
+      const correctResult =
+        result.outcome === expectedOutcome &&
+        result.scheme === (name === "fragmented" ? "light" : null);
+      const correctEarlier =
+        name !== "competing" ||
+        current().includes("<earlier-bytes=" + Buffer.from(light + "\n").toString("hex") + ">");
+      const passed =
+        keysPreserved &&
+        result.modesMatch &&
+        result.successorModeMatches &&
+        correctResult &&
+        correctEarlier;
       if (!passed) failedChecks++;
       console.log(name, passed ? "PASS" : "FAIL", JSON.stringify(result));
     }
@@ -217,8 +251,7 @@ else if (role === "earlier") {
     mark("earlier-reading");
     const buffer = Buffer.alloc(128);
     const n = readSync(0, buffer, 0, buffer.length, null);
-    assert.equal(buffer.subarray(0, n).toString("latin1"), dark + "\n");
-    mark("earlier-got-dark");
+    mark("earlier-bytes=" + buffer.subarray(0, n).toString("hex"));
   }
 } else if ((!role || role === "--require-clean") && typeof Bun !== "undefined")
   await replay(role === "--require-clean");
