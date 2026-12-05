@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 design is complete. Phase 2.3 starts by identifying an ordinary-CLI interface for an eligible source in each terminal. [Live inspection checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-qualify-and-implement-live-theme-inspection)
+Phase 2.2 design is complete. Phase 2.3 is testing ordinary-CLI access to session appearance and verifying shell handoff. [Live inspection checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-qualify-and-implement-live-theme-inspection)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -76,12 +76,12 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 
-Close each terminal’s checklist item once built Doctor and shell handoff pass. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
 
 | Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
 | --- | --- | --- | --- | --- |
 | iTerm2 · effective session declaration | Open | Earlier brightness-derived reply tracked RGB. Declaration reader pending. | Pending | Pending |
-| Ghostty · scheme query | Open | Fixed-black variant trial pending | Pending | Pending |
+| Ghostty 1.4.0 · scheme query | Stderr request, stdin reply in the same surface | Black background, green → magenta → green foreground, white peer focused. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` instead of `abc\n` with either output. No-reader control preserved all keys. TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Rex · owning-client appearance | Schema discovery pending | Pending | Pending | Pending |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
 | Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |

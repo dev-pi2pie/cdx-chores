@@ -87,6 +87,16 @@ With iTerm2 3.7.9 fixed at Light, a TypeScript probe on Node.js 22.23.5 queried 
 
 iTerm2 uses its own brightness test for this reply. The black and white results establish that the reply followed the pane in this trial. Agreement with Doctor’s luminance rule across grays and colors remains unverified. The probe owned a disposable pane and restored its TTY settings after each read. Ordinary-shell handoff remains open. [iTerm2 3.7.9 scheme implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/VT100Screen/VT100ScreenMutableState%2BTerminalDelegate.m#L4609-L4614)
 
+#### Fixed-background scheme trials
+
+The TypeScript probe sent `CSI ? 996 n` on terminal stderr and read the reply on stdin. At each step, separate `OSC 10` and `OSC 11` reads confirmed the calling pane’s foreground and background. The Light variant used green text and the Dark variant used magenta. The calling pane stayed black and its focused peer stayed white. [Research reader](../../scripts/spikes/adaptive-color-research/scheme-reader.ts)
+
+| Terminal | How the fixture selected Light → Dark → Light | Scheme reply with terminal / piped stdout |
+| --- | --- | --- |
+| Ghostty 1.4.0 | Reloaded an isolated configuration with paired variants and switched `window-theme` in the same surface. Foreground readback was green → magenta → green. | `2 → 1 → 2` / `2 → 1 → 2` |
+
+The separate live handoff trial queued `ab` before inspection, then sent `c\n` to a fresh reader. In Ghostty the no-reader control preserved `abc\n`. After the scheme query the reader received only `c\n` with either stdout destination. Terminal settings matched throughout. [Per-terminal results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+
 #### Foreground reply ownership
 
 A controlled PTY replayed Ghostty and Rex replies and checked what a fresh reader received after the probe exited. Both Node.js versions reproduced the following outcomes. [^handoff-replay]
