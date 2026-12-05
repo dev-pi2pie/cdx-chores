@@ -5,7 +5,12 @@ import { registerCliCommands } from "./cli/commands";
 import { collectTerminalTheme } from "./cli/doctor/collect-terminal-theme";
 import { toCliError } from "./cli/errors";
 import { runInteractiveMode } from "./cli/interactive";
-import { CLI_COLOR_THEMES, parseCliColorTheme, resolveCliPalette } from "./cli/palette";
+import {
+  CLI_COLOR_THEMES,
+  ghosttyLaunchHint,
+  parseCliColorTheme,
+  resolveCliPalette,
+} from "./cli/palette";
 import type { CliColorTheme } from "./cli/palette";
 import { configureCliProgramOutput } from "./cli/program/output";
 import { getFormattedVersionLabel } from "./cli/program/version";
@@ -154,7 +159,11 @@ export async function runCli(
   registerCliCommands(program, cliRuntime);
   const normalized = normalizeCliArgv(argv, program);
   cliRuntime.colorTheme = normalized.colorTheme;
-  cliRuntime.palette = resolveCliPalette(normalized.colorTheme, runtime.terminalTheme);
+  cliRuntime.palette = resolveCliPalette(
+    normalized.colorTheme,
+    runtime.terminalTheme,
+    ghosttyLaunchHint(process.env),
+  );
   cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
   cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
 

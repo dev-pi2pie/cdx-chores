@@ -1,10 +1,47 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
 import { runCli as runCliInProcess } from "../../../src/command";
 import * as collector from "../../../src/cli/doctor/collect-terminal-theme";
 import { createCapturedRuntime, REPO_ROOT, runCli } from "../../helpers/cli-test-utils";
+
+let inheritedLaunchHint: string | undefined;
+beforeEach(() => {
+  inheritedLaunchHint = process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT;
+  delete process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT;
+});
+afterEach(() => {
+  if (inheritedLaunchHint === undefined) delete process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT;
+  else process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT = inheritedLaunchHint;
+});
+
+test("Doctor reports the opted-in Ghostty palette independently of its live theme", () => {
+  for (const hint of ["light", "dark"]) {
+    const env = {
+      TERM_PROGRAM: "ghostty",
+      CDX_CHORES_GHOSTTY_LAUNCH_HINT: hint,
+      REX_BLOCK: undefined,
+      SSH_CONNECTION: undefined,
+      SSH_TTY: undefined,
+      TMUX: undefined,
+      STY: undefined,
+    };
+    const args = ["doctor", "--terminal-theme"];
+    const text = runCli(args, REPO_ROOT, env);
+    expect(text.exitCode).toBe(0);
+    expect(text.stdout).toContain(`${hint === "light" ? "Light" : "Dark"} (Ghostty launch hint)`);
+    const json = runCli([...args, "--color-theme=auto", "--json"], REPO_ROOT, env);
+    expect(json.exitCode).toBe(0);
+    expect(JSON.parse(json.stdout)).toEqual({
+      theme: "unknown",
+      source: null,
+      backgroundColor: null,
+      reason: "Background unavailable",
+      palette: { theme: hint, origin: "ghostty-launch-hint" },
+    });
+  }
+});
 
 class PromptInput extends PassThrough {
   isTTY = true;

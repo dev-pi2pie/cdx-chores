@@ -5,18 +5,27 @@ export type TerminalTheme = Exclude<CliColorTheme, "auto">;
 
 export interface CliPalette {
   theme: TerminalTheme;
-  origin: "explicit" | "detected" | "fallback";
+  origin: "explicit" | "detected" | "ghostty-launch-hint" | "fallback";
 }
 
 export function parseCliColorTheme(value: string): CliColorTheme | undefined {
   return CLI_COLOR_THEMES.find((theme) => theme === value);
 }
 
+export function ghosttyLaunchHint(env: NodeJS.ProcessEnv): TerminalTheme | undefined {
+  if (env.TERM_PROGRAM !== "ghostty" || env.TMUX || env.STY || env.SSH_CONNECTION || env.SSH_TTY)
+    return;
+  const hint = env.CDX_CHORES_GHOSTTY_LAUNCH_HINT;
+  return hint === "light" || hint === "dark" ? hint : undefined;
+}
+
 export function resolveCliPalette(
   choice: CliColorTheme = "auto",
   detected?: TerminalTheme,
+  launchHint?: TerminalTheme,
 ): CliPalette {
   if (choice !== "auto") return { theme: choice, origin: "explicit" };
   if (detected) return { theme: detected, origin: "detected" };
+  if (launchHint) return { theme: launchHint, origin: "ghostty-launch-hint" };
   return { theme: "dark", origin: "fallback" };
 }

@@ -59,10 +59,12 @@ export function formatTerminalThemeReport(
       : formatRow("Detection", report.reason),
   ];
   if (report.backgroundColor) rows.push(formatRow("Background color", report.backgroundColor));
+  const { origin } = report.palette;
+  const paletteSource = origin === "ghostty-launch-hint" ? "Ghostty launch hint" : origin;
   rows.push(
     formatRow(
       "Palette for this invocation",
-      `${themeName(report.palette.theme)} (${report.palette.origin})`,
+      `${themeName(report.palette.theme)} (${paletteSource})`,
     ),
   );
   return rows.join("\n");

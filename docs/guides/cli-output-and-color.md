@@ -41,7 +41,7 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. In Rex, it uses the calling shell block’s declared Light or Dark scheme. When the scheme is unavailable, the CLI uses its Dark fallback. Set an explicit palette to override that choice.
+`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. Otherwise it uses an opted-in Ghostty launch hint or falls back to Dark. An explicit Light or Dark palette takes precedence.
 
 ```bash
 cdx-chores --color-theme=light
@@ -49,6 +49,17 @@ cdx-chores --color-theme=light --version
 ```
 
 The first menu prompt uses the same palette as commands and preserves navigation typed during detection. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
+
+### Ghostty launch hint
+
+To opt in, add the matching line to each Ghostty theme file you use. Open a new pane for its shell to inherit the value. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
+
+| Theme file | Line to add |
+| --- | --- |
+| Light | `env = CDX_CHORES_GHOSTTY_LAUNCH_HINT=light` |
+| Dark | `env = CDX_CHORES_GHOSTTY_LAUNCH_HINT=dark` |
+
+With paired Light and Dark theme files, the first pane can inherit `light` even when Ghostty opens in Dark. Reloading the configuration leaves an existing shell’s value unchanged. If the colors look wrong in that pane, use an explicit palette such as `--color-theme=dark`.
 
 ## Inspect a Terminal Theme
 
@@ -59,7 +70,7 @@ cdx-chores doctor --terminal-theme --json
 
 In a Rex shell, Doctor can read the calling block’s declared Light or Dark scheme over Rex’s local connection, including when stdout is redirected. Both formats identify the source as `Rex block`. A pane can override its background independently, so this source leaves the JSON background color null. Collection preserves queued shell input.
 
-When the scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. With `auto`, the palette falls back to Dark. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly.
+When the scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. A Ghostty hint can still select the palette. For example, Doctor shows `Light (Ghostty launch hint)` in the palette row and `{"theme":"light","origin":"ghostty-launch-hint"}` in the JSON `palette` field. The top-level `theme` stays `"unknown"` and `source` stays `null`. With no hint or override, the palette row shows `Dark (fallback)`.
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 

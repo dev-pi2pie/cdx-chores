@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.3 uses the Rex block declaration for automatic CLI styling. Shared routing and shell-input checks have passed in controlled tests. The built CLI passed the app-owned Light checks. Dark and return-to-Light in that shell remain open. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
+Phase 2.3 uses the Rex block declaration for automatic CLI styling. The built CLI passed the Rex.app Light checks. Dark and return-to-Light in that shell remain open. Ghostty’s opt-in launch hint now supplies a labeled palette fallback. Its live scheme remains unverified. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ Phase 2.3 uses the Rex block declaration for automatic CLI styling. Shared routi
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Live detection and shared styling | Rex block declaration feeds Doctor and the shared palette. | [Candidate results](#phase-23-evidence) | Controlled PTY, live readers and built Doctor trials | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Live detection and shared styling | Rex block declaration and optional Ghostty palette fallback | [Candidate results](#phase-23-evidence) | Controlled PTY, live readers and built Doctor trials | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -143,6 +143,10 @@ On Ghostty 1.4.0 for macOS, two disposable theme files set the same environment 
 | Directly selected file, Dark → Light | `dark` | `dark` | `light` |
 
 A fourth run repeated the first-pane mismatch. With Dark still applied, a new split inherited `dark` while the original shell had inherited `light`. After reload to Light, each shell kept its own launch value. In all 13 readings, the successor received exactly `abc\n` from `ab` queued before the environment read and `c\n` sent after exit. Terminal settings matched before and after. The marker preserved shell input but failed as evidence of the calling pane’s applied scheme, including at first launch with paired files.
+
+**Built palette fallback.** On the working tree based on `39612a2e`, built Doctor on Node.js 22.23.5 reported `Dark (Ghostty launch hint)` in a directly selected Dark pane, kept Dark in that shell after reload to Light, and reported Light in a new split. Both reports used redirected stdout. In all three cases they agreed on the palette, reported an unknown terminal theme, and preserved `abc\n` and TTY settings. [CLI color guide](../../guides/cli-output-and-color.md#ghostty-launch-hint)
+
+In a controlled PTY the built version badge and parser diagnostic matched the corresponding explicit palette for each hint. Explicit overrides won and `NO_COLOR` suppressed ANSI. The first menu used the expected accent for each hint and Escape exited successfully.
 
 ### Rex owned-block discovery
 

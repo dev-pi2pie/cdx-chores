@@ -13,6 +13,7 @@ export async function checkPaletteStartup(withPty, builtCli) {
     ...process.env,
     REX_SERVER: path,
     REX_BLOCK: "block:00000000-0000-0000-0000-000000000001",
+    CDX_CHORES_GHOSTTY_LAUNCH_HINT: undefined,
     NO_COLOR: undefined,
     TMUX: undefined,
     STY: undefined,

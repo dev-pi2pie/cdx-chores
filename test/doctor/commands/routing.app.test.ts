@@ -132,7 +132,9 @@ describe("doctor command routing", () => {
     expect(text.exitCode).toBe(0);
     expect(text.stderr).toBe("");
     expect(text.stdout).toMatch(/^Detection +Background unavailable$/mu);
-    const automatic = runCli(["doctor", "--terminal-theme", "--json"]);
+    const automatic = runCli(["doctor", "--terminal-theme", "--json"], undefined, {
+      CDX_CHORES_GHOSTTY_LAUNCH_HINT: undefined,
+    });
     const forced = runCli(["doctor", "--terminal-theme", "--json", "--color-theme=light"]);
     expect(automatic.exitCode).toBe(0);
     expect(forced.exitCode).toBe(0);

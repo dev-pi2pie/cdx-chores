@@ -1,9 +1,9 @@
-// Opt-in research marker supplied by the fixture's theme files.
+// Generate disposable Ghostty theme files for the CLI's opt-in palette hint.
 import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const marker = "CDX_SPIKE_GHOSTTY_LAUNCH_HINT";
+const marker = "CDX_CHORES_GHOSTTY_LAUNCH_HINT";
 
 function prepareFixture(fixedTheme: boolean): string {
   const directory = mkdtempSync(join(tmpdir(), "ghostty-launch-hint-"));

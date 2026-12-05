@@ -76,7 +76,7 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 
 ## Phase 2.3. Apply the detected terminal theme across the CLI
 
-Rex supplies its calling block’s declaration to Doctor and the shared invocation palette. Verify the built CLI in an ordinary Rex.app pane. Qualify iTerm2, Ghostty, and Apple Terminal independently as usable sources become available. Both Foot modes remain exploratory. [Terminal theme collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+Rex supplies its calling block’s declaration to Doctor and the shared invocation palette. Ghostty’s opt-in launch hint can select the palette while its live scheme remains unknown. Verify the built CLI in an ordinary Rex.app pane. Qualify iTerm2, Ghostty, and Apple Terminal independently as live sources become available. Both Foot modes remain exploratory. [Terminal theme collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
 
 ### Resolve the shared invocation palette
 
@@ -84,6 +84,7 @@ Rex supplies its calling block’s declaration to Doctor and the shared invocati
 - [x] **Keep inspection independent of color output.** Standalone `doctor --terminal-theme` still reports the actual theme and source with an explicit palette, `--no-color`, or redirected JSON. Use the same evidence for the report and palette. Preserve the supplied-luminance path, its cutoff and optional display RGB, and the existing unavailable report. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 - [x] **Verify overrides, fallback and stream eligibility.** For styling alone, explicit Light or Dark, `--no-color`, any `NO_COLOR` value, or wholly plain output must make zero reader calls. Plain stdout can coexist with styled diagnostics on terminal stderr. Verify that missing or timed-out evidence preserves the existing fallback policy and that interruption cleans up and preserves normal exit behavior.
 - [x] **Exercise the built entry points.** Check omitted and explicit `auto`, global flag validation and one collection per eligible invocation. Capture the actual badge colors, a palette-sensitive command diagnostic and menu selection accent. Exercise the menu’s first key, selection and Escape against its existing input behavior. Check version startup and the first menu prompt with an unavailable reader under the bounded collection deadline. [Palette routing tests](../../test/cli-foundations/color/palette-routing.app.test.ts)
+- [x] **Add an opt-in Ghostty palette fallback.** Use a valid launch hint when automatic styling lacks a live or programmatic theme. Verify that Doctor labels its palette origin in text and JSON while the live theme remains unknown. Document first-pane and reload behavior. [CLI color guide](../guides/cli-output-and-color.md#ghostty-launch-hint) · [Verification](jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint)
 
 ### Qualify readers for the calling terminal
 
