@@ -41,7 +41,7 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. In a local Ghostty pane it can also choose colors from a fixed configuration. The default fallback is Dark. An explicit Light or Dark palette takes precedence.
+`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. In Ghostty it can read a fixed configuration. In a local iTerm2 pane it can read the fixed background of the profile that launched the shell. The default fallback is Dark. An explicit Light or Dark palette takes precedence.
 
 ```bash
 cdx-chores --color-theme=light
@@ -69,6 +69,12 @@ To supply a palette hint, add the matching line to each Ghostty theme file you u
 
 With paired Light and Dark theme files, the first pane can inherit `light` even when Ghostty opens in Dark. Reloading the configuration leaves an existing shell’s value unchanged. If the colors look wrong in that pane, use an explicit palette such as `--color-theme=dark`.
 
+### iTerm2 launch profiles
+
+Doctor labels a saved launch profile `iTerm2 profile`. The CLI uses the shell’s `ITERM_PROFILE` and, for an independently launched iTerm2 instance, its `IT2_SUITE`. It reads the matching profile’s saved background without reading terminal input. A profile switch or a session-only color change can leave the original shell reporting its launch profile. Open a fresh pane or choose a palette with `--color-theme`.
+
+The lookup needs one matching profile with a fixed background. It supports opaque sRGB colors and pure black or white. Paired appearances, custom preference locations, dynamic profiles or unreadable settings leave the theme unavailable. JSON identifies a palette selected this way as `iterm2-profile`.
+
 ### Terminal compatibility
 
 These results describe the current build. Fresh-pane support means the CLI can choose a palette when a shell starts in a Light pane or a Dark pane.
@@ -78,7 +84,7 @@ These results describe the current build. Fresh-pane support means the CLI can c
 | Ghostty | Fixed theme in the calling instance’s saved configuration | None for supported fixed themes | The next invocation sees a saved change, even before Ghostty reloads. |
 | Ghostty | `Ghostty launch hint` | Opt in through the theme file | An existing shell keeps its inherited value. With paired themes, even the first pane can inherit the wrong variant. |
 | Rex | `Rex block` when the calling block declares a scheme | None in a supported Rex shell | The reader followed changes in an ordinary Rex.app pane. Fresh app-owned Light passed Doctor, styling and shell handoff. Dark passed in a separate controlled shell. |
-| iTerm2 | Dark fallback in the tested panes | Fresh-pane profile lookup is unverified | Changing color presets left the inherited profile name unchanged. |
+| iTerm2 | `iTerm2 profile` from a fixed launch profile | None for supported local profiles | The shell keeps its original profile name. In-session color changes can make it stale. |
 | Apple Terminal | Dark fallback in the tested tabs | Fresh-tab profile lookup is unverified | Switching the tab’s profile left the app’s default and startup profiles unchanged. |
 
 ## Inspect a Terminal Theme

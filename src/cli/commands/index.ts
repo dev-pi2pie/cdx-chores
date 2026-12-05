@@ -51,7 +51,9 @@ export function registerCliCommands(
     .option("--json", "Output machine-readable JSON", false)
     .addOption(new Option("--details", "Output detailed human-readable evidence").conflicts("json"))
     .addOption(
-      new Option("--terminal-theme", "Inspect the terminal background theme").conflicts("details"),
+      new Option("--terminal-theme", "Show the terminal theme, source and palette").conflicts(
+        "details",
+      ),
     )
     .action(async (options: { details?: boolean; json?: boolean; terminalTheme?: boolean }) => {
       await actionDoctorImpl(runtime, { ...options, details: Boolean(options.details) });

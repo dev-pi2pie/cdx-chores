@@ -146,7 +146,7 @@ Focused terminal theme inspection:
 cdx-chores doctor --terminal-theme
 ```
 
-The command reports the available background evidence and the palette selected for this invocation. [CLI output and color](docs/guides/cli-output-and-color.md#inspect-a-terminal-theme)
+Doctor shows the terminal theme and its source when available, along with the palette the CLI uses. [CLI output and color](docs/guides/cli-output-and-color.md#inspect-a-terminal-theme)
 
 ### Data
 

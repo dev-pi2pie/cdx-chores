@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check in Ghostty. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. The iTerm2 and Apple Terminal trials verified fallback behavior. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
+The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check for fixed themes in Ghostty and fixed launch profiles in iTerm2. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. Apple Terminal currently uses fallback. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ The fresh-pane standard calls for separate Light and Dark launches, a sourced Do
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty Light and Dark passed. Other terminals have separate checks below. | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty and iTerm2 Light and Dark passed. Rex and Apple Terminal have separate checks below. | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -101,6 +101,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 | Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
 | iTerm2 variables and Apple Terminal profiles | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the checked sources. Both live-reader checks remain open. |
+| Fresh Rex Light evidence | `0f604fbd..fcb4e2d5` | Review confirmed the app-owned Light result and the separate controlled Dark evidence. |
 | Fresh Ghostty evidence and guide | `c4908b79..0f604fbd` | Review confirmed the built output, both first-pane checks and the open status of the other terminals. |
 | Ghostty home-relative configuration includes | `09e18a64..e89f4eaa` | Test review found two cases where Ghostty reports invalid repeated includes. Both have regression tests. The corrected build passed real first-pane, override and input checks. Code and test re-review passed. |
 | iTerm2 ordinary-shell and built fallback checks | `cdfa0572..b00ddbfa` | Review clarified that the probe observed the inherited launch-profile value. Re-review passed. Live appearance remains open. |
@@ -254,6 +255,14 @@ At `9929e29a`, fresh Node.js processes inspected both windows with terminal and 
 | Server | The shells had distinct TTYs, but their shared Foot process matched both compositor windows. | Twelve fresh connections to the known server socket received no bytes within 250 ms. The protocol opens windows and forwards theme-switch signals for an existing client. It defines no request to read a window’s current scheme. [Client protocol](https://sources.debian.org/src/foot/1.28.0-1/client-protocol.h/) · [Server implementation](https://sources.debian.org/src/foot/1.28.0-1/server.c/) |
 
 All 12 shell handoffs per mode preserved `abc\n` and the original terminal settings. None of the checked interfaces supplied the calling window’s live scheme without a terminal-input reply.
+
+### Fresh iTerm2 profiles
+
+In iTerm2 3.7.9, a fresh Node.js child matched its inherited `ITERM_PROFILE` to a saved fixed Dark profile. Two independent settings suites then supplied identically named profiles with opposite sRGB backgrounds. In both fresh shells, `IT2_SUITE` matched the owning instance and an independent pane measurement confirmed the classification. The Dark caller also exercised a nondefault profile with a Light default. `COLORFGBG` can contain configurable ANSI indices, so the reader uses the saved profile. A profile or preset change in the same shell can make this launch evidence stale. [iTerm2 launch variables](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L3581-L3599) · [Color index calculation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L6029-L6064)
+
+On the runtime in `2a2e3369`, four fresh-pane cases passed on Node.js 22.23.5 (Light and Dark, each with default and explicit `auto`). Both callers used a nondefault profile with the same name across suites. Their defaults had opposite colors. With the peer focused, both Doctor formats on terminal and redirected stdout credited `iTerm2 profile`, with JSON palette origin `iterm2-profile`. An explicit opposite palette changed only the palette. The version badge, diagnostic and menu matched the automatic colors. Each successor received exactly `abc\n`, one queued Down selected Data, Return opened it and Escape restored shell settings. [Fresh-pane spike](../../../scripts/spikes/adaptive-color-research/fresh-pane.ts)
+
+Review of `fcb4e2d5..2a2e3369` added checks for profile lookup eligibility, command failures, timeout and interruption. The helpers close their input pipes and are cancelled together. Re-review passed. The source describes the saved launch profile. Same-pane switching has no live-reader claim.
 
 ### iTerm2 ordinary shell
 
