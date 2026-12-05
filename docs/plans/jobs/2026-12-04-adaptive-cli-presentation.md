@@ -33,6 +33,6 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 
 | Terminal on macOS | Independent evidence and limits |
 | --- | --- |
-| iTerm2 | The authenticated session API confirmed Light → Dark → Light with the opposite pane focused. A separate client without credentials received HTTP 401. The passive probe preserved queued input in a controlled PTY. |
+| iTerm2 | The session API confirmed the pane background with credentials and returned HTTP 401 without them. The passive probe preserved queued keys in a controlled PTY. With appearance fixed at Light and the peer focused, the scheme query returned Light → Dark → Light. Its shell handoff remains open. [Scheme readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) |
 | Ghostty | Peer focus and TTY settings were verified. The passive run lacked an independent color reading. |
 | Rex | The session confirmed peer focus and both panes retained their TTY settings. Screen exports showed the stage markers and omitted background RGB. |

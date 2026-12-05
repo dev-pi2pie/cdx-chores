@@ -52,7 +52,7 @@ Standalone `doctor --terminal-theme` currently targets the calling pane’s effe
 
 **Choose what Doctor reports**
 
-- [ ] Decide what Doctor should report when the terminal declares Light and the calling pane has a black background. The current expectation is Dark. Use the signal comparison to record the chosen meaning, the expected result in this case, and the source to try next. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
+- [ ] Decide what Doctor should report when terminal appearance is fixed at Light and the calling pane has a black background. The current expectation is Dark. Record the chosen meaning, the expected result in this case, and the source to try next. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 
 **Qualify the source and shell handoff**
 
@@ -63,10 +63,10 @@ Standalone `doctor --terminal-theme` currently targets the calling pane’s effe
 
 **Implement the standalone theme inspector**
 
-Give theme inspection a dedicated TypeScript module. Keep resolution and rendering shared across operating systems. Route existing supplied measurements through the same resolver. Enable live collection only in standalone Doctor after the source passes qualification.
+Today the formatter classifies a supplied luminance value. Ordinary CLI invocations have no live collector. Move classification into a dedicated TypeScript module shared across operating systems. Enable live collection only in standalone Doctor after the source and shell handoff pass qualification.
 
-- [ ] **Collect the signal and its scope.** Return the observed value, its source, and what it describes (calling pane, terminal app, profile, or desktop). Distinguish measured background luminance with optional RGB from declared Light or Dark. Keep platform-specific access inside the collector for that signal. Missing capabilities and ineligible sessions must return unavailable without probe writes or terminal mode changes.
-- [ ] **Resolve the theme.** Use a pure function to classify evidence within the chosen scope. Preserve the source and optional RGB. Test luminance at source precision, including `#757575` (Dark) and `#767676` (Light). Invalid or out-of-scope evidence yields unavailable. Under the pane contract, a black pane resolves to `dark` and a desktop Light preference alone is insufficient. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts)
+- [ ] **Collect the signal and its scope.** Record the source, the value it supplied (RGB, luminance, or Light/Dark), and what it describes (calling pane, terminal app, profile, or desktop). Verify the scope of a scheme reply for each terminal. Keep platform-specific access in the collector. Return unavailable without probe writes or mode changes for known missing capabilities and ineligible sessions.
+- [ ] **Resolve the theme.** Use one pure resolver for supplied and live evidence. For the pane contract, classify luminance at source precision, deriving it from RGB when needed. Test the boundary with `#757575` (Dark) and `#767676` (Light). Accept a terminal’s Light/Dark value for this contract only if its classification rule matches Doctor’s across the supported color space. If the rule differs or is unverified, require a measurement. For declared appearance, require a value from the chosen scope. Preserve the source and any measured RGB. Return unavailable when qualifying evidence is missing or invalid. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts)
 - [ ] **Render the report.** Use one result for text and JSON. Show `Unknown` with a reason when evidence is unavailable. Without exact RGB, omit the text color row and set `backgroundColor: null` in JSON. Use the palette resolver for the palette and its origin. Test Dark fallback in `auto` and explicit palette selection independent of detection. Ordinary commands, `--version`, and the menu must issue no query. [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 
 **Verify theme detection and shell handoff in each terminal**

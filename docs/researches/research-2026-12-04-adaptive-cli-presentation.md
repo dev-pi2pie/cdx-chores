@@ -42,7 +42,8 @@ Doctor currently targets the calling pane’s effective background. With Light a
 
 | Candidate signal | Scope | Access from Node.js | Limitation |
 | --- | --- | --- | --- |
-| Terminal-reported scheme | Terminal’s declared Light or Dark preference | Send `CSI ? 996 n` and read the TTY reply | Replies share the input queue with keystrokes. [^scheme-report] |
+| Background RGB | The terminal’s default background in the calling pane | Request RGB with `OSC 11 ; ?`. Doctor can classify the reply by luminance. | The reply shares the input queue with keystrokes. [^osc] |
+| Terminal-reported scheme | The terminal chooses what its Light/Dark classification describes. In iTerm2 3.7.9 it follows the calling pane’s background. | Request Light or Dark with `CSI ? 996 n`. | The reply shares the input queue. The terminal’s brightness cutoff can differ from Doctor’s. [^scheme-report] |
 | App or profile appearance | Resolved appearance of the app or profile | Read a settings API where available | Access from an ordinary CLI and association with the calling pane need verification. [^app-appearance] |
 | Desktop preference | Desktop-wide appearance | Read the host’s settings API | The terminal can override it. A desktop can also express no preference. [^desktop-preference] |
 | Environment and color depth | Inherited hints and stream capabilities | Read `process.env` and call `getColorDepth()` on a TTY output stream | The sampled values stayed fixed across the requested pane changes. [^node-tty] |
@@ -50,6 +51,8 @@ Doctor currently targets the calling pane’s effective background. With Light a
 Vary one setting at a time. Where supported, change desktop appearance with the terminal in Auto, then terminal appearance with the desktop fixed. Finally, hold Light appearance fixed and change only the calling pane’s background while an opposite-colored peer has focus. Compare each reading with an independent reference.
 
 A portable source must work from an ordinary Node.js CLI without a terminal-specific tool or custom launcher. Over SSH, the CLI and display can belong to different hosts. A headless process can lack a desktop. Treat missing or out-of-scope evidence as unavailable. The trials below cover the tested environments only.
+
+Apple Terminal.app 2.15 is an open research case. Check the RGB and scheme replies separately across a white → black → white background change. Neither query has a local result for this version.
 
 ### Terminal experiment results
 
@@ -62,6 +65,18 @@ The foreground prototype sent `OSC 11` for RGB, then a Primary Device Attributes
 | Rex | The foreground probe returned Light → Dark → Light. | `COLORFGBG` was unset and `TERM` was `xterm-256color`. Peer focus and TTY settings were verified. Screen exports showed stage markers but omitted background RGB. [^rex-block] |
 
 All three terminals reported `COLORTERM=truecolor` and 24-bit depth on TTY outputs. Redirected stdout had no TTY depth. For each runtime and output destination, the snapshots were identical across pane states. To repeat, run `node scripts/spikes/adaptive-color-research/passive-theme.ts` before the black override, after it, and after reset. Pass a new filename to save a snapshot with stdout still on the terminal.
+
+#### iTerm2 color-scheme reply
+
+With iTerm2 3.7.9 fixed at Light, a TypeScript probe on Node.js 22.23.5 queried the same pane three times. A separate `OSC 11` reading confirmed its background. The opposite-colored pane had focus before and after each query.
+
+| Calling pane | Background reply | Reply to `CSI ? 996 n` |
+| --- | --- | --- |
+| White default | `rgb:fffe/ffff/ffff` | `CSI ? 997 ; 2 n` (Light) |
+| Black override | `rgb:0000/0000/0000` | `CSI ? 997 ; 1 n` (Dark) |
+| Reset to default | `rgb:fffe/ffff/ffff` | `CSI ? 997 ; 2 n` (Light) |
+
+iTerm2 uses its own brightness test for this reply. The black and white results establish that the reply followed the pane in this trial. Agreement with Doctor’s luminance rule across grays and colors remains unverified. The probe owned a disposable pane and restored its TTY settings after each read. Ordinary-shell handoff remains open. [iTerm2 3.7.9 scheme implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/VT100Screen/VT100ScreenMutableState%2BTerminalDelegate.m#L4609-L4614)
 
 #### Foreground reply ownership
 
