@@ -8,6 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 
 import { runCli as runCliInProcess } from "../../../src/command";
 import * as collector from "../../../src/cli/doctor/collect-terminal-theme";
+import * as ghostty from "../../../src/cli/ghostty/palette";
 import { createCapturedRuntime, REPO_ROOT, runCli } from "../../helpers/cli-test-utils";
 
 let inheritedLaunchHint: string | undefined;
@@ -100,6 +101,34 @@ test("Doctor credits the Ghostty hint independently of a palette override", () =
       source: "Ghostty launch hint",
       palette: { theme: opposite, origin: "explicit" },
     });
+  }
+});
+
+test("a supplied Light palette styles output while Doctor reports the fixed Dark theme", async () => {
+  const read = spyOn(ghostty, "readGhosttyConfiguration").mockResolvedValue("dark");
+  const oldNoColor = process.env.NO_COLOR;
+  const oldBlock = process.env.REX_BLOCK;
+  try {
+    delete process.env.NO_COLOR;
+    delete process.env.REX_BLOCK;
+    const invoke = async (...args: string[]) => {
+      const { runtime, stdout } = createCapturedRuntime();
+      Object.assign(stdout, { isTTY: true, getColorDepth: () => 24 });
+      await runCliInProcess(["node", "test", ...args], { ...runtime, terminalTheme: "light" });
+      return stdout.text;
+    };
+    expect(await invoke("--version")).toContain("\u001b[48;2;244;248;252m");
+    expect(read).not.toHaveBeenCalled();
+    expect(JSON.parse(await invoke("doctor", "--terminal-theme", "--json"))).toMatchObject({
+      theme: "dark",
+      source: "Ghostty config",
+      palette: { theme: "light", origin: "detected" },
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    read.mockRestore();
+    if (oldNoColor !== undefined) process.env.NO_COLOR = oldNoColor;
+    if (oldBlock !== undefined) process.env.REX_BLOCK = oldBlock;
   }
 });
 
