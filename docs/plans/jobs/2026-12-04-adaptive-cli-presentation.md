@@ -63,6 +63,9 @@ The report examples distinguish declared Light, optional black RGB, and an expli
 | Checkpoint | Verified and reviewed range | Outcome |
 | --- | --- | --- |
 | Report meaning | `3834198f..4dee238c` | Clarified the RGB-only unknown report. Re-review passed. |
+| Source map | `4dee238c..e3d874f4` | Five source families checked against their scopes and limitations. No findings. |
+
+The TypeScript sketch uses the existing action, runtime and palette types. It keeps supplied measurements and ineligible commands off the live path.
 
 ## Phase 2.3 evidence
 

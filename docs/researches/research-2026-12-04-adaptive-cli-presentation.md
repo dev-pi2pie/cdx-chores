@@ -131,16 +131,30 @@ Palette for this invocation  Dark (fallback)
 
 #### Collector result
 
-In the proposed TypeScript design, each reader returns an observation or an unavailable outcome. The collector passes the outcomes from eligible readers to the resolver together, so a missing RGB measurement can coexist with a usable scheme.
+In the proposed TypeScript design, `actionDoctor` chooses one evidence path inside the existing standalone inspector branch. If `terminalBackground` was supplied, validate it as today and skip all readers, including on invalid luminance. Otherwise collect live evidence once. Pass the evidence and invocation palette to a pure resolver. Give its report to the selected text or JSON renderer. The existing `CliRuntime` and `TerminalTheme` types are in scope in this sketch. [Doctor action](../../src/cli/actions/doctor.ts) · [Runtime](../../src/cli/types.ts) · [Palette](../../src/cli/palette.ts)
 
-| Result | Data and meaning |
-| --- | --- |
-| `observed` | The source, what it describes, its scope (such as pane, profile, app, or desktop), and its value. Distinguish declared appearance, a terminal’s reported scheme, and a measured background. Keep RGB or luminance at source precision. |
-| `unavailable` | The capability is missing or inaccessible, the reading is invalid or timed out, or the collector cannot establish its origin. A reason may identify the failed check internally. |
+```ts
+type SchemeScope = "session" | "profile" | "app" | "desktop"
 
-For live collection, `pane` scope requires a fresh reading bound to the invoking session on its display host. If several panes share a window, the focused pane’s identity alone is insufficient. A verified app preference retains `app` scope. Over SSH, a desktop reading from the CLI host is unavailable if the terminal is displayed elsewhere.
+type Reading =
+  | { kind: "scheme"; scope: SchemeScope; value: TerminalTheme }
+  | { kind: "rgb"; channels: readonly [number, number, number] }
+  | { kind: "unavailable"; reason: string }
 
-The resolver accepts live observations or the existing `terminalBackground` argument. A supplied measurement carries the caller’s source label, luminance, and optional display color. Validate it and skip live collection. The runtime’s separate `terminalTheme` option supplies palette context. [Doctor action](../../src/cli/actions/doctor.ts) · [CLI entry point](../../src/command.ts)
+interface Observation {
+  source: string
+  origin: string
+  reading: Reading
+}
+
+type ReadTheme = (runtime: CliRuntime, signal: AbortSignal) => Promise<Observation>
+```
+
+A qualified reader binds a fresh reading to the invoking session and display host. For a broader declaration it must verify each inheritance step. Only then may it emit `scheme`. Normalize sRGB channels to [0, 1] at source precision. Only verified pane color may emit `rgb`. Use a stable reader label for `source` and identify the underlying setting or measurement in `origin`. Capability hints select eligible readers and never enter the resolver as scheme observations.
+
+Run independent, qualified readers under one bounded invocation deadline. Keep valid readings received before expiry, even if another reader fails. Convert an individual error, invalid result, or timeout to unavailable for that reader. At expiry abort outstanding reads and close their handles and listeners before returning. A user interrupt cancels the inspection and cleans up before control returns to the shell. Admit only readers whose cancellation and cleanup are bounded. Never run competing readers against the same TTY input queue.
+
+Redirected stdout changes the report destination. A reader using another channel can still run if its own eligibility checks pass. A TTY query requires the foreground terminal, matching stdin and terminal stderr, and a qualified way to isolate replies through cancellation and exit. The failed foreground reader stays disabled. Ordinary commands, the menu, and version reporting never enter collection.
 
 #### Resolve and render
 
