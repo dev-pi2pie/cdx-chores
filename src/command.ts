@@ -128,6 +128,7 @@ export async function runCli(
   const flushDiagnostic = configureCliProgramOutput(program, cliRuntime, () =>
     preparePalette(stderr),
   );
+  cliRuntime.preparePalette = preparePalette;
   program
     .name("cdx-chores")
     .description("CLI chores toolkit for file/media/document workflow helpers")
@@ -146,12 +147,7 @@ export async function runCli(
   program.hook("preAction", async (_root, command) => {
     const options = command.opts();
     // The inspector collects once itself, including for plain output and overrides.
-    if (options.terminalTheme) return;
-    if (options.json) {
-      // Benchmark JSON can still have styled progress and diagnostics on stderr.
-      if (command.name() === "codex-bench") await preparePalette(stderr);
-      return;
-    }
+    if (options.terminalTheme || options.json) return;
     await preparePalette(stdout, stderr);
   });
 

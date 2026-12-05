@@ -30,12 +30,12 @@ test("auto collects for the destination that will render, and inspection reads o
   const exitCode = process.exitCode;
   try {
     delete process.env.NO_COLOR;
-    const render = async (args: string[], out = true, err = false) => {
+    const render = async (args: string[], out = true, err = false, hint?: "light" | "dark") => {
       const { runtime, stdout, stderr } = createCapturedRuntime();
       Object.assign(stdout, { isTTY: out, getColorDepth: () => 24 });
       Object.assign(stderr, { isTTY: err });
       read.mockClear();
-      await runCliInProcess(["node", "test", ...args], runtime);
+      await runCliInProcess(["node", "test", ...args], { ...runtime, terminalTheme: hint });
       return { out: stdout.text, err: stderr.text, calls: read.mock.calls.length };
     };
     for (const theme of ["light", "dark"] as const) {
@@ -49,6 +49,9 @@ test("auto collects for the destination that will render, and inspection reads o
     }
     expect((await render(["--version"], false, true)).calls).toBe(0);
     expect((await render(["--help"], true, true)).calls).toBe(0);
+    const liveOverHint = await render(["--version"], true, false, "light");
+    expect(liveOverHint.calls).toBe(1);
+    expect(liveOverHint.out).toContain("\u001b[40m");
     for (const flag of ["--color-theme=light", "--color-theme=dark", "--no-color"]) {
       expect((await render([flag, "--version"])).calls).toBe(0);
     }
@@ -65,6 +68,14 @@ test("auto collects for the destination that will render, and inspection reads o
     expect(inspected.out).toContain("Dark (detected)");
     read.mockResolvedValue(undefined);
     expect((await render(["--version"])).out).toContain("\u001b[40m");
+    expect((await render(["--version"], true, false, "light")).out).toContain(
+      "\u001b[48;2;244;248;252m",
+    );
+    // Stop at palette preparation so the routing check never starts a benchmark.
+    read.mockRejectedValueOnce(new Error("benchmark stderr reader"));
+    const benchmark = await render(["codex-bench", "--json"], false, true);
+    expect(benchmark.calls).toBe(1);
+    expect(benchmark.err).toBe("benchmark stderr reader\n");
   } finally {
     read.mockRestore();
     process.exitCode = exitCode;
@@ -93,18 +104,23 @@ test("a standard subcommand and the interactive menu use the same Light evidence
   const original = process.env.NO_COLOR;
   delete process.env.NO_COLOR;
   let menu = "";
+  let sentEnter = false;
   let sentEscape = false;
   stdout.on("data", (chunk) => {
     menu += String(chunk);
-    if (!sentEscape && menu.includes("Choose a command")) {
+    if (!sentEnter && menu.includes("Preview and convert tabular data")) {
+      sentEnter = true;
+      setImmediate(() => stdin.write("\r"));
+    }
+    if (!sentEscape && menu.includes("Choose a data command")) {
       sentEscape = true;
       setImmediate(() => stdin.write("\u001b"));
     }
   });
   const { stderr } = createCapturedRuntime();
-  const read = spyOn(collector, "collectTerminalTheme").mockResolvedValue({
-    theme: "light",
-    source: "test block",
+  const read = spyOn(collector, "collectTerminalTheme").mockImplementation(async () => {
+    stdin.write("\u001b[B");
+    return { theme: "light", source: "test block" };
   });
   try {
     await runCliInProcess(["node", "cdx-chores"], {
@@ -115,6 +131,7 @@ test("a standard subcommand and the interactive menu use the same Light evidence
     expect(stderr.text).toBe("");
     expect(menu).toContain("\u001b[30m");
     expect(stripVTControlCharacters(menu)).toContain("Choose a command");
+    expect(sentEnter && sentEscape).toBe(true);
     expect(menu).not.toContain("\u001b]11;");
     expect(read).toHaveBeenCalledTimes(1);
   } finally {

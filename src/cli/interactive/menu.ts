@@ -117,6 +117,7 @@ export async function selectInteractiveAction(
   const stdout = options.stdout ?? process.stdout;
   const selectMenuChoice = options.selectMenuChoiceImpl ?? selectInteractiveMenuChoice;
   let initialGroup = options.initialGroup;
+  let firstPrompt = true;
 
   while (true) {
     const rootChoice =
@@ -128,8 +129,10 @@ export async function selectInteractiveAction(
         input: stdin,
         output: stdout,
         presentation: options.presentation,
+        preserveQueuedInput: firstPrompt,
       }));
     initialGroup = undefined;
+    firstPrompt = false;
 
     if (rootChoice === "cancel") {
       return "cancel";

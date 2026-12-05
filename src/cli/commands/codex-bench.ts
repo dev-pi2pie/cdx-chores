@@ -95,6 +95,8 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
     runs: options.runs ?? 3,
   };
   const sessionRetention = resolveCodexSessionRetention(options.sessionRetention);
+  // JSON only affects stdout. Progress and failed trials can still style stderr.
+  if (options.json) await runtime.preparePalette?.(runtime.stderr);
   const progress =
     options.json && !(runtime.stderr as NodeJS.WriteStream).isTTY
       ? undefined

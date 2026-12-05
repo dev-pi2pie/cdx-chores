@@ -26,6 +26,7 @@ export interface SelectInteractiveMenuChoiceOptions<Value extends string> {
   input: NodeJS.ReadStream;
   output: NodeJS.WritableStream;
   presentation?: MenuPresentation;
+  preserveQueuedInput?: boolean;
   selectImpl?: (
     options: {
       message: string;
@@ -99,8 +100,9 @@ export async function selectInteractiveMenuChoice<Value extends string>(
 
   input.on("keypress", keypressHandler);
 
+  let resumeInput: NodeJS.Immediate | undefined;
   try {
-    return await selectImpl(
+    const answer = selectImpl(
       {
         message: options.message,
         choices: options.choices,
@@ -111,12 +113,20 @@ export async function selectInteractiveMenuChoice<Value extends string>(
         signal: controller.signal,
       },
     );
+    if (options.preserveQueuedInput && !options.selectImpl && input.isTTY) {
+      // Inquirer installs the first TTY prompt's navigation handlers on the next
+      // immediate. Leave invocation typeahead queued until those handlers exist.
+      input.pause();
+      resumeInput = setImmediate(() => input.resume());
+    }
+    return await answer;
   } catch (error) {
     if (abortedByExitKey && isAbortPromptError(error)) {
       return options.exitValue;
     }
     throw error;
   } finally {
+    if (resumeInput) clearImmediate(resumeInput);
     input.off("keypress", keypressHandler);
     keyParser.dispose();
   }
