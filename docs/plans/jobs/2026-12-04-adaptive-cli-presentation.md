@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-In iTerm2, the probe followed the calling pane’s brightness. In Apple Terminal, Inspector confirmed profile changes over black. Both terminals still need a live appearance reader, built CLI styling checks and ordinary-shell handoff. The built CLI passed Light in an ordinary Rex.app pane. Dark and the return to Light remain open there. Ghostty passed its fixed-configuration palette and shell input checks. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
+The iTerm2 brightness query consumed queued keys. Built Doctor preserved them and used its Dark fallback across three color presets. In Apple Terminal, Inspector confirmed profile changes over black. Both terminals still need a qualified live appearance reader. The built CLI passed Light in an ordinary Rex.app pane. Dark and the return to Light remain open there. Ghostty passed its fixed-configuration palette and shell input checks. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -35,7 +35,7 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 
 | Terminal on macOS | Independent evidence and limits |
 | --- | --- |
-| iTerm2 | The session API confirmed the pane background with credentials and returned HTTP 401 without them. The passive probe preserved queued keys in a controlled PTY. With appearance fixed at Light and the peer focused, the scheme query returned Light → Dark → Light. Its shell handoff remains open. [Scheme readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) |
+| iTerm2 | The session API confirmed the pane background with credentials and returned HTTP 401 without them. The passive probe preserved queued keys in a controlled PTY. With appearance fixed at Light and the peer focused, the scheme query returned Light → Dark → Light. Its ordinary-shell handoff later failed. [Scheme readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) · [Shell handoff](#iterm2-ordinary-shell) |
 | Ghostty | Peer focus and TTY settings were verified. The passive run lacked an independent color reading. |
 | Rex | The session confirmed peer focus and both panes retained their TTY settings. Screen exports showed the stage markers and omitted background RGB. |
 
@@ -80,7 +80,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 
 | Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
 | --- | --- | --- | --- | --- |
-| iTerm2 · scheme query | Foreground probe in a disposable pane | With appearance pinned to Light and the peer focused, the reply followed the background through Light → Dark → Light. [Three readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) | Terminal settings restored. Queued input in an ordinary shell remains unchecked. | Live appearance reader pending |
+| iTerm2 · scheme query | Foreground reader in an ordinary shell | With appearance pinned to Light, the reply tracked the background. [Three readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) | Failed with terminal and redirected stdout. The successor received only `c\n`. | Disabled. Built fallback preserved `abc\n`. [Ordinary shell](#iterm2-ordinary-shell) |
 | iTerm2 · scripting variables | `profileName` identifies the session profile. `effectiveTheme` describes the OS appearance in the global context. The documented `ReportVariable` reply uses terminal input. [Variable scopes](https://iterm2.com/3.7/documentation-variables.html) · [Reply transport](https://iterm2.com/documentation-escape-codes.html#report-variable) | No calling-session declaration from these variables | No production query | Open |
 | Ghostty 1.4.0 · scheme query | Stderr request, stdin reply in the same surface | Black background, green → magenta → green foreground, white peer focused. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` instead of `abc\n` with either output. No-reader control preserved all keys. TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Ghostty 1.4.0 · surface ID and applied configuration | Child can identify its surface. No scheme getter found in the checked interfaces. | [Surface identity and reload check](#ghostty-surface-discovery) | No input-safe reader found | Known limitation in 1.4.0 |
@@ -232,6 +232,14 @@ At `9929e29a`, fresh Node.js processes inspected both windows with terminal and 
 | Server | The shells had distinct TTYs, but their shared Foot process matched both compositor windows. | Twelve fresh connections to the known server socket received no bytes within 250 ms. The protocol opens windows and forwards theme-switch signals for an existing client. It defines no request to read a window’s current scheme. [Client protocol](https://sources.debian.org/src/foot/1.28.0-1/client-protocol.h/) · [Server implementation](https://sources.debian.org/src/foot/1.28.0-1/server.c/) |
 
 All 12 shell handoffs per mode preserved `abc\n` and the original terminal settings. None of the checked interfaces supplied the calling window’s live scheme without a terminal-input reply.
+
+### iTerm2 ordinary shell
+
+At `09e18a64`, Node.js 22.23.5 ran the foreground scheme reader in an ordinary iTerm2 3.7.9 shell. With `ab` queued before launch and `c\n` sent after exit, the successor received only `c\n` with both terminal and redirected stdout. The no-reader control and built Doctor text and JSON preserved `abc\n`. Terminal settings matched in all five cases. [Research reader](../../../scripts/spikes/adaptive-color-research/scheme-reader.ts)
+
+In the same pane, the fixture applied Solarized Light → Solarized Dark → Solarized Light with the background held black and the white peer selected. The foreground color changed and returned to its initial value. Fresh Node.js children inherited the same launch profile, session ID and `COLORFGBG` value throughout. The documented current-profile query uses the terminal input queue. The session API exposes session-local profile properties and requires authorization. [Profile utility](https://iterm2.com/documentation-utilities.html#it2profile) · [Session properties](https://github.com/gnachman/iTerm2/blob/v3.7.9/proto/api.proto#L1221-L1246) · [API access](https://iterm2.com/python-api-auth.html)
+
+Across the three presets, all 12 built Doctor reports (text and JSON on terminal and redirected stdout) showed `Unknown` and `Dark (fallback)`. The badge kept its black background and the diagnostic stayed bold. In each state one queued Down selected Data, Return opened its submenu, and Escape restored the terminal settings. Live appearance detection and styling remain open.
 
 ### Apple Terminal Inspector checks
 
