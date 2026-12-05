@@ -94,6 +94,8 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Scheme reader and PTY handoff | `b1dff818..475eec5a` | Review fixes separated the clean verdict from failure reproduction, anchored output to each trial, and added a passing two-caller control. Re-review passed. |
 | Ghostty live trial | `475eec5a..27ada074` | Checked the fixed-black scheme readings, lost keys and built fallback against the receipts. No findings. |
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
+| Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
+| Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 
 The build and all 21 focused Doctor measurement and routing tests passed. Both terminal acceptance items remain open pending a reader that preserves shell input.
 
