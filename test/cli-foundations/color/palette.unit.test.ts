@@ -61,12 +61,30 @@ test("fixed Ghostty backgrounds follow root, include and theme precedence", asyn
     expect(await read({ config })).toBeUndefined();
     write("custom", "config-file = custom");
     expect(await read({ config })).toBeUndefined();
-    write("custom", "config-file = ?~/light\nconfig-file = dark\nconfig-file = light");
-    write("light", "background = #ffffff");
-    write("dark", "background = #000000");
-    expect(await read({ config })).toBe("dark");
     write("custom", "theme = missing");
     expect(await read({ config })).toBeUndefined();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("Ghostty config validation rejects repeated includes even when a background is available", async () => {
+  const home = mkdtempSync(join(tmpdir(), "cli-ghostty-includes-"));
+  const config = join(home, "config");
+  const read = () =>
+    readFixedGhosttyTheme({ config }, { HOME: home }, "darwin", AbortSignal.timeout(2000));
+  try {
+    writeFileSync(config, "background = #ffffff\nconfig-file = ?missing\nconfig-file = missing");
+    expect(await read()).toBeUndefined();
+    writeFileSync(config, "config-file = ?~/light\nconfig-file = dark\nconfig-file = light");
+    writeFileSync(join(home, "light"), "background = #ffffff");
+    writeFileSync(join(home, "dark"), "background = #000000");
+    expect(await read()).toBeUndefined();
+    writeFileSync(config, "config-file = light\nconfig-file = dark");
+    writeFileSync(join(home, "light"), "background = #ffffff\nconfig-file = nested");
+    writeFileSync(join(home, "nested"), "config-file = light\nconfig-file = tail");
+    writeFileSync(join(home, "tail"), "background = #090909");
+    expect(await read()).toBeUndefined();
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

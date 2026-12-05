@@ -98,8 +98,7 @@ export async function readFixedGhosttyTheme(
         const target = path.startsWith("~/")
           ? join(home, path.slice(2))
           : resolve(dirname(file.path), path);
-        if (included.has(target)) continue;
-        if (files.length >= 32) return;
+        if (included.has(target) || files.length >= 32) return;
         included.add(target);
         files.push({ path: target, optional });
       }
