@@ -42,6 +42,11 @@ test("fixed Ghostty backgrounds follow root, include and theme precedence", asyn
         AbortSignal.timeout(2000),
       ),
     ).toBe("light");
+    write(
+      "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
+      "background = #ffffff\nconfig-file = ~/.config/ghostty/config",
+    );
+    expect(await read({ defaults: true })).toBe("dark");
     const config = write(
       "custom",
       "theme = Example\nconfig-file = ?missing\nconfig-file = one\nconfig-file = two",
@@ -56,6 +61,10 @@ test("fixed Ghostty backgrounds follow root, include and theme precedence", asyn
     expect(await read({ config })).toBeUndefined();
     write("custom", "config-file = custom");
     expect(await read({ config })).toBeUndefined();
+    write("custom", "config-file = ?~/light\nconfig-file = dark\nconfig-file = light");
+    write("light", "background = #ffffff");
+    write("dark", "background = #000000");
+    expect(await read({ config })).toBe("dark");
     write("custom", "theme = missing");
     expect(await read({ config })).toBeUndefined();
   } finally {

@@ -83,11 +83,9 @@ export async function readFixedGhosttyTheme(
         );
   let theme: string | undefined;
   let background: string | undefined;
-  const seen = new Set<string>();
-  // Ghostty queues includes after all root files. Nested includes join the same queue.
+  // Ghostty loads default roots first. A root can then appear once in the include queue.
+  const included = new Set<string>("config" in launch ? [launch.config] : []);
   for (const file of files) {
-    if (seen.has(file.path) || files.length > 32) return;
-    seen.add(file.path);
     const contents = await readSettings(file, signal);
     if (contents === undefined) continue;
     for (const [key, value] of settings(contents)) {
@@ -96,8 +94,14 @@ export async function readFixedGhosttyTheme(
       else {
         const optional = value.startsWith("?");
         const path = optional ? value.slice(1) : value;
-        if (!path || path.startsWith("~") || path.includes("$")) return;
-        files.push({ path: resolve(dirname(file.path), path), optional });
+        if (!path || path.includes("$") || (path.startsWith("~") && !path.startsWith("~/"))) return;
+        const target = path.startsWith("~/")
+          ? join(home, path.slice(2))
+          : resolve(dirname(file.path), path);
+        if (included.has(target)) continue;
+        if (files.length >= 32) return;
+        included.add(target);
+        files.push({ path: target, optional });
       }
     }
   }
