@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 design is complete. Phase 2.3 is testing ordinary-CLI access to session appearance and verifying shell handoff. [Live inspection checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-qualify-and-implement-live-theme-inspection)
+Phase 2.2 design is complete. Phase 2.3 now covers automatic styling across the CLI. The Rex reader is integrated in standalone Doctor. Using it for the shared invocation palette and verifying visible output and menu input in Rex.app are the next checkpoints. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ Phase 2.2 design is complete. Phase 2.3 is testing ordinary-CLI access to sessio
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Live theme inspection | Foreground scheme reader failed shell handoff | [Candidate results](#phase-23-evidence) | Controlled PTY and per-terminal trials | [All four built Doctor checks open](#phase-23-evidence) |
+| 2.3. Live detection and shared styling | Rex block declaration integrated in Doctor. Shared styling integration pending. | [Candidate results](#phase-23-evidence) | Controlled PTY, live readers and built Doctor trials | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -76,7 +76,7 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 
-The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-detection-and-styling-in-each-terminal)
 
 | Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
 | --- | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex reader integration | `a136cf95..2e0e454e` | Review added terminal identity checks and a repeatable control/data protocol test. Re-review passed. |
 | Rex validation record | `2e0e454e..6dd2989a` | Review confirmed which checks passed in Rex.app and which passed in the separate two-block control. |
 
-The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal) track integration separately from the research trials.
+The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-detection-and-styling-in-each-terminal) track integration separately from the research trials.
 
 ### Ghostty surface discovery
 

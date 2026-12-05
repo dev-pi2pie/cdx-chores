@@ -21,8 +21,8 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 ## Settled Decisions
 
 - Keep `picocolors` for named ANSI colors and emphasis on the supported Node.js baseline.
-- Add global `--color-theme=auto|light|dark`, defaulting to `auto`. Resolve one palette per invocation and apply it only on eligible streams.
-- Add `doctor --terminal-theme` with text and JSON output. Report the terminal theme, including `Unknown`, and the invocation’s palette and origin. Reserve live inspection for this command after the shell handoff checks pass.
+- With `--color-theme` omitted or set to `auto`, use the qualified calling-session scheme for all theme-aware CLI styling. Resolve one palette per invocation and apply it only on eligible streams.
+- Use `doctor --terminal-theme` to inspect the evidence in text or JSON. Report the terminal theme, including `Unknown`, and the invocation’s palette and origin. A palette override affects styling while Doctor still reports the observed theme.
 - Give `--version` a Light and Dark badge, each with its own foreground and background.
 - Share a Braille indicator across Codex helpers. The indicator draws and clears the animation. The caller owns its label, stream, cancellation, and outcome.
 
@@ -52,13 +52,13 @@ An ordinary Node.js CLI must be able to read the source without a terminal-speci
 
 ### Terminal theme collector matrix
 
-The first four rows are Doctor’s acceptance targets. The two Foot modes are exploratory. A reader qualifies when its value follows the calling session’s applied scheme and the next shell reader receives its queued input intact.
+The first four rows are acceptance targets for detection and shared CLI styling. The two Foot modes are exploratory. A reader qualifies when its value follows the calling session’s applied scheme and preserves queued input. Terminal acceptance also requires the built version badge, command output and menu to use that scheme in `auto`.
 
 | Terminal and scope | Current evidence and reader status | Next check |
 | --- | --- | --- |
 | iTerm2 · session | With appearance pinned to Light, the scheme reply followed background brightness. The session API trial required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [API trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence) | Find a session declaration an ordinary child can read. Verify Light over black with the peer focused. |
 | Ghostty · surface | `GHOSTTY_SURFACE_ID` identifies the caller. The scheme query tracked the applied variant but consumed queued keys. The inspected surface interfaces exposed no scheme getter. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) | Find a read-only interface for that surface and check the value before and after config reload. |
-| Rex · shell block | Doctor reads the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor passed Light in Rex.app and the full sequence in a separate two-block control. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Verify the full built Light → Dark → Light sequence in one Rex.app-owned shell with the peer focused. |
+| Rex · shell block | Doctor reads the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor passed Light in Rex.app and the full sequence in a separate two-block control. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Use the reader for shared palette selection. Verify Doctor, badge, command and menu through Light → Dark → Light in one Rex.app-owned shell. |
 | Apple Terminal.app · tab | In 2.15, the scheme query timed out in all six states. The background query matched Inspector, including Light over black. [Inspector results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks) | Look for a tab-bound declaration readable outside terminal input. RGB alone leaves the scheme unknown. |
 | Foot · standalone window (exploratory) | Process ancestry identified one window. Its metadata exposed no scheme. The terminal query tracked the palette but consumed queued keys. [Query and handoff](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-exploratory-check) · [Window inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a child can read its window’s current palette selection through a separate channel. |
 | Foot · server window (exploratory) | The shells had distinct TTYs and shared a server PID. The server protocol can switch a client window’s theme and exposes no request to read it. [Server inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a read-only request can identify the calling window and distinguish opposite schemes on one server. |
@@ -126,21 +126,21 @@ Use this procedure to qualify a reader that claims to measure pane RGB. The refe
 1. **Establish access.** Identify the documented interface, how a stock Node.js CLI binds it to the calling pane, and where the reply goes. For example, a terminal-provided local socket or named pipe could be read with Node’s built-in networking if it exposes pane RGB and authorizes the ordinary invocation. Record missing capabilities per terminal. Reopen a TTY candidate only with a concrete change that separates replies from shell keys, including replies arriving after exit.
 2. **Check the signal.** In a disposable calling pane, keep appearance fixed at Light and the opposite-colored peer focused. At white, black override, and reset, obtain a separate reference reading with `OSC 11` in the calling pane while the candidate is idle. Finish the reference read before starting the candidate. If the candidate itself uses `OSC 11`, use an independent pane-bound measurement instead. Compare RGB at the precision common to both. White → black → reset must produce Light → Dark → Light when classifying the background luminance. Doctor’s session theme stays Light throughout when a qualified source confirms fixed Light appearance. Then vary appearance while holding RGB fixed. A mismatch fails the source. A missing independent reference leaves it unverified.
 3. **Check handoff.** Run the candidate under a controlled PTY with queued keys before, during, and after the read. Exercise success, deadline expiry, and interruption. For a TTY request, also verify foreground ownership and matching stdin and terminal stderr, then inject fragmented, stale, competing, missing, and post-exit replies. Check original terminal settings and the exact bytes received by a fresh process after exit. Lost or reordered keys, a reply accepted by the wrong caller, or any reply byte at the next reader fails the transport. The existing replay is a negative control. [Handoff trials](#foreground-reply-ownership)
-4. **Record the verdict.** For each terminal, record the source, pane binding, reference and observed values, shell outcome, runtime and OS. Repeat with terminal and redirected stdout. Exercise missing access and a different display host. Require an unavailable result for unverified evidence and zero TTY writes or mode changes in ineligible sessions. Enable a collector only for the capabilities that pass. Verify built Doctor text and JSON before closing each terminal’s check.
+4. **Record the verdict.** For each terminal, record the source, pane binding, reference and observed values, shell outcome, runtime and OS. Repeat with terminal and redirected stdout. Exercise missing access and a different display host. Require an unavailable result for unverified evidence and zero TTY writes or mode changes in ineligible sessions. Enable a collector only for the capabilities that pass. Record the RGB result separately from the terminal’s detection and styling acceptance checks.
 
 #### Interactive menu experiment
 
-In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. If menu probing is reconsidered, test immediate Escape and prompt-to-prompt transitions with a reply pending. The current menu opens without a query. [^neovim-probe] [^codex-late-reply] [^raw-session]
+In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. The existing menu opens without a terminal query. Any reader used for shared styling must preserve the first prompt’s input. [^neovim-probe] [^codex-late-reply] [^raw-session]
 
 ## Implementation Direction
 
 ### Shared Palette Resolution
 
-Standard commands and the interactive menu use the same resolver. An explicit `light` or `dark` takes effect immediately. `auto` uses available background evidence and falls back to Dark when it is missing. Apply the palette per eligible stream, starting with Doctor text, shared diagnostics, and the version badge. [^color-contract] [^entry-point]
+Use the existing invocation palette for every theme-aware formatter. For automatic styling on an eligible stream, collect the calling session’s scheme once under a bounded deadline and pass it to the palette resolver. An explicit `light` or `dark` takes effect immediately. Missing evidence preserves the existing runtime palette hint or Dark fallback. Explicit inspection can still report a different observed theme. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point]
 
 ### Interactive Palette Behavior
 
-Open the menu immediately with the shared palette and existing prompt input flow. The menu sends no terminal background query. [^raw-session]
+Give the first prompt and subsequent menu actions the invocation palette. A qualified reader must leave queued keys for the prompt and close its handles on timeout or interruption. Verify navigation, selection and immediate Escape in the real menu. [^raw-session]
 
 ### Standalone Doctor Inspector
 
@@ -157,7 +157,7 @@ Palette for this invocation  Dark (fallback)
 
 #### Collector result
 
-In the proposed TypeScript design, `actionDoctor` chooses one evidence path inside the existing standalone inspector branch. If `terminalBackground` was supplied, validate it as today and skip all readers, including on invalid luminance. Otherwise collect live evidence once. Pass the evidence and invocation palette to a pure resolver. Give its report to the selected text or JSON renderer. The existing `CliRuntime` and `TerminalTheme` types are in scope in this sketch. [Doctor action](../../src/cli/actions/doctor.ts) · [Runtime](../../src/cli/types.ts) · [Palette](../../src/cli/palette.ts)
+Today `actionDoctor` invokes the Rex reader within explicit inspection. For shared styling, collect at the invocation level and reuse the evidence if Doctor also needs a report. Preserve the supplied `terminalBackground` path, which skips live readers even on invalid luminance. The resolver gives both renderers the same report. The types below sketch the evidence a reader can return. [Doctor action](../../src/cli/actions/doctor.ts) · [Runtime](../../src/cli/types.ts) · [Palette](../../src/cli/palette.ts)
 
 ```ts
 type SchemeScope = "session" | "profile" | "app" | "desktop"
@@ -180,7 +180,7 @@ A qualified reader binds a fresh reading to the invoking session and display hos
 
 Run independent, qualified readers under one bounded invocation deadline. Keep valid readings received before expiry, even if another reader fails. Convert an individual error, invalid result, or timeout to unavailable for that reader. At expiry abort outstanding reads and close their handles and listeners before returning. A user interrupt cancels the inspection and cleans up before control returns to the shell. Admit only readers whose cancellation and cleanup are bounded. Never run competing readers against the same TTY input queue.
 
-Redirected stdout changes the report destination. A reader using another channel can still run if its own eligibility checks pass. A TTY query requires the foreground terminal, matching stdin and terminal stderr, and a qualified way to isolate replies through cancellation and exit. The failed foreground reader stays disabled. Ordinary commands, the menu, and version reporting never enter collection.
+Redirected stdout changes the report destination. Explicit inspection can use an eligible reader even for plain JSON. Styling alone skips collection for explicit palettes, disabled color, or output with no eligible styled stream. A TTY query would require the foreground terminal, matching stdin and terminal stderr, and a way to isolate replies through cancellation and exit. The failed foreground reader stays disabled.
 
 #### Resolve and render
 
@@ -245,7 +245,7 @@ Inspector provides the tab, selected profile and background reference. In the 2.
 
 ### Version Badge
 
-Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
+Keep the early `--version` route. Resolve the global option and invocation palette before formatting the badge. On an eligible terminal, plain `--version` should follow the live scheme in `auto`. An explicit palette or plain output skips styling lookup. [^entry-point]
 
 For Dark, use `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. For Light, use a near-white fill, a bold dark name, and a darker blue version in bold italic. Use fixed RGB when available, 256-color equivalents on indexed terminals, and inverse video on lower-color terminals. A live light profile rendered the standard bright-white slot gray, so the Light badge uses fixed colors where supported. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
 
@@ -335,7 +335,7 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme inspection.** Qualify each selected source against an independent session reference, then verify shell handoff and built Doctor for each terminal. [Live procedure](#live-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+- **Theme detection and styling.** Qualify the source against an independent session reference, then verify built Doctor, visible command and menu styling, and input handoff in each target terminal. [Live procedure](#live-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-detection-and-styling-in-each-terminal)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.

@@ -10,7 +10,7 @@ agent: codex
 
 Use one palette policy for standard commands and the interactive menu. Add focused terminal-theme inspection and readable Light and Dark version badges. Adopt a delayed Braille waiting indicator through the existing Codex presenters, then reuse it in selected progress displays.
 
-Keep `picocolors` and the Node.js 22.23.5 runtime baseline. Preserve per-stream styling eligibility, canonical plain text, output destinations, exit behavior, and machine-readable payloads. Reserve live theme collection for standalone `doctor --terminal-theme`. Reserve real-menu handoff tests for any later menu probing work. [Established CLI diagnostic color contract](plan-2026-08-21-cli-diagnostic-color-contract.md)
+Keep `picocolors` and the Node.js 22.23.5 runtime baseline. In `auto`, use the calling session’s detected scheme for all theme-aware styling. Doctor reports the evidence behind that choice. Preserve per-stream styling eligibility, canonical plain text, output destinations, exit behavior, and machine-readable payloads. [Established CLI diagnostic color contract](plan-2026-08-21-cli-diagnostic-color-contract.md)
 
 ## Related Research
 
@@ -30,6 +30,8 @@ Keep the record concise. Use one row per phase for changed files, implementation
 Use `git rev-parse --short=8 <commit>` for commit references. For each phase checkpoint, record the tested revision and reviewed `base..tip`. After a review fix, rerun the affected checks and review the updated range before closing the phase. Use focused Bun suites during development and the built CLI under Node.js for entry-point and terminal smoke checks. Record synthetic and live observations separately.
 
 ## Phase 1. Shared palette and version badge
+
+These checks established the palette and entry-point behavior before live detection was available.
 
 - [x] Register global `--color-theme=auto|light|dark`. Resolve it once per invocation, before rendering. Explicit choices win. `auto` uses available background evidence or falls back to Dark. The menu opens immediately using the shared palette and its existing input flow.
 - [x] Apply the research’s palette roles to shared diagnostics. Use the terminal foreground for labels on unmeasured backgrounds in `auto`. Give `--version` its specified foreground and background pairs and apply the global choice on the version fast path without a lookup.
@@ -72,9 +74,18 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 - [x] **Write the resolver decision table.** Specified precedence, provenance, disagreement, timeouts, and missing evidence. Each row defines the report fields and both palette choices. [Resolver decision table](../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table)
 - [x] **Define the live acceptance cases.** Specified per-source references, independent appearance and RGB changes, and shell-handoff pass criteria for the original iTerm2, Ghostty, and Rex cases. [Live procedure](../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure)
 
-## Phase 2.3. Qualify and implement live theme inspection
+## Phase 2.3. Apply the detected terminal theme across the CLI
 
-Use the collector matrix to select the next check for iTerm2, Ghostty, Rex, or Apple Terminal. Foot standalone and server mode are exploratory research. [Terminal theme collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+Start with Rex. Its block reader already supplies live evidence to Doctor. Wire that reader into shared palette selection, then verify the built CLI in an ordinary Rex.app pane. Qualify iTerm2, Ghostty, and Apple Terminal independently as usable sources become available. Both Foot modes remain exploratory. [Terminal theme collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+
+### Resolve the shared invocation palette
+
+- [ ] **Collect once for automatic styling.** When a command will style an eligible stream and the global choice is omitted or `auto`, read the calling session’s scheme once before the first theme-aware output. Reuse the qualified reader, palette resolver and invocation runtime. All theme-aware formatters, including the version badge, shared diagnostics, command output, Doctor text and interactive prompts, consume that palette. [Palette resolver](../../src/cli/palette.ts) · [Rex collection](../../src/cli/doctor/collect-terminal-theme.ts)
+- [ ] **Keep inspection independent of color output.** Standalone `doctor --terminal-theme` still reports the actual theme and source with an explicit palette, `--no-color`, or redirected JSON. Use the same evidence for the report and palette. Preserve the supplied-luminance path, its cutoff and optional display RGB, and the existing unavailable report. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
+- [ ] **Verify overrides, fallback and stream eligibility.** For styling alone, explicit Light or Dark, `--no-color`, any `NO_COLOR` value, or wholly plain output must make zero reader calls. Plain stdout can coexist with styled diagnostics on terminal stderr. Verify that missing or timed-out evidence preserves the existing fallback policy and that interruption cleans up and preserves normal exit behavior.
+- [ ] **Exercise the built entry points.** Check omitted and explicit `auto`, global flag validation and one collection per eligible invocation. Capture the actual badge colors, a palette-sensitive command diagnostic and menu selection accent. Exercise the menu’s first key, selection and Escape against its existing input behavior. Check version startup and the first menu prompt with an unavailable reader under the bounded collection deadline. [Palette routing tests](../../test/cli-foundations/color/palette-routing.app.test.ts)
+
+### Qualify readers for the calling terminal
 
 - [ ] **Identify who supplies the scheme.** For each terminal, start with the calling session’s declaration. If it inherits its appearance, trace the active profile, app setting, or desktop preference on the display host. Record the underlying setting when multiple signals share it. Use environment and color depth as discovery hints and pane RGB as an optional measurement. [Signal map](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 - [ ] **Establish ordinary CLI access.** Identify a read-only interface an ordinary Node.js process can use without a terminal-specific tool or custom launcher. Record how it identifies the calling pane, reflects changes in that pane, and delivers its response. For an IPC candidate, identify the component that actually serves the value. A missing getter completes discovery for that interface and leaves other candidates open.
@@ -82,11 +93,12 @@ Use the collector matrix to select the next check for iTerm2, Ghostty, Rex, or A
 - [ ] **Verify shell handoff.** Test success, timeout, and interruption in a controlled PTY. A fresh reader must receive exactly the queued keys in order with the original terminal settings. For a TTY query, require foreground ownership and matching input and terminal stderr. Under a bounded deadline, exercise fragmented, missing, stale, competing, and late replies. Each caller must receive only its own reply, with zero reply bytes reaching the next reader after exit. Keep a failing transport disabled.
   - [x] Replayed the foreground scheme query against a no-reader control. It consumed queued keys and accepted a stale reply. Late replies reached the next reader. [Scheme handoff results](../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 - [ ] **Select a reader per terminal.** Advance a reader once its signal matches the independent reference for the calling session and its transport passes shell handoff. If none qualify, record the missing capability in the job record and keep that terminal’s built Doctor check open. Continue with the other terminals.
-- [ ] **Integrate the qualified readers.** Enable live collection only in standalone `doctor --terminal-theme`. Exercise the reviewed decision table through the shared resolver and both report formats. Retain the supplied-luminance boundary at `#757575` (Dark) and `#767676` (Light), any supplied display color, and `backgroundColor: null` when color is absent. Verify the unavailable reason, palette fallback and overrides, zero probe writes or mode changes in ineligible sessions, and zero queries from ordinary commands, `--version`, and the menu. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 
-### Verify built Doctor in each terminal
+### Verify detection and styling in each terminal
 
-Exercise independently confirmed Light → Dark → Light states for the reported theme while another pane has focus. Check the no-RGB case and require `light` when the session declares Light over a black background. Require matching themes and sources in text and JSON with terminal and redirected stdout. Queue `ab` before inspection and send `c\n` to a fresh reader after Doctor exits. The reader must receive exactly `abc\n` with the original terminal settings.
+Hold each independently confirmed Light → Dark → Light state in the same calling pane with its background black and a peer focused during detection. At each state, compare Doctor’s text and JSON with terminal and redirected stdout. Require the declared theme and source even when measured RGB is absent. Run plain `--version`, a representative styled command and the real menu without a palette override. Their colors must match the expected Light or Dark styling for that state.
+
+For noninteractive commands, queue `ab` before collection and send `c\n` after exit. Require the successor to receive exactly `abc\n` with the original terminal settings. For the menu, verify that queued navigation reaches the first prompt exactly once and the shell regains its settings on exit.
 
 - [ ] **iTerm2 calling session.** Identify the session and its applied appearance through a separate readback or its session settings. Pin Light while changing only RGB. The previously observed brightness-derived scheme reply cannot serve as the declaration reference.
 - [ ] **Ghostty calling surface.** Find a read-only interface for the identified surface. Check its applied variant before and after a configuration reload without reading shell input.
@@ -98,11 +110,12 @@ Exercise independently confirmed Light → Dark → Light states for the reporte
   - [x] Verified the block data stream from a fresh Node.js child. Its initial theme message distinguished declared Light → Dark → Light from brightness fallback. Shell handoff passed on success, timeout and interruption. [Stream trial](jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)
   - [x] Verified the declaration in an ordinary Rex.app-owned shell through Light → Dark → Light with the peer focused and the calling background black. [App-owned pane](jobs/2026-12-04-adaptive-cli-presentation.md#rexapp-owned-shell-pane)
   - [x] Integrated the Rex reader into standalone Doctor. Both formats, redirected stdout, stale block IDs, timeout, interruption and queued input passed. [Built reader checks](jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader)
-  - [ ] Complete the built Light → Dark → Light sequence in one Rex.app-owned shell with the peer focused. The app-owned Light cases and the separate block control have passed.
+  - [ ] Complete the built Doctor Light → Dark → Light sequence in one Rex.app-owned shell with the peer focused. The app-owned Light cases and the separate block control have passed.
+  - [ ] Verify automatic badge, command and menu styling across those same three states, including Light over black. Confirm shell and prompt input handoff.
 - [ ] **Apple Terminal.app calling tab.** Find a read-only source for the calling tab’s applied scheme that an ordinary Node.js child can use without reading shell input. Verify the reader and built Doctor against the Inspector references.
   - [x] Tested the Light profile across the background override and reset, then switched profiles Light → Dark → Light over black with the peer focused. `OSC 11` matched Inspector. `CSI ? 996 n` timed out in all six states on Terminal.app 2.15. [Query results](jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks)
 
-Record each run’s terminal, platform, signal, scope, outcome, tested revision, and reviewed range. Complete a target once built Doctor passes detection and shell handoff in that terminal. [Job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+Mark each item as its checks pass. Record the terminal, platform, source, tested revision, and separate outcomes for detection, visible styling and input handoff. Close a terminal target when all three pass on the built CLI. Review each completed section’s commit range, fix findings, rerun affected checks and record the final reviewed range. [Job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
 
 ## Phase 3. Reusable waiting indicator
 
