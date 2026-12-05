@@ -118,7 +118,7 @@ Open the menu immediately with the shared palette and existing prompt input flow
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-With a qualified measurement, Doctor reports the theme and source. If RGB is unavailable, it omits the text color row and returns `backgroundColor: null`. With no source, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
+With a measurement, Doctor reports theme, source, and any measured color, including `backgroundColor` supplied alongside luminance. When the measurement has no color, Doctor omits the text color row and returns `backgroundColor: null`. With no usable measurement, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
 
 ```text
 $ cdx-chores doctor --terminal-theme
