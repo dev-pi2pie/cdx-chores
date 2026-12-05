@@ -94,8 +94,11 @@ The TypeScript probe sent `CSI ? 996 n` on terminal stderr and read the reply on
 | Terminal | How the fixture selected Light → Dark → Light | Scheme reply with terminal / piped stdout |
 | --- | --- | --- |
 | Ghostty 1.4.0 | Reloaded an isolated configuration with paired variants and switched `window-theme` in the same surface. Foreground readback was green → magenta → green. | `2 → 1 → 2` / `2 → 1 → 2` |
+| Rex server 1.0.1, API 31 | Used the terminal block’s `set_theme` with an explicit `scheme`. The block had no owner, so changes applied immediately. Foreground readback was green → magenta → green. The attached session reported the peer focused. | `2 → 1 → 2` / `2 → 1 → 2` |
 
-The separate live handoff trial queued `ab` before inspection, then sent `c\n` to a fresh reader. In Ghostty the no-reader control preserved `abc\n`. After the scheme query the reader received only `c\n` with either stdout destination. Terminal settings matched throughout. [Per-terminal results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+In both terminals the separate live handoff trial queued `ab` before inspection, then sent `c\n` to a fresh reader. The no-reader control preserved `abc\n`. After the scheme query the reader received only `c\n` with either stdout destination. Terminal settings matched throughout. [Per-terminal results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+
+Rex’s installed server schemas expose the block owner and attached clients. The client inspection fields and Rex 1.0.0 app actions exposed no read-only getter for effective appearance. Omitting the value from the client’s scheme-setting action cycles the setting. The block setter accepts scheme and RGB independently. Its schema specifies a brightness fallback when the scheme is omitted. Inheritance from an owning client remains unverified. [Rex API discovery](https://www.superlogical.com/rex/docs/automate/server-api)
 
 #### Foreground reply ownership
 

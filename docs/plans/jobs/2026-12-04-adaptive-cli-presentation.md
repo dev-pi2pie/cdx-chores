@@ -82,6 +82,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | --- | --- | --- | --- | --- |
 | iTerm2 · effective session declaration | Open | Earlier brightness-derived reply tracked RGB. Declaration reader pending. | Pending | Pending |
 | Ghostty 1.4.0 · scheme query | Stderr request, stdin reply in the same surface | Black background, green → magenta → green foreground, white peer focused. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` instead of `abc\n` with either output. No-reader control preserved all keys. TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
-| Rex · owning-client appearance | Schema discovery pending | Pending | Pending | Pending |
+| Rex app 1.0.0 · owning-client appearance | Server 1.0.1 (API 31) exposes block ownership and client inspection. No effective-appearance getter appeared in the server schemas or the attached app’s actions. | Client scheme actions change the setting. No ordinary-CLI readback established. | No reader to qualify | Open |
+| Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
 | Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
