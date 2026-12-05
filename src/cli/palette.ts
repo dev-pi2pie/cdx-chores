@@ -5,13 +5,19 @@ export type TerminalTheme = Exclude<CliColorTheme, "auto">;
 
 export interface CliPalette {
   theme: TerminalTheme;
-  origin: "explicit" | "detected" | "ghostty-launch-hint" | "ghostty-configuration" | "fallback";
+  origin:
+    | "explicit"
+    | "detected"
+    | "ghostty-launch-hint"
+    | "ghostty-configuration"
+    | "iterm2-profile"
+    | "fallback";
 }
 
 export interface TerminalThemeReading {
   theme: TerminalTheme;
   source: string;
-  paletteOrigin?: "ghostty-launch-hint" | "ghostty-configuration";
+  paletteOrigin?: Exclude<CliPalette["origin"], "explicit" | "detected" | "fallback">;
 }
 
 export function paletteFromReading(palette: CliPalette, reading: TerminalThemeReading): CliPalette {

@@ -108,7 +108,9 @@ test("a supplied Light palette styles output while Doctor reports the fixed Dark
   const read = spyOn(ghostty, "readGhosttyConfiguration").mockResolvedValue("dark");
   const oldNoColor = process.env.NO_COLOR;
   const oldBlock = process.env.REX_BLOCK;
+  const oldProgram = process.env.TERM_PROGRAM;
   try {
+    process.env.TERM_PROGRAM = "ghostty";
     delete process.env.NO_COLOR;
     delete process.env.REX_BLOCK;
     const invoke = async (...args: string[]) => {
@@ -129,6 +131,8 @@ test("a supplied Light palette styles output while Doctor reports the fixed Dark
     read.mockRestore();
     if (oldNoColor !== undefined) process.env.NO_COLOR = oldNoColor;
     if (oldBlock !== undefined) process.env.REX_BLOCK = oldBlock;
+    if (oldProgram === undefined) delete process.env.TERM_PROGRAM;
+    else process.env.TERM_PROGRAM = oldProgram;
   }
 });
 
