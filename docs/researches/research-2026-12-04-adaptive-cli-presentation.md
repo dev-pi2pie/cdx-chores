@@ -38,7 +38,7 @@ Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slot
 
 ### Signals for Light or Dark
 
-Doctor currently targets the calling pane’s effective background. With Light appearance and a white default, a black override should yield Dark and a reset should yield Light. Should Doctor instead report the declared appearance, which can stay Light through both changes?
+Doctor classifies the calling pane’s effective default text background, including a pane-local override. With terminal appearance fixed at Light and an opposite-colored peer focused, white → black → reset must yield Light → Dark → Light. At the black step, `--color-theme=light` selects a Light palette while the inspected theme stays Dark. This is the acceptance standard for live inspection.
 
 | Candidate signal | Scope | Access from Node.js | Limitation |
 | --- | --- | --- | --- |

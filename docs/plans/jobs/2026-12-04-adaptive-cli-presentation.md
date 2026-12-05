@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 is designing the collector. The first decision is what Doctor should report for a black calling pane when terminal appearance is fixed at Light. [Inspector design checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector) · [Signal comparison](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
+Phase 2.2 defines how standalone Doctor inspects the calling pane. [Inspector design checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -38,6 +38,10 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 | iTerm2 | The session API confirmed the pane background with credentials and returned HTTP 401 without them. The passive probe preserved queued keys in a controlled PTY. With appearance fixed at Light and the peer focused, the scheme query returned Light → Dark → Light. Its shell handoff remains open. [Scheme readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) |
 | Ghostty | Peer focus and TTY settings were verified. The passive run lacked an independent color reading. |
 | Rex | The session confirmed peer focus and both panes retained their TTY settings. Screen exports showed the stage markers and omitted background RGB. |
+
+## Phase 2.2 evidence
+
+The [inspector standard](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark) requires Dark for a black calling pane at fixed Light appearance. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The earlier iTerm2 trial exercised the appearance disagreement in a disposable pane.
 
 ## Phase 2.3 evidence
 
