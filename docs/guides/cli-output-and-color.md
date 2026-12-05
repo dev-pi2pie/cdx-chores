@@ -77,7 +77,7 @@ These results describe the current build. Fresh-pane support means the CLI can c
 | --- | --- | --- | --- |
 | Ghostty | Fixed theme in the calling instance’s saved configuration | None for supported fixed themes | The next invocation sees a saved change, even before Ghostty reloads. |
 | Ghostty | `Ghostty launch hint` | Opt in through the theme file | An existing shell keeps its inherited value. With paired themes, even the first pane can inherit the wrong variant. |
-| Rex | `Rex block` when the calling block declares a scheme | None in a supported Rex shell | The reader followed changes in an ordinary Rex.app pane. Built styling passed Light there and all three states in a separate controlled shell. |
+| Rex | `Rex block` when the calling block declares a scheme | None in a supported Rex shell | The reader followed changes in an ordinary Rex.app pane. Fresh app-owned Light passed Doctor, styling and shell handoff. Dark passed in a separate controlled shell. |
 | iTerm2 | Dark fallback in the tested panes | Fresh-pane profile lookup is unverified | Changing color presets left the inherited profile name unchanged. |
 | Apple Terminal | Dark fallback in the tested tabs | Fresh-tab profile lookup is unverified | Switching the tab’s profile left the app’s default and startup profiles unchanged. |
 

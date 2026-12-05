@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check in Ghostty. Earlier Rex.app evidence covers a live Light case. The iTerm2 and Apple Terminal trials verified fallback behavior. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
+The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check in Ghostty. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. The iTerm2 and Apple Terminal trials verified fallback behavior. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -101,6 +101,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 | Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
 | iTerm2 variables and Apple Terminal profiles | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the checked sources. Both live-reader checks remain open. |
+| Fresh Ghostty evidence and guide | `c4908b79..0f604fbd` | Review confirmed the built output, both first-pane checks and the open status of the other terminals. |
 | Ghostty home-relative configuration includes | `09e18a64..e89f4eaa` | Test review found two cases where Ghostty reports invalid repeated includes. Both have regression tests. The corrected build passed real first-pane, override and input checks. Code and test re-review passed. |
 | iTerm2 ordinary-shell and built fallback checks | `cdfa0572..b00ddbfa` | Review clarified that the probe observed the inherited launch-profile value. Re-review passed. Live appearance remains open. |
 | Apple Terminal ordinary-tab and built fallback checks | `b00ddbfa..ec636b75` | Review confirmed that the Inspector readings, saved preferences and built fallback were recorded separately. Live appearance remains open. |
@@ -138,6 +139,12 @@ In a separate Rex CLI-owned shell on macOS, the built CLI from `2889c8fc` follow
 | Version and command diagnostic | The captured badge changed from the Light fill and blue version to white and cyan on black, then back. The error label changed from bold black to bold bright white and back. |
 | Interactive menu | The selected item used black, cyan, then black. At each state one Down queued before launch selected Data, Enter opened its submenu and Escape restored the terminal settings. |
 | Noninteractive shell handoff | All 18 runs across Doctor, version and the diagnostic left exactly `abc\n` for the successor and preserved terminal settings. |
+
+### Fresh Rex pane
+
+On the runtime from `13340ac6`, an ordinary Rex.app-owned pane declared Light over black, confirmed by a separate reading with a white peer selected. On Node.js 22.23.5 both the default and explicit `auto` passed. Doctor text reported `Light (Rex block)` and `Palette  Light (auto)`. JSON kept origin `detected`. Both formats passed with terminal and redirected stdout. The badge, diagnostic and menu used the Light colors. All 12 noninteractive runs left exactly `abc\n` for the next reader. In both menus, one queued Down selected Data, Return opened it and Escape restored the terminal settings.
+
+The available appearance control applies to the Rex client. A black pane background alone still yielded Light. The fresh app-owned Dark check remains open.
 
 ### Ghostty surface discovery
 
