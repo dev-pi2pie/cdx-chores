@@ -86,3 +86,11 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
 | Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
+
+| Section | Reviewed range | Outcome |
+| --- | --- | --- |
+| Scheme reader and PTY handoff | `b1dff818..475eec5a` | Review fixes separated the clean verdict from failure reproduction, anchored output to each trial, and added a passing two-caller control. Re-review passed. |
+| Ghostty live trial | `475eec5a..27ada074` | Checked the fixed-black scheme readings, lost keys and built fallback against the receipts. No findings. |
+| Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
+
+The build and all 21 focused Doctor measurement and routing tests passed. Both terminal acceptance items remain open pending a reader that preserves shell input.
