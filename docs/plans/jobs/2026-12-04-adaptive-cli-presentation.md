@@ -146,7 +146,7 @@ In a separate Rex CLI-owned shell on macOS, the built CLI from `2889c8fc` follow
 
 On the runtime from `13340ac6`, an ordinary Rex.app-owned pane declared Light over black, confirmed by a separate reading with a white peer selected. On Node.js 22.23.5 both the default and explicit `auto` passed. Doctor text reported `Light (Rex block)` and `Palette  Light (auto)`. JSON kept origin `detected`. Both formats passed with terminal and redirected stdout. The badge, diagnostic and menu used the Light colors. All 12 noninteractive runs left exactly `abc\n` for the next reader. In both menus, one queued Down selected Data, Return opened it and Escape restored the terminal settings.
 
-The available appearance control applies to the Rex client. A black pane background alone still yielded Light. The fresh app-owned Dark check remains open.
+At `14ae59e9`, a new app-owned split on Auto again declared Light over black with the white peer focused. Both flag modes passed all 14 built checks. Each noninteractive successor received exactly `abc\n`, and both menus preserved the queued selection and terminal settings. A fresh split declaring Dark is still needed.
 
 ### Ghostty surface discovery
 
@@ -287,6 +287,18 @@ At `47ba998f`, a foreground Node.js probe owned the input of one disposable Term
 | Fixed black, return to Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
 
 Each scheme request received zero bytes within 1.2 seconds. The background replies were `rgb:ffff/ffff/ffff` for white and `rgb:0000/0000/0000` for black. The foreground change independently confirmed that the selected profile took effect over black. Terminal settings matched after all 24 requests. The probe ran with terminal stdout and exited before the disposable windows closed. The later ordinary-shell trial exercised built Doctor and shell handoff.
+
+### Apple Terminal tab lookup
+
+A [native research reader](../../../scripts/spikes/adaptive-color-research/apple-terminal-background.m) ran as a child of Node.js in a disposable Terminal.app shell. The read-only Apple Event preflight succeeded with prompts disabled. The reader matched the calling TTY to a tab, read its background and current settings, then checked the TTY again. The peer held focus during each accepted read.
+
+| Light profile in Inspector | Tab background (16-bit RGB) | Current settings (16-bit RGB) |
+| --- | --- | --- |
+| White | 65535, 65535, 65535 | 65535, 65535, 65535 |
+| Black override | 0, 0, 0 | 0, 0, 0 |
+| Restored white | 65535, 65535, 65535 | 65535, 65535, 65535 |
+
+The reader measured the tab’s effective background across the override and reset. With stdin disconnected from the reader, the successor received exactly `abc\n` from keys queued across its execution. Terminal settings matched before and after. No permission change was needed in this shell. The probe is macOS-specific and built Doctor still uses fallback.
 
 ### Fresh Apple Terminal windows
 
