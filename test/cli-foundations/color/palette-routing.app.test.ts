@@ -2,7 +2,6 @@ import { expect, spyOn, test } from "bun:test";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
@@ -30,9 +29,10 @@ class PromptOutput extends PassThrough {
 }
 
 test.skipIf(process.platform === "win32")(
-  "interrupting the built badge's pending reader exits before rendering",
+  "interrupting the badge's pending reader exits before rendering",
   async () => {
-    const dir = await mkdtemp(join(tmpdir(), "cdx-"));
+    // The managed suite's temporary directory can exceed the Unix socket path limit.
+    const dir = await mkdtemp("/tmp/cdx-badge-");
     const server = createServer();
     const path = join(dir, "s");
     let peer: Socket | undefined;
@@ -40,7 +40,7 @@ test.skipIf(process.platform === "win32")(
     try {
       server.listen(path);
       await once(server, "listening");
-      const child = Bun.spawn(["node", join(REPO_ROOT, "dist/esm/bin.mjs"), "--version"], {
+      const child = Bun.spawn([process.execPath, join(REPO_ROOT, "src/bin.ts"), "--version"], {
         env: {
           ...process.env,
           REX_BLOCK: "block:00000000-0000-0000-0000-000000000001",
@@ -129,7 +129,7 @@ test("auto collects for the destination that will render, and inspection reads o
     expect(benchmark.err).toBe("benchmark stderr reader\n");
   } finally {
     read.mockRestore();
-    process.exitCode = exitCode;
+    process.exitCode = exitCode ?? 0;
     if (noColor === undefined) delete process.env.NO_COLOR;
     else process.env.NO_COLOR = noColor;
   }
