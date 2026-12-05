@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from "node:util";
 import { checkContrast } from "./adaptive-color-research/contrast.mjs";
 import { backgroundQuery, lightReply } from "./adaptive-color-research/fixture.mjs";
 import { checkForegroundHandoff } from "./adaptive-color-research/handoff.mjs";
+import { checkPaletteStartup } from "./adaptive-color-research/startup.mjs";
 
 const repoUrl = new URL("../../", import.meta.url);
 const repo = fileURLToPath(repoUrl);
@@ -27,10 +28,11 @@ async function withPty(run, { signal, foregroundSession = false } = {}) {
   let terminal = foregroundSession ? undefined : new Bun.Terminal(options);
   try {
     return await run({
-      start(args) {
+      start(args, env) {
         output = "";
         child = Bun.spawn([node, ...args], {
           cwd: repo,
+          env,
           terminal: terminal ?? options,
           timeout: processTimeoutMs,
           signal,
@@ -226,14 +228,14 @@ async function measureVersion() {
 async function main(args) {
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
     console.log(
-      "Usage: bun scripts/spikes/adaptive-color-research.mjs [all|pty|handoff|version|palette]",
+      "Usage: bun scripts/spikes/adaptive-color-research.mjs [all|pty|handoff|startup|version|palette]",
     );
     return;
   }
   const mode = args[0] ?? "all";
   assert(
-    args.length <= 1 && ["all", "pty", "handoff", "version", "palette"].includes(mode),
-    "Expected one of all, pty, handoff, version, or palette.",
+    args.length <= 1 && ["all", "pty", "handoff", "startup", "version", "palette"].includes(mode),
+    "Expected one of all, pty, handoff, startup, version, or palette.",
   );
   if (mode !== "palette") {
     assert(globalThis.Bun?.Terminal, "PTY checks require Bun with Bun.Terminal support.");
@@ -246,6 +248,7 @@ async function main(args) {
     await checkHandoff();
   }
   if (mode === "all" || mode === "handoff") await checkForegroundHandoff(withPty);
+  if (mode === "all" || mode === "startup") await checkPaletteStartup(withPty, builtCli);
   if (mode === "all" || mode === "version") {
     if (!(await measureVersion())) return;
   }
