@@ -100,6 +100,10 @@ A controlled PTY replayed Ghostty and Rex replies and checked what a fresh reade
 
 The active query restored terminal settings but failed shell handoff. Built Doctor keeps it disabled. [Probe evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence)
 
+#### Scheme query handoff
+
+A disposable foreground PTY compared the TypeScript `CSI ? 996 n` reader with a process that left input unread. On Node.js 22.23.5 and 26.13.1, the control preserved `abc\n` and the original terminal settings. With a fragmented reply, the reader recognized Light but left only `c\n` for its successor. The successor also received a delayed scheme reply after timeout or interruption. When two requests overlapped, the later caller accepted the earlier Light reply and the earlier caller received Dark. The tested reader fails the shell handoff requirement. [PTY replay](../../scripts/spikes/adaptive-color-research/scheme-handoff.ts)
+
 #### Qualifying a pane RGB source
 
 Use this procedure to qualify a reader that claims to measure pane RGB. The reference value and luminance checks apply to that measurement. Other sources need references for their own claims, such as the active profile’s declared appearance. No tested ordinary-CLI RGB transport has qualified.
@@ -289,11 +293,14 @@ bun run build
 bun scripts/spikes/adaptive-color-research.mjs
 bun scripts/spikes/adaptive-color-research.mjs pty
 bun scripts/spikes/adaptive-color-research.mjs handoff
+bun scripts/spikes/adaptive-color-research/scheme-handoff.ts
 bun scripts/spikes/adaptive-color-research.mjs version
 node scripts/spikes/adaptive-color-research.mjs palette
 ```
 
 Set `CDX_RESEARCH_NODE` to choose a Node.js runtime. The handoff check verifies foreground ownership and compares terminal settings before and after exit.
+
+The scheme replay requires a Unix PTY, `stty` and Python 3 for the process-group assertion. It prints the shell handoff verdict for each trial. Pass `--require-clean` to exit unsuccessfully when the reader fails handoff.
 
 The version check simulates a startup wait. Each value is the median spawn-to-exit time over 15 PTY runs.
 
