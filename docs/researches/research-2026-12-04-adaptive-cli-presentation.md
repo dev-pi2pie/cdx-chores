@@ -118,6 +118,19 @@ Detection                    Background unavailable
 Palette for this invocation  Dark (fallback)
 ```
 
+#### Collector result
+
+The proposed TypeScript collector owns access to the terminal or platform. Its result has two forms.
+
+| Result | Data and meaning |
+| --- | --- |
+| `observed` | A source label, the verified scope (`pane`, `app`, `profile`, or `desktop`), and one tagged value. Use `rgb` for sRGB channels at source precision, `luminance` for relative sRGB luminance in [0, 1], or `scheme` for a reported `light` or `dark`. A supplied luminance may also carry its measured display color. |
+| `unavailable` | The capability is missing or inaccessible, the reading is invalid or timed out, or the collector cannot establish its origin. A reason may identify the failed check internally. |
+
+A `pane` result requires a fresh reading bound to the invoking session on its display host. If several panes share a window, the focused pane’s identity alone is insufficient. A verified app preference retains `app` scope. Over SSH, a desktop reading from the CLI host is unavailable if the terminal is displayed elsewhere. Only verified calling-pane evidence can resolve the inspected theme.
+
+The existing `terminalBackground` argument supplies a measurement directly to Doctor. In the design, this entry point wraps that measurement for the same resolver as live evidence. The runtime’s separate `terminalTheme` option supplies palette context. [Doctor action](../../src/cli/actions/doctor.ts) · [CLI entry point](../../src/command.ts)
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]

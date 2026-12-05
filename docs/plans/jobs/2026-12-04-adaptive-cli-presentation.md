@@ -43,6 +43,12 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 
 The [inspector standard](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark) requires Dark for a black calling pane at fixed Light appearance. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The earlier iTerm2 trial exercised the appearance disagreement in a disposable pane.
 
+The [collector result](../../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result) distinguishes a pane measurement from an app preference and a reading from the wrong display host. Traced Doctor’s supplied measurement and the runtime palette hint to their separate entry points.
+
+| Design checkpoint | Verified revision | Reviewed range and outcome |
+| --- | --- | --- |
+| Inspector standard | `dc933e4a` | `d7231428..dc933e4a` · No findings |
+
 ## Phase 2.3 evidence
 
 Built Doctor acceptance is open for iTerm2, Ghostty, and Rex. [Live acceptance checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
