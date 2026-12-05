@@ -132,6 +132,18 @@ At `3e971f59`, a fresh Node.js 22.23.5 child in Ghostty 1.4.0 read its environme
 
 The installed Get Terminal Details intent exposes title, working directory, PID, TTY and kind. The scripting dictionary also exposes surface identity. Tagged IPC accepts a surface ID to target a new tab, with no action to read that surface’s applied scheme. The embedding API’s scheme setter requires an in-process surface handle. `+show-config` loads configuration in the helper process. These interfaces supplied no getter for an ordinary child. The Light → Dark → Light and handoff checks remain open for a future reader. [IPC actions](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/apprt/ipc.zig#L67-L74) · [Embedding API](https://github.com/ghostty-org/ghostty/blob/v1.4.0/include/ghostty.h#L1128-L1136) · [Configuration helper](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/cli/show_config.zig) · [Scripting dictionary](https://github.com/ghostty-org/ghostty/blob/v1.4.0/macos/Ghostty.sdef)
 
+### Ghostty launch hint
+
+On Ghostty 1.4.0 for macOS, two disposable theme files set the same environment variable to `light` or `dark`. Both used a black background. A separate foreground query confirmed green for the applied Light file and magenta for Dark before any test keys were queued. Each reading below came from a fresh Node.js 22.23.5 child. The original shell retained its surface ID across reload and the new split had a distinct ID. [Opt-in spike](../../../scripts/spikes/adaptive-color-research/ghostty-launch-hint.ts)
+
+| Theme selection and applied switch | Original shell at launch | Same shell after reload | New split opened after reload |
+| --- | --- | --- | --- |
+| Paired files, Dark → Light | `light` | `light` | `light` |
+| Paired files, Light → Dark | `light` | `light` | `dark` |
+| Directly selected file, Dark → Light | `dark` | `dark` | `light` |
+
+A fourth run repeated the first-pane mismatch. With Dark still applied, a new split inherited `dark` while the original shell had inherited `light`. After reload to Light, each shell kept its own launch value. In all 13 readings, the successor received exactly `abc\n` from `ab` queued before the environment read and `c\n` sent after exit. Terminal settings matched before and after. The marker preserved shell input but failed as evidence of the calling pane’s applied scheme, including at first launch with paired files.
+
 ### Rex owned-block discovery
 
 At `24c6ffac` on macOS 26.7.3, Node.js 22.23.5 read `REX_BLOCK` in two disposable blocks. Each value matched its server block ID. A dedicated Rex CLI client claimed the calling block on server 1.0.1 (API 31). Ownership stayed fixed and the session reported the peer focused. With foreground and screen content held constant, the owner changed only the block’s theme settings.
