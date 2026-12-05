@@ -69,6 +69,18 @@ To supply a palette hint, add the matching line to each Ghostty theme file you u
 
 With paired Light and Dark theme files, the first pane can inherit `light` even when Ghostty opens in Dark. Reloading the configuration leaves an existing shell’s value unchanged. If the colors look wrong in that pane, use an explicit palette such as `--color-theme=dark`.
 
+### Terminal compatibility
+
+These results describe the current build. Fresh-pane support means the CLI can choose a palette when a shell starts in a Light pane or a Dark pane.
+
+| Terminal | Source available to the CLI | Setup | After launch |
+| --- | --- | --- | --- |
+| Ghostty | Fixed theme in the calling instance’s saved configuration | None for supported fixed themes | The next invocation sees a saved change, even before Ghostty reloads. |
+| Ghostty | `Ghostty launch hint` | Opt in through the theme file | An existing shell keeps its inherited value. With paired themes, even the first pane can inherit the wrong variant. |
+| Rex | `Rex block` when the calling block declares a scheme | None in a supported Rex shell | The reader followed changes in an ordinary Rex.app pane. Built styling passed Light there and all three states in a separate controlled shell. |
+| iTerm2 | Dark fallback in the tested panes | Fresh-pane profile lookup is unverified | Changing color presets left the inherited profile name unchanged. |
+| Apple Terminal | Dark fallback in the tested tabs | Fresh-tab profile lookup is unverified | Switching the tab’s profile left the app’s default and startup profiles unchanged. |
+
 ## Inspect a Terminal Theme
 
 ```bash
@@ -79,6 +91,8 @@ cdx-chores doctor --terminal-theme --json
 In a Rex shell, Doctor can read the calling block’s declared Light or Dark scheme over Rex’s local connection, including when stdout is redirected. Both formats identify the source as `Rex block`. A pane can override its background independently, so this source leaves the JSON background color null. Collection preserves queued shell input.
 
 When the live scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. A fixed Light configuration in Ghostty shows `Light (Ghostty configuration)` in the palette row and `{"theme":"light","origin":"ghostty-configuration"}` in JSON. A launch hint has the origin `ghostty-launch-hint`. With no usable palette source, Doctor shows `Dark (fallback)`.
+
+The planned fresh-pane report will also name a verified configuration or launch hint in the terminal-theme row. For example, a fixed Light configuration would show `Light (Ghostty configuration)` with `Light (auto)` as the invocation palette. Without a usable source, the proposed text is `Not reported` with `Dark (fallback)` in auto. JSON keeps `theme: "unknown"` in that case. [Fresh-pane plan](../plans/plan-2026-12-04-adaptive-cli-presentation.md#report-the-theme-and-its-source)
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 

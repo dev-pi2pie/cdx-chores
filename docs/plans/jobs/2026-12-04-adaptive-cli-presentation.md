@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The iTerm2 brightness query consumed queued keys. Apple Terminal’s saved default and startup profiles stayed constant when the calling tab changed profiles. In both terminals, built Doctor preserved input and reported `Unknown` and `Dark (fallback)` across three states. Live detection remains open. The built CLI passed Light in an ordinary Rex.app pane. Dark and the return to Light remain open there. Ghostty passed its fixed-configuration palette and shell input checks. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
+The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The current build passed fixed-configuration styling in Ghostty and a live Light case in Rex.app. The iTerm2 and Apple Terminal trials verified fallback behavior. Their fresh-launch profile checks and the revised Doctor display are pending. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ The iTerm2 brightness query consumed queued keys. Apple Terminal’s saved defau
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Live detection and shared styling | Shared automatic palette, Rex block reader and Ghostty fixed-theme support | [Candidate results](#phase-23-evidence) | Ghostty fixed Light and Dark passed. Rex.app passed Light. Built live detection is open in iTerm2 and Apple Terminal. | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Existing Ghostty fixed-theme, Rex live-reader and fallback receipts below. Fresh-pane report and compatibility checks remain open. | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -74,9 +74,11 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 ## Phase 2.3 evidence
 
+The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document exactly what those builds observed. The plan now tracks fresh-pane support and the proposed Doctor wording separately. This revision added no runtime results.
+
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 
-The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-live-detection-and-styling-in-iterm2-rex-and-apple-terminal)
+The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
 | --- | --- | --- | --- | --- |
@@ -112,7 +114,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex.app Light record | `546a4cec..7754942f` | Reviewed live Light styling, Doctor output, input handoff and the open Dark and return checks. |
 | Manual startup spike | `7754942f..2b9e776b` | Reviewed the opt-in built CLI check for timeout, queued menu input and interruption. The regular routing tests use injected streams. |
 
-The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-live-detection-and-styling-in-iterm2-rex-and-apple-terminal) track integration separately from the research trials.
+The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli) track integration separately from the research trials.
 
 ### Shared invocation palette
 

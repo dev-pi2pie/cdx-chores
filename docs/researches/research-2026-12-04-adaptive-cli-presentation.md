@@ -22,7 +22,7 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 
 - Keep `picocolors` for named ANSI colors and emphasis on the supported Node.js baseline.
 - With `--color-theme` omitted or set to `auto`, prefer the qualified calling-session scheme for all theme-aware CLI styling. In Ghostty, a fixed configuration can supply the palette, and an optional launch hint can override it. Resolve one palette per invocation and apply it only on eligible streams.
-- Use `doctor --terminal-theme` to inspect the evidence in text or JSON. Report the terminal theme, including `Unknown`, and the invocation’s palette and origin. A palette override affects styling while Doctor still reports the observed theme.
+- For fresh-pane support, Doctor should report Light or Dark with the source that supplied it. Check the built CLI in separate Light and Dark panes. Record same-pane updates separately. With no usable source, show `Not reported` in text and use Dark fallback for automatic styling.
 - Give `--version` a Light and Dark badge, each with its own foreground and background.
 - Share a Braille indicator across Codex helpers. The indicator draws and clears the animation. The caller owns its label, stream, cancellation, and outcome.
 
@@ -38,28 +38,51 @@ Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slot
 
 ### Signals for Light or Dark
 
-For live inspection, `theme` means the effective Light or Dark appearance selected for the invoking terminal session. A verified session declaration of Light yields the text rows `Terminal theme  Light` and `Source  Session scheme` for a source labelled `Session scheme`. JSON reports `theme: "light"`, the same source, and `reason: null`. With no RGB, omit the color row and return `backgroundColor: null`. With an independently measured black background, include `Background color  #000000` and return `backgroundColor: "#000000"`. Both cases use Light in `auto`. An explicit Dark palette changes only the palette.
+The proposed `theme` field describes the best supported value for the invoking pane. Its `source` tells the reader whether that value came from a live scheme, a safely measured pane background, an inherited launch hint or a fixed configuration. A verified session declaration of Light still wins with a measured black background. With no measured RGB, JSON uses `backgroundColor: null`.
 
 | Source | What an ordinary Node.js reader could access | Evidence needed for this invocation | Role |
 | --- | --- | --- | --- |
 | Terminal scheme | A pane-bound runtime interface or a supported `CSI ? 996 n` query. The query reply enters the terminal input queue. [^scheme-report] | Bind the reading to the caller. Toggle appearance with RGB fixed, then RGB with appearance fixed. Check that queued keys reach the shell. | Direct if it represents the effective declaration. A brightness-derived reply describes the background. |
-| Active profile or app | A documented runtime settings interface accessible to the ordinary process, where available. [^app-appearance] | Read the active profile or app setting for this session on the display host. Verify the inheritance path and absence of a more local override. A config file may describe an unapplied or inactive profile. | Effective declaration when binding and inheritance are proven. Otherwise contextual only. |
+| Active profile or app | A documented runtime settings interface accessible to the ordinary process, where available. [^app-appearance] | Read the active profile or app setting for this session on the display host. Verify the inheritance path and absence of a more local override. A config file may describe an unapplied or inactive profile. | Effective declaration when binding and inheritance are proven. A fixed profile can also supply a fresh-pane value when its launch identity and background are verified. |
 | Desktop preference | A display-host settings service where supported, such as the XDG Settings portal. [^desktop-preference] | Confirm the current desktop and user session, that the terminal follows the system setting through every applicable layer, and a concrete Light or Dark preference. A remote shell’s own desktop cannot establish this. | Inherited declaration only with the complete chain. |
-| Environment and color depth | `process.env` and `getColorDepth()` on a TTY output. [^node-tty] | Environment values can outlive a profile change. TTY depth describes output capability. | Discovery hints. Ghostty’s opt-in launch value can also select the palette. |
-| Pane background | Fresh sRGB from a pane-bound interface or a qualified `OSC 11` reader. [^osc] | Match the invoking pane, display host and current state. Qualify its transport separately. A scheme computed from this RGB shares its origin. | Optional measured color. |
+| Environment and color depth | `process.env` and `getColorDepth()` on a TTY output. [^node-tty] | Environment values can outlive a profile change. TTY depth describes output capability. | A validated launch hint can supply a labeled theme. Color depth is a capability only. |
+| Pane background | Fresh sRGB from a pane-bound interface or a qualified `OSC 11` reader. [^osc] | Match the invoking pane, display host and current state. Qualify its transport separately. A scheme computed from this RGB shares its origin. | A verified live background can supply a brightness-based theme when no live scheme is known. Other RGB readings are contextual only. |
 
 An ordinary Node.js CLI must be able to read the source without a terminal-specific tool or custom launcher. Check the display host when the shell runs remotely. Record the underlying setting when two readings share an origin, such as a profile following the desktop. [Live acceptance procedure](#live-acceptance-procedure)
 
+### How Doctor resolves the theme
+
+A live declaration takes priority, including Light over a black background. Otherwise an independently measured background can qualify if the reader identifies the calling pane, classifies its RGB with the existing luminance rule and passes shell handoff. Credit that measurement as the source. A launch hint carries the value inherited by the shell. A fixed configuration reports the saved setting at inspection time.
+
+```mermaid
+flowchart TD
+    A["Inspect the calling pane"] --> B{"Verified live scheme?"}
+    B -->|Yes| L["Report Light or Dark with its live source"]
+    B -->|No| M{"Verified live background and safe input handoff?"}
+    M -->|Yes| L
+    M -->|No| C{"Valid launch hint for this pane?"}
+    C -->|Yes| T["Report Light or Dark and name the hint or configuration"]
+    C -->|No| D{"Verified fixed theme for this pane?"}
+    D -->|Yes| T
+    D -->|No| U["Report: Not reported"]
+    L --> P["Auto uses the live result"]
+    T --> Q["Auto uses the reported theme unless the caller supplied a palette preference"]
+    U --> F["Auto uses the supplied palette preference or Dark (fallback)"]
+    P --> O["An explicit Light or Dark flag overrides the palette only"]
+    Q --> O
+    F --> O
+```
+
 ### Terminal theme collector matrix
 
-For iTerm2, Rex and Apple Terminal, check that the CLI uses the current pane’s scheme and leaves queued keys for the shell. For Ghostty, check that the CLI chooses its colors from a fixed theme. The two Foot modes are exploratory.
+Fresh Light and Dark panes establish launch support. To claim live updates, also verify changes in the same pane. The two Foot modes remain exploratory.
 
 | Terminal and scope | Current evidence and reader status | Next check |
 | --- | --- | --- |
-| iTerm2 · session | The brightness query tracked the background and consumed queued keys. The inherited `ITERM_PROFILE` value stayed the same across three applied color presets. The tested session API required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [Ordinary shell](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#iterm2-ordinary-shell) | A live reader still needs to identify the selected appearance of the calling pane and preserve shell input. |
-| Ghostty · surface | The query consumed keys meant for the shell. The other interfaces we checked could identify the pane but could not report its current scheme. The hint can be wrong at launch, and an existing shell keeps its value after reload. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) · [Launch-hint trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint) | Fixed Light and Dark passed in fresh first panes with the hint unset. Revisit live detection only if a new interface lets a CLI read its pane’s current scheme without touching shell input. [Built results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-fixed-configuration) |
-| Rex · shell block | Doctor and automatic styling read the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor and automatic styling passed Light in Rex.app. A separate [CLI-owned control](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control) verified Doctor and styled output through all three states. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Complete Dark and return-to-Light for built Doctor, badge, command and menu in the app-owned shell. |
-| Apple Terminal.app · tab | Inspector confirmed Light → Dark → Light in one black tab. The background query returned black throughout and the scheme query timed out. The app’s default and startup profiles and the shell’s session ID stayed constant. [Inspector trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks) · [Built fallback](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-ordinary-tab) | A reader still needs access to the tab’s current appearance outside terminal input, without AppleScript. Compare any candidate with Inspector. |
+| iTerm2 · session | The brightness query tracked the background and consumed queued keys. The inherited `ITERM_PROFILE` value stayed the same across three applied color presets. The tested session API required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [Ordinary shell](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#iterm2-ordinary-shell) | Try the inherited profile name in fresh Light and Dark panes, including a nondefault profile. Match it to one saved fixed profile and verify Doctor, styling and handoff. |
+| Ghostty · surface | The query consumed keys meant for the shell. The other interfaces we checked could identify the pane but could not report its current scheme. The hint can be wrong at launch, and an existing shell keeps its value after reload. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) · [Launch-hint trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint) | Fixed Light and Dark styling passed in fresh panes. Verify the proposed sourced headline for the configuration and opt-in hint. [Built results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-fixed-configuration) |
+| Rex · shell block | Doctor and automatic styling read the block stream’s `theme.scheme` without touching shell input. Doctor credits `Rex block`. Built Doctor and automatic styling passed Light in Rex.app. A separate [CLI-owned control](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control) verified Doctor and styled output through all three states. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Verify the built report and styling in fresh Rex.app Light and Dark panes. Record the same-pane built sequence separately. |
+| Apple Terminal.app · tab | Inspector confirmed Light → Dark → Light in one black tab. The background query returned black throughout and the scheme query timed out. The app’s default and startup profiles and the shell’s session ID stayed constant. [Inspector trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks) · [Built fallback](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-ordinary-tab) | Test fresh tabs against Inspector, including a nondefault profile. Verify any tab-specific launch source with shell input untouched. |
 | Foot · standalone window (exploratory) | Process ancestry identified one window. Its metadata exposed no scheme. The terminal query tracked the palette but consumed queued keys. [Query and handoff](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-exploratory-check) · [Window inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a child can read its window’s current palette selection through a separate channel. |
 | Foot · server window (exploratory) | The shells had distinct TTYs and shared a server PID. The server protocol can switch a client window’s theme and exposes no request to read it. [Server inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a read-only request can identify the calling window and distinguish opposite schemes on one server. |
 
@@ -136,9 +159,9 @@ In synthetic PTY trials, a retained reader handled a split reply and passed thro
 
 ### Shared Palette Resolution
 
-Use one invocation palette for every theme-aware formatter. An explicit `light` or `dark` wins. For automatic styling on an eligible stream, collect the calling session’s scheme once under a bounded deadline. With no live result, use the caller’s programmatic theme, a valid Ghostty launch hint, a supported fixed Ghostty configuration, then the default Dark palette, in that order. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point] [Ghostty opt-in](../guides/cli-output-and-color.md#ghostty-launch-hint)
+Use one invocation palette for every theme-aware formatter. An explicit `light` or `dark` wins. In `auto`, use the live result first (declared scheme, then qualified measurement), followed by a programmatically supplied preference, the valid launch hint, the verified fixed configuration and finally Dark fallback. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point] [Ghostty opt-in](../guides/cli-output-and-color.md#ghostty-launch-hint)
 
-The Ghostty fallback classifies the saved background of a fixed theme, including a background override. Saving a Dark override selected Dark before the pane reloaded. Doctor labels this palette `Ghostty configuration` and keeps the live theme unknown. A paired configuration names both variants and on its own cannot identify which one the pane displays. [Ghostty theme options](https://ghostty.org/docs/config/reference#theme) · [Acceptance checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
+The Ghostty fallback classifies the saved background of a fixed theme, including a background override. Saving a Dark override selected Dark before the pane reloaded. The current build labels the palette `Ghostty configuration`. The proposed report also credits it as the terminal theme source. A paired configuration names both variants and on its own cannot identify which one the pane displays. [Ghostty theme options](https://ghostty.org/docs/config/reference#theme) · [Acceptance checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
 
 ### Interactive Palette Behavior
 
@@ -148,12 +171,17 @@ Give the first prompt and subsequent menu actions the invocation palette. A qual
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-The inspector accepts a supplied luminance and optional `backgroundColor`. Without a supplied measurement, it can read a Rex block declaration. The block stream gives the configured palette’s default RGB even when the pane has a local override, so this reader supplies only the scheme. When neither path yields evidence, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor] [Rex pane trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rexapp-owned-shell-pane)
+The current inspector accepts supplied luminance and optional RGB, or a live Rex block declaration. The revised display also credits a supported launch hint or fixed configuration. A verified configuration result would look like this in the built CLI. [Current color guide](../guides/cli-output-and-color.md#inspect-a-terminal-theme)
 
 ```text
-$ cdx-chores doctor --terminal-theme
-Terminal theme               Unknown
-Detection                    Background unavailable
+Terminal theme               Light (Ghostty configuration)
+Palette for this invocation  Light (auto)
+```
+
+With no usable terminal evidence and the default color option:
+
+```text
+Terminal theme               Not reported
 Palette for this invocation  Dark (fallback)
 ```
 
@@ -166,6 +194,7 @@ type SchemeScope = "session" | "profile" | "app" | "desktop"
 
 type Reading =
   | { kind: "scheme"; scope: SchemeScope; value: TerminalTheme }
+  | { kind: "launch-hint" | "fixed-configuration"; value: TerminalTheme }
   | { kind: "rgb"; channels: readonly [number, number, number] }
   | { kind: "unavailable"; reason: string }
 
@@ -178,7 +207,7 @@ interface Observation {
 type ReadTheme = (runtime: CliRuntime, signal: AbortSignal) => Promise<Observation>
 ```
 
-A qualified reader binds a fresh reading to the invoking session and display host. For a broader declaration it must verify each inheritance step. Only then may it emit `scheme`. Normalize sRGB channels to [0, 1] at source precision. Only verified pane color may emit `rgb`. Use a stable reader label for `source` and identify the underlying setting or measurement in `origin`. Capability hints select eligible readers and never enter the resolver as scheme observations.
+A live reader binds its scheme to the invoking session and display host. An inherited live scheme needs a verified inheritance path. A launch reader must tie its hint or fixed configuration to the calling pane and identify that source in the report. Normalize measured sRGB channels to [0, 1] at source precision. Populate `rgb` only from verified pane color. Use `source` for the reader label and `origin` for the underlying setting or measurement.
 
 Run independent, qualified readers under one bounded invocation deadline. Keep valid readings received before expiry, even if another reader fails. Convert an individual error, invalid result, or timeout to unavailable for that reader. At expiry abort outstanding reads and close their handles and listeners before returning. A user interrupt cancels the inspection and cleans up before control returns to the shell. Admit only readers whose cancellation and cleanup are bounded. Never run competing readers against the same TTY input queue.
 
@@ -186,21 +215,21 @@ Redirected stdout changes the report destination. Explicit inspection can use an
 
 #### Resolve and render
 
-A live RGB reading alone can supply a color but leaves the session theme unknown. A scheme reply derived only from background brightness has the same limitation. Preserve the existing supplied-measurement path, where the caller explicitly asks Doctor to classify luminance. For live observations, qualify what each source describes before resolving agreement or conflict.
+Use a background as a theme source only after the reader passes the [pane RGB checks](#qualifying-a-pane-rgb-source), including input handoff. Credit the source as a background measurement. A scheme reply derived from the same RGB adds no independent evidence. Rex’s configured default RGB can differ from the displayed pane and cannot qualify on its own. Preserve the existing supplied-luminance path.
 
 For background classification, convert sRGB to linear light and compute relative luminance at source precision. Accept finite luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). A declared scheme already carries a Light or Dark value. Its qualification concerns what it describes and where it applies. [^contrast]
 
-Both renderers take one resolved report. A known theme carries its source and a null reason. An unknown theme has no theme source (omit the text Source row and emit `source: null`). If only black RGB is verified, show `Terminal theme  Unknown`, `Detection  Scheme unavailable`, and `Background color  #000000`. JSON carries `theme: "unknown"`, `reason: "Scheme unavailable"`, and `backgroundColor: "#000000"`. With neither theme nor measured color, keep the shipped `Background unavailable` reason, omit the color row, and emit `backgroundColor: null`. Preserve the existing optional display color on supplied luminance.
+Both renderers use the same result. A known theme has a source and a null reason. With no supported theme, text shows `Not reported` and JSON keeps `theme: "unknown"` and `source: null`. Preserve the JSON reason (`Background unavailable` without RGB, `Scheme unavailable` with RGB alone). Show verified RGB separately. A saved background or launch hint alone leaves `backgroundColor` null.
 
-Resolve the palette independently. With an unknown theme, Doctor retains the invocation palette and its origin. Ghostty’s saved configuration and launch hint set only `palette`, with JSON origins `ghostty-configuration` and `ghostty-launch-hint`. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
+Select the invocation palette independently. A sourced automatic theme displays as `Light (auto)` or `Dark (auto)` in text. JSON retains the specific palette origin, including `ghostty-configuration` and `ghostty-launch-hint`. A flag changes only the palette. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
 
 #### Resolver decision table
 
-Use only qualified schemes applicable to the invoking session. Choose the most specific available scope starting with session, then active profile, app, and desktop. Treat repeated observations of one origin as one claim. At the winning scope, agreement credits the first stable source label in code-unit order. Disagreement yields Unknown even if a broader source agrees with one side. A contradiction about the same underlying declaration at different scopes indicates inconsistent evidence. Return Unknown if that origin is present at the winning scope. A timeout contributes no value. Reader completion order has no bearing on the result.
+For live declarations, prefer the most specific verified scope, from session to active profile, app and desktop. Treat observations of one origin as a single claim. At the winning scope, use a stable source label for agreeing readers. Disagreement at that scope or conflicting reports of the same underlying setting invalidate that declaration. Use the next independently qualified source in the flow. Reader completion order does not affect the result.
 
 Resolve optional RGB independently. Round each verified channel to the nearest 8-bit value for the display string. Publish a color when all available valid RGB readings agree at that display precision. Omit it on conflict. Keep source precision for the separate supplied-luminance classification. The report’s `source` always credits the theme determination.
 
-The source names below are fixture labels. Scheme observations are current and bound to the session unless a row says otherwise. A dash denotes a null JSON field and an omitted text row. The last two columns show the invocation palette and its origin.
+The source names below are fixture labels. Scheme observations are current and bound to the session unless a row says otherwise. A dash denotes a null JSON field and an omitted text row. `Unknown` in the Theme column is the JSON value `unknown`, displayed as `Not reported` in text. The last two columns describe the palette decision. Text labels ordinary automatic selections `auto`. JSON keeps the specific palette origin.
 
 | Inputs | Theme | Source | Background color | Auto palette | Explicit Dark palette |
 | --- | --- | --- | --- | --- | --- |
@@ -213,18 +242,26 @@ The source names below are fixture labels. Scheme observations are current and b
 | Session readers disagree, desktop says Light | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 | Profile and desktop disagree about the same inherited setting | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 | Session reader times out, verified inherited Desktop Light | Light | Desktop | — | Light (detected) | Dark (explicit) |
-| Black RGB and a brightness-derived Dark reply | Unknown | — | #000000 | Dark (fallback) | Dark (explicit) |
+| Verified live black background and a reply derived from it | Dark | Pane background | #000000 | Dark (detected) | Dark (explicit) |
 | Session Light with conflicting black and white RGB | Light | Session | — | Light (detected) | Dark (explicit) |
 | Session Light, two 16-bit RGB readings with red 0x8000 and 0x8001 (green and blue zero) | Light | Session | #800000 | Light (detected) | Dark (explicit) |
 | Same readings with red 0x7fff and 0x8000 | Light | Session | — | Light (detected) | Dark (explicit) |
-| Fixed Ghostty Light configuration alone | Unknown | — | — | Light (Ghostty configuration) | Dark (explicit) |
-| Opted-in Ghostty Light launch hint alone | Unknown | — | — | Light (Ghostty launch hint) | Dark (explicit) |
+| Programmatic Dark preference, fixed Ghostty Light configuration | Light | Ghostty configuration | — | Dark (detected, supplied by caller) | Dark (explicit) |
+| Fixed Ghostty Light configuration alone | Light | Ghostty configuration | — | Light (Ghostty configuration) | Dark (explicit) |
+| Opted-in Ghostty Light launch hint alone | Light | Ghostty launch hint | — | Light (Ghostty launch hint) | Dark (explicit) |
+| Ghostty Dark launch hint with fixed Light configuration | Dark | Ghostty launch hint | — | Dark (Ghostty launch hint) | Dark (explicit) |
 | Session Dark with a Ghostty Light launch hint | Dark | Session | — | Dark (detected) | Dark (explicit) |
 | Other discovery hints alone, wrong-host preference, or no observations | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 
-For every row, text and JSON use the same resolved fields. Known themes have a null reason. For Unknown, use `Scheme unavailable` when color is present and `Background unavailable` otherwise. Reversing the explicit palette choice changes the final column to Light (explicit) throughout. A programmatic palette hint remains available through the existing invocation palette when theme is unknown.
+For an explicit Light palette the final column becomes Light (explicit) throughout. A programmatically supplied palette preference retains its existing styling priority ahead of launch hints and configuration. Doctor still reports the terminal evidence independently.
+
+#### Fresh-pane acceptance procedure
+
+Start a Light pane and a separate Dark pane on the supported Node.js baseline. A new CLI process in an old pane still inherits that pane’s launch values. Confirm the selected setting independently, keep a peer focused and run the built checks for Doctor text and JSON, visible automatic styling and exact input handoff. Record whether the source is available by default or needs an opt-in. Use a nondefault profile when verifying profile lookup. Compare missing or ambiguous sources with the Dark fallback. [Built CLI checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 #### Live acceptance procedure
+
+Use these additional checks when claiming that a source follows changes in an existing session.
 
 Use a disposable calling session on the supported Node.js baseline with a second pane focused. Run built `doctor --terminal-theme` from the ordinary shell. Reference tools may arrange or observe the test. Their credentials, measurements and settings must never be supplied to Doctor.
 
@@ -250,7 +287,7 @@ Inspector provides the tab, selected profile and background reference. In the 2.
 
 ### Version Badge
 
-Keep the early `--version` route. Resolve the global option and invocation palette before formatting the badge. On an eligible terminal, plain `--version` should follow the live scheme in `auto`. An explicit palette or plain output skips styling lookup. [^entry-point]
+Keep the early `--version` route. Resolve the global option and invocation palette before formatting the badge. On an eligible terminal, plain `--version` should use the same resolved `auto` palette as Doctor and the menu, including Dark fallback. An explicit palette or plain output skips styling lookup. [^entry-point]
 
 For Dark, use `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. For Light, use a near-white fill, a bold dark name, and a darker blue version in bold italic. Use fixed RGB when available, 256-color equivalents on indexed terminals, and inverse video on lower-color terminals. A live light profile rendered the standard bright-white slot gray, so the Light badge uses fixed colors where supported. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
 
@@ -345,7 +382,7 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme detection and styling.** Qualify the source against an independent session reference, then verify built Doctor, visible command and menu styling, and input handoff in iTerm2, Rex and Apple Terminal. Ghostty passed the fixed-configuration palette and shell handoff checks. [Live procedure](#live-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-live-detection-and-styling-in-iterm2-rex-and-apple-terminal)
+- **Theme detection and styling.** Qualify fresh-pane sources in iTerm2 and Apple Terminal, verify the new Ghostty headline, and check the built CLI in fresh Rex.app panes. Record live updates separately in the compatibility guide. [Fresh-pane procedure](#fresh-pane-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.
