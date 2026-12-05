@@ -6,14 +6,14 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 defines how to collect and resolve evidence for the invoking session’s effective appearance. [Design checkpoints](../plan-2026-12-04-adaptive-cli-presentation.md#multi-source-collector-design)
+Phase 2.2 design is complete. Phase 2.3 starts by identifying an ordinary-CLI interface for an eligible source in each terminal. [Live inspection checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-qualify-and-implement-live-theme-inspection)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1. Palette and version badge        | Shared Light and Dark palettes, global option, readable badges            | `affff72b`, `b7802d52`, `e6d14694`, `fb94f88d`, `55a19597`, `26dd9a10` | 2,748 unit and 2,811 app cases, Node.js PTY and live badge checks | `1df34993..26dd9a10` · No remaining findings                             |
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
-| 2.2. Inspector standard and collector design | Background investigation reviewed. Multi-source design in progress. | [Earlier checkpoints](#phase-22-evidence) | Supplied cases, 21 focused tests, built fallback, controlled PTY replay for the earlier design | `d7231428..6c51d436` · Background design reviewed |
+| 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
 | 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All three terminal checks open](#phase-23-evidence) |
 
 ## Phase 1 evidence
@@ -41,7 +41,7 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 
 ## Phase 2.2 evidence
 
-The original design classified the calling pane by background. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The iTerm2 trial exercised the appearance disagreement in a disposable pane. The new checkpoints retain those results and reopen the rule for resolving multiple sources.
+The original background design was reviewed in `d7231428..6c51d436`. Supplied white → black → white luminance with `auto` and explicit Light passed in text and JSON (six cases). The iTerm2 trial exercised the appearance disagreement in a disposable pane. The multi-source design retains the supplied-luminance behavior.
 
 The [collector result](../../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result) distinguishes a pane measurement from an app preference and a reading from the wrong display host. Traced Doctor’s supplied measurement and the runtime palette hint to their separate entry points.
 
@@ -66,8 +66,9 @@ The report examples distinguish declared Light, optional black RGB, and an expli
 | Source map | `4dee238c..e3d874f4` | Five source families checked against their scopes and limitations. No findings. |
 | TypeScript sketch | `e3d874f4..74d4e6c0` | Type-checked against the repository runtime and theme types. No findings. |
 | Resolver decision table | `74d4e6c0..dda01fa2` | Added qualified app precedence and 16-bit rounding cases. Re-review passed. |
+| Live acceptance procedure | `dda01fa2..44cea0f7` | Distinguished fixed session appearance from changing RGB. Design and test re-reviews passed. |
 
-The TypeScript sketch uses the existing action, runtime and palette types. It keeps supplied measurements and ineligible commands off the live path.
+The TypeScript reader sketch type-checked against the existing runtime and palette types. Built Node.js Doctor returned the existing unavailable reason in text and JSON. A repeat of the controlled PTY replay on Node.js 26.13.1 reproduced lost keys and late replies with the old reader. Its unread-key control also changed TTY settings, so the replay supplies rejection evidence only.
 
 A synthetic model matched the [resolver table](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table) across 14 design rows and 46 fixture/order comparisons. Production resolver and renderer verification belongs to the implementation checkpoint.
 
