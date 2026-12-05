@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 design is complete. Phase 2.3 now covers automatic styling across the CLI. The Rex reader is integrated in standalone Doctor. Using it for the shared invocation palette and verifying visible output and menu input in Rex.app are the next checkpoints. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
+Phase 2.3 uses the Rex block declaration for automatic CLI styling. Shared routing and shell-input checks have passed in controlled tests. The built CLI passed the app-owned Light checks. Dark and return-to-Light in that shell remain open. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ Phase 2.2 design is complete. Phase 2.3 now covers automatic styling across the 
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Live detection and shared styling | Rex block declaration integrated in Doctor. Shared styling integration pending. | [Candidate results](#phase-23-evidence) | Controlled PTY, live readers and built Doctor trials | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Live detection and shared styling | Rex block declaration feeds Doctor and the shared palette. | [Candidate results](#phase-23-evidence) | Controlled PTY, live readers and built Doctor trials | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -101,8 +101,15 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex.app-owned pane | `60578684..a136cf95` | Corrected the configured RGB readings across the three states. Re-review confirmed the scheme sequence, pane override and peer focus. |
 | Rex reader integration | `a136cf95..2e0e454e` | Review added terminal identity checks and a repeatable control/data protocol test. Re-review passed. |
 | Rex validation record | `2e0e454e..6dd2989a` | Review confirmed which checks passed in Rex.app and which passed in the separate two-block control. |
+| Shared automatic palette | `4da734ec..546a4cec` | Review moved JSON stderr preparation to its command and covered hint precedence, queued navigation and interruption. The SIGINT regression runs independently of build artifacts. Re-review passed. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-detection-and-styling-in-each-terminal) track integration separately from the research trials.
+
+### Shared invocation palette
+
+At `2889c8fc`, the built CLI used the calling block reader for automatic styling. Focused routing checks covered omitted and explicit `auto`, palette hints, explicit overrides, disabled color, redirected streams, parser diagnostics, the menu and both Doctor formats. Built PTY runs counted one local connection for both omitted and explicit `auto` version requests and zero for explicit Light, disabled color and help. An invalid global theme still produced the parser diagnostic before the badge. A silent local reader in a controlled PTY exercised the collection deadline on Node.js 22.23.5. The version badge rendered with the Dark fallback. The first menu received the queued Down once, Enter selected Data and Escape exited. An interrupt during collection exited 130 before rendering the badge.
+
+In an ordinary Rex.app-owned shell on macOS, a separate query confirmed Light over black with the white peer focused. With Node.js 22.23.5 and the runtime from `2889c8fc`, Doctor text and JSON on terminal and redirected stdout all reported Light from `Rex block`. Each successor received exactly `abc\n` with matching terminal settings. The terminal export showed the Light badge, bold black error label and black menu highlight. A Down key queued before launch selected Data exactly once. Enter opened its submenu, and Escape restored the shell settings. The independent reference stayed Light. The built Dark and return-to-Light checks remain open for the app-owned shell.
 
 ### Ghostty surface discovery
 

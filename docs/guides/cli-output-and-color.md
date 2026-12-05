@@ -41,14 +41,14 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses available background evidence or falls back to Dark. Set an explicit palette to override that choice.
+`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. In Rex, it uses the calling shell block’s declared Light or Dark scheme. When the scheme is unavailable, the CLI uses its Dark fallback. Set an explicit palette to override that choice.
 
 ```bash
 cdx-chores --color-theme=light
 cdx-chores --color-theme=light --version
 ```
 
-The interactive menu opens immediately. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
+The first menu prompt uses the same palette as commands and preserves navigation typed during detection. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
 
 ## Inspect a Terminal Theme
 
