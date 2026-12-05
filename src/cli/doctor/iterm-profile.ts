@@ -68,12 +68,25 @@ export function fixedProfileTheme(xml: string, name: string): TerminalTheme | un
   return classifySrgb(...rgb);
 }
 
-export async function readItermProfile(runtime: CliRuntime): Promise<TerminalTheme | undefined> {
-  const env = process.env;
+async function commandOutput(file: string, args: string[], signal: AbortSignal): Promise<string> {
+  const result = run(file, args, {
+    encoding: "utf8",
+    signal,
+    killSignal: "SIGKILL",
+    maxBuffer: 2 * 1024 * 1024,
+  });
+  result.child.stdin?.end();
+  return (await result).stdout;
+}
+
+export async function readItermProfile(
+  runtime: CliRuntime,
+  { env = process.env, host = process.platform, read = commandOutput } = {},
+): Promise<TerminalTheme | undefined> {
   const profile = env.ITERM_PROFILE;
   if (
     runtime.platform !== "darwin" ||
-    process.platform !== "darwin" ||
+    host !== "darwin" ||
     env.TERM_PROGRAM !== "iTerm.app" ||
     !profile ||
     !env.ITERM_SESSION_ID ||
@@ -106,13 +119,12 @@ export async function readItermProfile(runtime: CliRuntime): Promise<TerminalThe
       suite ?? "iTerm2",
       "DynamicProfiles",
     );
-    const options = { encoding: "utf8" as const, signal, maxBuffer: 2 * 1024 * 1024 };
     const [dynamic, preferences] = await Promise.all([
-      run("/bin/ls", ["-A", folder], options),
-      run("/usr/bin/defaults", ["export", suite ?? standardSuite, "-"], options),
+      read("/bin/ls", ["-A", folder], signal),
+      read("/usr/bin/defaults", ["export", suite ?? standardSuite, "-"], signal),
     ]);
     // A dynamically loaded profile can share a saved profile's name.
-    if (!dynamic.stdout) return fixedProfileTheme(preferences.stdout, profile);
+    if (!dynamic) return fixedProfileTheme(preferences, profile);
   } catch {
     interrupt.signal.throwIfAborted();
   } finally {
