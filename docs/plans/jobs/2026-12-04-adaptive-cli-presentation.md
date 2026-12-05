@@ -14,7 +14,7 @@ Phase 2.2 design is complete. Phase 2.3 starts by identifying an ordinary-CLI in
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All three terminal checks open](#phase-23-evidence) |
+| 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All four terminal checks open](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -74,4 +74,12 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 ## Phase 2.3 evidence
 
-The [live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) specifies source references, an opposite-focused peer, output parity and shell handoff. Built Doctor acceptance is open for iTerm2, Ghostty, and Rex. [Separate terminal checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+Record one row per terminal and candidate as trials run. Include the tested terminal version, OS, runtime, revision, and reviewed range with the result. Close a terminal’s checklist item once built Doctor and shell handoff pass. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+
+| Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
+| --- | --- | --- | --- | --- |
+| iTerm2 · effective session declaration | Open | Earlier brightness-derived reply tracked RGB. Declaration reader pending. | Pending | Pending |
+| Ghostty · scheme query | Open | Fixed-black variant trial pending | Pending | Pending |
+| Rex · owning-client appearance | Schema discovery pending | Pending | Pending | Pending |
+| Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
+| Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
