@@ -132,3 +132,9 @@ At `f49d635e`, a fresh Node.js 22.23.5 process in a disposable Rex shell block r
 A fixture client owned the calling block and set its state. The Rex session kept the peer focused, with the opposite scheme through the Light → Dark → Light sequence. Independent terminal queries checked each declaration and each supplied background before keys were queued. For each of the eight settings, two fresh readers ran, one per stdout destination. A seventeenth reader received `SIGINT` after the initial resize while waiting for the default theme. In all 17 runs, the successor received exactly `abc\n` from `ab` queued before collection and `c\n` sent after exit. Terminal settings matched before and after. The stream reader used no terminal input or mode changes.
 
 An explicit `theme.scheme` establishes the declaration applied to the block. An omitted scheme alongside RGB identifies Rex’s brightness fallback. The theme message has no field identifying the client, profile or desktop setting that supplied a declaration. GUI inheritance and built Doctor remain open.
+
+### Rex.app-owned shell pane
+
+At `60578684`, an ordinary shell in a new split ran the same TypeScript reader on Node.js 22.23.5. Rex.app 1.0.0 owned the block, and the existing peer kept focus. After a white-background Light baseline, the reader returned Light → Dark → Light with terminal and piped stdout as the user selected the appearance in Rex.app. During the sequence a pane-local override held the background black. Separate terminal queries confirmed black at each step, scheme replies of `2 → 1 → 2`, and a foreground change from dark to pale and back. Ownership, focus and TTY settings matched across the reads.
+
+The stream’s `theme.background` stayed `#ffffff` while `OSC 11` reported black. That field describes the configured default. A Doctor reader can use the block’s declaration independently of RGB and needs a separate qualified measurement to report the pane’s live background.
