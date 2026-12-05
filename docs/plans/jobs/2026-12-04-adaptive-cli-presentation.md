@@ -159,3 +159,14 @@ The built run in Rex.app timed out waiting for the Dark test state. Dark and ret
 At `c690bfe9`, built Doctor reported `unknown` and `Background unavailable` in Foot 1.28.0. Text and JSON each matched their piped output. All four invocations and the no-reader control preserved the queued line `abc\n` and the original terminal settings.
 
 The [scheme probe](../../../scripts/spikes/adaptive-color-research/scheme-reader.ts) returned Light → Dark → Light with terminal and piped stdout while the peer window held focus. The calling background stayed black and its foreground changed green → magenta → green. In all six reads, the probe consumed the queued `ab`. The successor received only `c\n` despite matching terminal settings. This reader failed the shell-handoff check.
+
+#### Foot window inspection without terminal input
+
+At `9929e29a`, fresh Node.js processes inspected both windows with terminal and piped stdout. In each mode, the caller switched Light → Dark → Light while the peer used the opposite scheme and held focus during the reads. Rendered foreground colors independently confirmed each switch over black. The inherited `TERM` and `COLORTERM` values and the desktop appearance preference stayed constant across the switches.
+
+| Foot 1.28.0 mode | What the child could identify | Live scheme availability |
+| --- | --- | --- |
+| Standalone | Each shell had a distinct TTY and Foot process. Process ancestry matched one compositor window. | The window metadata exposed no scheme field. Standalone Foot does not start the Foot server listener. |
+| Server | The shells had distinct TTYs, but their shared Foot process matched both compositor windows. | Twelve fresh connections to the known server socket received no bytes within 250 ms. The protocol opens windows and forwards theme-switch signals for an existing client. It defines no request to read a window’s current scheme. [Client protocol](https://sources.debian.org/src/foot/1.28.0-1/client-protocol.h/) · [Server implementation](https://sources.debian.org/src/foot/1.28.0-1/server.c/) |
+
+All 12 shell handoffs per mode preserved `abc\n` and the original terminal settings. None of the checked interfaces supplied the calling window’s live scheme without a terminal-input reply.
