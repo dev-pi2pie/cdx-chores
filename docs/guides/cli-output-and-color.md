@@ -1,7 +1,7 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-04
+modified-date: 2026-12-05
 status: completed
 agent: codex
 ---
@@ -57,7 +57,9 @@ cdx-chores doctor --terminal-theme
 cdx-chores doctor --terminal-theme --json
 ```
 
-With live queries disabled, the inspector reports `Unknown` and gives the reason `Background unavailable` in both text and JSON. With `auto`, the palette row shows `Dark (fallback)`. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly.
+In a Rex shell, Doctor can read the calling block’s declared Light or Dark scheme over Rex’s local connection, including when stdout is redirected. Both formats identify the source as `Rex block`. A pane can override its background independently, so this source leaves the JSON background color null. Collection preserves queued shell input.
+
+When the scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. With `auto`, the palette falls back to Dark. Use `--color-theme=light` or `--color-theme=dark` to choose the palette explicitly.
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 

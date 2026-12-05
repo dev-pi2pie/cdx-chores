@@ -9,6 +9,11 @@ export interface TerminalBackground {
   backgroundColor?: string;
 }
 
+export interface DeclaredTerminalTheme {
+  theme: TerminalTheme;
+  source: string;
+}
+
 const luminanceCutoff = Math.sqrt(0.0525) - 0.05;
 const unavailableReason = "Background unavailable";
 
@@ -16,42 +21,49 @@ function classifyLuminance(luminance: number): TerminalTheme {
   return luminance >= luminanceCutoff ? "light" : "dark";
 }
 
+function resolveTerminalThemeReport(
+  runtime: CliRuntime,
+  evidence?: TerminalBackground | DeclaredTerminalTheme,
+) {
+  const background =
+    evidence && "luminance" in evidence && evidence.luminance >= 0 && evidence.luminance <= 1
+      ? evidence
+      : undefined;
+  const declaration =
+    evidence && !("luminance" in evidence) && "theme" in evidence ? evidence : undefined;
+  const theme = declaration?.theme ?? (background && classifyLuminance(background.luminance));
+  const palette = theme ? resolveCliPalette(runtime.colorTheme, theme) : getCliPalette(runtime);
+  return {
+    theme: theme ?? ("unknown" as const),
+    backgroundColor: background?.backgroundColor ?? null,
+    source: declaration?.source ?? background?.source ?? null,
+    reason: theme ? null : unavailableReason,
+    palette,
+  };
+}
+
 export function formatTerminalThemeReport(
   runtime: CliRuntime,
   json: boolean,
-  measurement?: TerminalBackground,
+  evidence?: TerminalBackground | DeclaredTerminalTheme,
 ): string {
-  const background =
-    measurement && measurement.luminance >= 0 && measurement.luminance <= 1
-      ? measurement
-      : undefined;
-  const theme = background && classifyLuminance(background.luminance);
-  const palette = theme ? resolveCliPalette(runtime.colorTheme, theme) : getCliPalette(runtime);
-  if (json) {
-    return JSON.stringify(
-      {
-        theme: theme ?? "unknown",
-        backgroundColor: background?.backgroundColor ?? null,
-        source: background?.source ?? null,
-        reason: background ? null : unavailableReason,
-        palette,
-      },
-      null,
-      2,
-    );
-  }
-
+  const report = resolveTerminalThemeReport(runtime, evidence);
+  if (json) return JSON.stringify(report, null, 2);
   const colors = getCliColors(runtime, runtime.stdout);
   const formatRow = (label: string, value: string) => `${colors.bold(label.padEnd(29))}${value}`;
   const themeName = (theme: TerminalTheme) => (theme === "light" ? "Light" : "Dark");
   const rows = [
-    formatRow("Terminal theme", theme ? themeName(theme) : "Unknown"),
-    background ? formatRow("Source", background.source) : formatRow("Detection", unavailableReason),
+    formatRow("Terminal theme", report.theme === "unknown" ? "Unknown" : themeName(report.theme)),
+    report.reason === null
+      ? formatRow("Source", report.source!)
+      : formatRow("Detection", report.reason),
   ];
-  if (background?.backgroundColor)
-    rows.push(formatRow("Background color", background.backgroundColor));
+  if (report.backgroundColor) rows.push(formatRow("Background color", report.backgroundColor));
   rows.push(
-    formatRow("Palette for this invocation", `${themeName(palette.theme)} (${palette.origin})`),
+    formatRow(
+      "Palette for this invocation",
+      `${themeName(report.palette.theme)} (${report.palette.origin})`,
+    ),
   );
   return rows.join("\n");
 }

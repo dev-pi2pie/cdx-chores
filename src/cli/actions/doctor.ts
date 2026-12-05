@@ -1,4 +1,5 @@
 import type { DependencyCommandRunner } from "../deps";
+import { collectTerminalTheme } from "../doctor/collect-terminal-theme";
 import { inspectDoctor, type DoctorInspectorOverrides } from "../doctor/inspect";
 import { serializeDoctorJson } from "../doctor/json";
 import { renderCompactDoctorReport, renderDetailedDoctorReport } from "../doctor/render";
@@ -22,10 +23,8 @@ export async function actionDoctor(
   options: DoctorOptions = {},
 ): Promise<void> {
   if (options.terminalTheme) {
-    printLine(
-      runtime.stdout,
-      formatTerminalThemeReport(runtime, Boolean(options.json), options.terminalBackground),
-    );
+    const evidence = options.terminalBackground ?? (await collectTerminalTheme(runtime));
+    printLine(runtime.stdout, formatTerminalThemeReport(runtime, Boolean(options.json), evidence));
     return;
   }
 

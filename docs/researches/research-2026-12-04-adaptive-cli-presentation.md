@@ -146,7 +146,7 @@ Open the menu immediately with the shared palette and existing prompt input flow
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-The shipped inspector accepts a supplied luminance and optional `backgroundColor`. It reports the theme and source for valid luminance and uses the fallback below when the measurement is missing or invalid. The text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
+The inspector accepts a supplied luminance and optional `backgroundColor`. Without a supplied measurement, it can read a Rex block declaration. The block stream gives the configured palette’s default RGB even when the pane has a local override, so this reader supplies only the scheme. When neither path yields evidence, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor] [Rex pane trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rexapp-owned-shell-pane)
 
 ```text
 $ cdx-chores doctor --terminal-theme
