@@ -181,12 +181,14 @@ The source names below are fixture labels. Scheme observations are current and b
 | Independent Session Dark and Profile Dark | Dark | Session | — | Dark (detected) | Dark (explicit) |
 | Profile Light follows Desktop Light (one origin) | Light | Profile | — | Light (detected) | Dark (explicit) |
 | Two session readers Alpha and Beta agree on Dark | Dark | Alpha | — | Dark (detected) | Dark (explicit) |
-| Session Dark overrides an app Light preference | Dark | Session | — | Dark (detected) | Dark (explicit) |
+| Independently qualified Session Dark and App Light observations | Dark | Session | — | Dark (detected) | Dark (explicit) |
 | Session readers disagree, desktop says Light | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 | Profile and desktop disagree about the same inherited setting | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 | Session reader times out, verified inherited Desktop Light | Light | Desktop | — | Light (detected) | Dark (explicit) |
 | Black RGB and a brightness-derived Dark reply | Unknown | — | #000000 | Dark (fallback) | Dark (explicit) |
 | Session Light with conflicting black and white RGB | Light | Session | — | Light (detected) | Dark (explicit) |
+| Session Light, two 16-bit RGB readings with red 0x8000 and 0x8001 (green and blue zero) | Light | Session | #800000 | Light (detected) | Dark (explicit) |
+| Same readings with red 0x7fff and 0x8000 | Light | Session | — | Light (detected) | Dark (explicit) |
 | Inherited hints alone, wrong-host preference, or no observations | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 
 For every row, text and JSON use the same resolved fields. Known themes have a null reason. For Unknown, use `Scheme unavailable` when color is present and `Background unavailable` otherwise. Reversing the explicit palette choice changes the final column to Light (explicit) throughout. A programmatic palette hint remains available through the existing invocation palette when theme is unknown.
