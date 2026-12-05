@@ -1,5 +1,5 @@
 import { getCliColors, getCliPalette } from "../colors";
-import { resolveCliPalette, type TerminalTheme } from "../palette";
+import { classifyLuminance, resolveCliPalette, type TerminalTheme } from "../palette";
 import type { CliRuntime } from "../types";
 
 export interface TerminalBackground {
@@ -14,12 +14,7 @@ export interface DeclaredTerminalTheme {
   source: string;
 }
 
-const luminanceCutoff = Math.sqrt(0.0525) - 0.05;
 const unavailableReason = "Background unavailable";
-
-function classifyLuminance(luminance: number): TerminalTheme {
-  return luminance >= luminanceCutoff ? "light" : "dark";
-}
 
 function resolveTerminalThemeReport(
   runtime: CliRuntime,
@@ -60,7 +55,13 @@ export function formatTerminalThemeReport(
   ];
   if (report.backgroundColor) rows.push(formatRow("Background color", report.backgroundColor));
   const { origin } = report.palette;
-  const paletteSource = origin === "ghostty-launch-hint" ? "Ghostty launch hint" : origin;
+  const paletteSource = {
+    "ghostty-launch-hint": "Ghostty launch hint",
+    "ghostty-configuration": "Ghostty configuration",
+    explicit: "explicit",
+    detected: "detected",
+    fallback: "fallback",
+  }[origin];
   rows.push(
     formatRow(
       "Palette for this invocation",

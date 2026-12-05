@@ -1,6 +1,55 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { readFixedGhosttyTheme } from "../../../src/cli/ghostty/configuration";
 
 import { ghosttyLaunchHint, resolveCliPalette } from "../../../src/cli/palette";
+
+test("fixed Ghostty backgrounds follow root, include and theme precedence", async () => {
+  const home = mkdtempSync(join(tmpdir(), "cli-ghostty-"));
+  const env = { HOME: home, GHOSTTY_RESOURCES_DIR: join(home, "resources") };
+  const write = (file: string, value: string) => {
+    const path = join(home, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, value);
+    return path;
+  };
+  const read = (
+    launch: Parameters<typeof readFixedGhosttyTheme>[0],
+    platform: NodeJS.Platform = "darwin",
+  ) => readFixedGhosttyTheme(launch, env, platform, AbortSignal.timeout(2000));
+  try {
+    write("resources/themes/Example", "background = #010101");
+    write(".config/ghostty/themes/Example", "background = #ffffff");
+    write(".config/ghostty/config", "background = #000000");
+    write(".config/ghostty/config.ghostty", "background = #ffffff");
+    expect(await read({ defaults: true }, "linux")).toBe("light");
+    write(
+      "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
+      "background = #000001",
+    );
+    expect(await read({ defaults: true })).toBe("dark");
+    const config = write(
+      "custom",
+      "theme = Example\nconfig-file = ?missing\nconfig-file = one\nconfig-file = two",
+    );
+    write("one", "config-file = deep");
+    write("two", "background = #ffffff");
+    write("deep", "background = #000000");
+    expect(await read({ config })).toBe("dark");
+    write("custom", "theme = Example");
+    expect(await read({ config })).toBe("light");
+    write("custom", "theme = light:Example,dark:Other\nbackground = #ffffff");
+    expect(await read({ config })).toBeUndefined();
+    write("custom", "config-file = custom");
+    expect(await read({ config })).toBeUndefined();
+    write("custom", "theme = missing");
+    expect(await read({ config })).toBeUndefined();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
 
 test.each([
   [undefined, undefined, "dark", "fallback"],

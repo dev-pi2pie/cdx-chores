@@ -136,6 +136,8 @@ The installed Get Terminal Details intent exposes title, working directory, PID,
 
 On macOS with Ghostty 1.4.0 and Node.js 26.13.1, two disposable first panes ran the same fresh Node.js probe with the hint unset. Each child followed its own process ancestry to Ghostty. The Light instance had no launch options. The Dark instance exposed both the switch disabling default files and the absolute path to its custom config, which included the Dark settings. The probe used no terminal input. This checks configuration ownership. Built palette and handoff results are separate. [Discovery spike](../../../scripts/spikes/adaptive-color-research/ghostty-configuration.ts)
 
+On the build based on `c59d14d6`, the named Light theme selected Light and the custom instance’s included background override selected Dark. On the Light configuration, an inherited Dark hint selected Dark and an explicit Light flag won over the hint. File fixtures checked theme lookup, root and nested include order, ambiguous pairs, missing themes and cycles.
+
 ### Ghostty launch hint
 
 On Ghostty 1.4.0 for macOS, two disposable theme files set the same environment variable to `light` or `dark`. Both used a black background. A separate foreground query confirmed green for the applied Light file and magenta for Dark before any test keys were queued. Each reading below came from a fresh Node.js 22.23.5 child. The original shell retained its surface ID across reload and the new split had a distinct ID. [Opt-in spike](../../../scripts/spikes/adaptive-color-research/ghostty-launch-hint.ts)

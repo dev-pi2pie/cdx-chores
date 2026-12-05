@@ -3,6 +3,7 @@ import { Command, CommanderError, Option } from "commander";
 import { getCliColors, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
 import { collectTerminalTheme } from "./cli/doctor/collect-terminal-theme";
+import { applyGhosttyConfiguration } from "./cli/ghostty/palette";
 import { toCliError } from "./cli/errors";
 import { runInteractiveMode } from "./cli/interactive";
 import {
@@ -129,6 +130,7 @@ export async function runCli(
     collected = true;
     const evidence = await collectTerminalTheme(cliRuntime);
     if (evidence) cliRuntime.palette = resolveCliPalette(cliRuntime.colorTheme, evidence.theme);
+    else await applyGhosttyConfiguration(cliRuntime);
   }
   const flushDiagnostic = configureCliProgramOutput(program, cliRuntime, () =>
     preparePalette(stderr),
