@@ -86,7 +86,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex app 1.0.0 · owning-client appearance | Server 1.0.1 (API 31) exposes block ownership and client inspection. No effective-appearance getter appeared in the server schemas or the attached app’s actions. | Client scheme actions change the setting. No ordinary-CLI readback established. | No reader to qualify | Open |
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Rex · owned-block inspection | `REX_BLOCK` identifies the caller. The server reports its owner. | [Owned-block trial](#rex-owned-block-discovery) found identical readbacks for explicit and brightness-derived schemes. | No new theme reader to qualify | Open |
-| Rex · terminal block data stream | Fresh Node.js child used the inherited server address and block ID. | [Initial theme message](#rex-block-data-stream) distinguished a block declaration from brightness fallback. | Passed for success, timeout and interruption | Integration open |
+| Rex · terminal block data stream | Fresh Node.js child used the inherited server address and block ID. | [Initial theme message](#rex-block-data-stream) distinguished a block declaration from brightness fallback. | Passed for success, timeout and interruption | [Built reader checks](#built-rex-reader) |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
 | Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
 
@@ -98,6 +98,8 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
 | Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 | Rex block data stream | `f49d635e..c9b44010` | Checked initial declarations, brightness fallback, defaults and all 17 shell handoffs against the fixture receipts. No findings. |
+| Rex.app-owned pane | `60578684..a136cf95` | Corrected the configured RGB readings across the three states. Re-review confirmed the scheme sequence, pane override and peer focus. |
+| Rex reader integration | `a136cf95..2e0e454e` | Review added terminal identity checks and a repeatable control/data protocol test. Re-review passed. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal) track integration separately from the research trials.
 
@@ -131,10 +133,20 @@ At `f49d635e`, a fresh Node.js 22.23.5 process in a disposable Rex shell block r
 
 A fixture client owned the calling block and set its state. The Rex session kept the peer focused, with the opposite scheme through the Light → Dark → Light sequence. Independent terminal queries checked each declaration and each supplied background before keys were queued. For each of the eight settings, two fresh readers ran, one per stdout destination. A seventeenth reader received `SIGINT` after the initial resize while waiting for the default theme. In all 17 runs, the successor received exactly `abc\n` from `ab` queued before collection and `c\n` sent after exit. Terminal settings matched before and after. The stream reader used no terminal input or mode changes.
 
-An explicit `theme.scheme` establishes the declaration applied to the block. An omitted scheme alongside RGB identifies Rex’s brightness fallback. The theme message has no field identifying the client, profile or desktop setting that supplied a declaration. GUI inheritance and built Doctor remain open.
+An explicit `theme.scheme` establishes the declaration applied to the block. An omitted scheme alongside RGB identifies Rex’s brightness fallback. The theme message has no field identifying the client, profile or desktop setting that supplied a declaration.
 
 ### Rex.app-owned shell pane
 
-At `60578684`, an ordinary shell in a new split ran the same TypeScript reader on Node.js 22.23.5. Rex.app 1.0.0 owned the block, and the existing peer kept focus. After a white-background Light baseline, the reader returned Light → Dark → Light with terminal and piped stdout as the user selected the appearance in Rex.app. During the sequence a pane-local override held the background black. Separate terminal queries confirmed black at each step, scheme replies of `2 → 1 → 2`, and a foreground change from dark to pale and back. Ownership, focus and TTY settings matched across the reads.
+At `60578684`, an ordinary shell in a new split ran the TypeScript reader. Rex.app owned the block, and the existing peer kept focus. After a white-background Light baseline, the reader returned Light → Dark → Light with terminal and piped stdout as the app appearance changed. During the sequence a pane-local override held the background black. Separate terminal queries confirmed black at each step, scheme replies of `2 → 1 → 2`, and a foreground change from dark to pale and back. Ownership, focus and TTY settings matched across the reads.
 
-With the pane-local override active, `OSC 11` reported black throughout. The stream’s `theme.background` followed the configured default through white (`#ffffff`), dark gray (`#0e1117`) and white. A Doctor reader can use the block’s declaration independently of RGB and needs a separate qualified measurement to report the pane’s live background.
+With the pane-local override active, `OSC 11` reported black throughout. The stream’s `theme.background` followed the configured palette through light, dark and light defaults. A Doctor reader can use the block’s declaration independently of RGB and needs a separate qualified measurement to report the pane’s live background.
+
+### Built Rex reader
+
+At `2e0e454e`, standalone Doctor read the confirmed block’s declaration through the local Rex stream. Both report formats credited `Rex block`, with a null reason, a detected palette and no measured RGB. An ordinary GUI-owned pane passed the Light checks with the peer focused. A valid ID for a different live block and a detached process both returned `unknown`.
+
+| Trial | Built Doctor result | Shell handoff |
+| --- | --- | --- |
+| Rex.app-owned shell, Light over black | Text and JSON agreed with terminal and piped stdout. | All four successors received exactly `abc\n` with matching terminal settings. |
+| Separate two-block control, black background with an explicit declaration | Light → Dark → Light with the opposite-scheme peer focused. Both formats and stdout destinations passed at each step. | Passed all 12 successes. |
+| Silent local endpoint in the GUI-owned shell | Deadline produced the unavailable report. `SIGINT` cancelled with exit 130. | Both preserved the four input bytes and terminal settings. |
