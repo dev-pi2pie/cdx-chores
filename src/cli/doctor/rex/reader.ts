@@ -3,7 +3,8 @@ import { createConnection } from "node:net";
 import WebSocket from "ws";
 
 import type { TerminalTheme } from "../../palette";
-import { RexInitialTheme } from "./stream";
+import type { RexProcesses } from "./identity";
+import { RexInitialTheme } from "./stream.ts";
 
 const maxBytes = 4 * 1024 * 1024;
 
@@ -59,6 +60,7 @@ async function withChannel<T>(
 export async function readRexBlockScheme(
   endpoint: { path: string; block: string },
   signal: AbortSignal,
+  matchesTerminal: (processes: RexProcesses) => Promise<boolean>,
 ): Promise<TerminalTheme | undefined> {
   const { path, block } = endpoint;
   return withChannel(path, "control", "rex.control.v1", signal, async (control) => {
@@ -67,7 +69,7 @@ export async function readRexBlockScheme(
         type: "hello",
         api_revision: 31,
         api_min_revision: 31,
-        client: { kind: "cli", name: "cdx-chores", version: "1" },
+        client: { kind: "cli", name: "cdx-chores" },
       }),
     );
     const welcome = JSON.parse((await control.receive()).toString());
@@ -94,6 +96,12 @@ export async function readRexBlockScheme(
     const session = match.target.session_id;
     if (typeof session !== "string" || !session.startsWith("session:")) return;
     await request("session.attach", { session_id: session });
+    const processes = await request("com.superlogical.terminal.process", {
+      session_id: session,
+      block_id: block,
+      args: {},
+    });
+    if (!(await matchesTerminal(processes))) return;
     const protocol = "rex.data.terminal.v1";
     const { ticket } = await request("data.connect", {
       session_id: session,
