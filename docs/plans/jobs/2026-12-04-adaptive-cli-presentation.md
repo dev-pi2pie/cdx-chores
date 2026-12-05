@@ -23,7 +23,7 @@ The fresh-pane standard calls for separate Light and Dark launches, a sourced Do
 
 ## Phase 2 evidence
 
-At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--details` conflict, and zero dependency-inspector calls. Regression tests cover invalid luminance and the palette reported for a programmatically supplied Light theme. Built Doctor honored an explicit Dark override. Rex’s light profile measured 5.74:1 contrast for error text with bold-as-bright. [Doctor routing tests](../../../test/doctor/commands/routing.app.test.ts) · [Palette routing tests](../../../test/cli-foundations/color/palette-routing.app.test.ts)
+At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--details` conflict, and zero dependency-inspector calls. That revision also checked invalid luminance and the palette reported for a programmatically supplied Light theme. Built Doctor honored an explicit Dark override. Rex’s light profile measured 5.74:1 contrast for error text with bold-as-bright. [Doctor routing tests](../../../test/doctor/commands/routing.app.test.ts) · [Palette routing tests](../../../test/cli-foundations/color/palette-routing.app.test.ts)
 
 ## Phase 2.1 evidence
 
@@ -118,6 +118,10 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Manual startup spike | `7754942f..2b9e776b` | Reviewed the opt-in built CLI check for timeout, queued menu input and interruption. The regular routing tests use injected streams. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli) track integration separately from the research trials.
+
+### Terminal appearance checks in the test suites
+
+Four Doctor formatting cases passed with an empty environment apart from the executable search path. They cover Light, Dark, a measured background with an explicit palette, and the unavailable report. General CLI flag and version badge checks remain in the regular suites. The palette, Ghostty, iTerm2 and Rex replays passed as five directly invoked scripts. Real-pane styling and input handoff use the disposable-pane spikes. The suite audit found no remaining desktop-terminal launch or profile lookup in the terminal-theme tests. Codex CLI and Pandoc have separate integration suites with declared prerequisites. [Contributor testing guide](../../guides/testing.md#terminal-appearance-checks)
 
 ### Fresh Ghostty panes
 

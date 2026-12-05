@@ -1,35 +1,55 @@
 import { expect, test } from "bun:test";
 
 import { formatTerminalThemeReport } from "../../../src/cli/doctor/terminal-theme";
-import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
+import { createCapturedRuntime } from "../../helpers/cli-test-utils";
 
-const cutoff = Math.sqrt(0.0525) - 0.05;
+const { runtime } = createCapturedRuntime({ colorEnabled: false });
 
 test.each([
-  [cutoff - Number.EPSILON, "dark"],
-  [cutoff, "light"],
-  [((0x75 / 255 + 0.055) / 1.055) ** 2.4, "dark"],
-  [((0x76 / 255 + 0.055) / 1.055) ** 2.4, "light"],
-] as const)("classifies supplied luminance %s as %s", (luminance, expected) => {
-  const { runtime } = createActionTestRuntime({ colorEnabled: false });
-  const background = { luminance, source: "Test measurement" };
-  const report = JSON.parse(formatTerminalThemeReport(runtime, true, background));
-  expect(report).toEqual({
-    theme: expected,
-    backgroundColor: null,
-    source: background.source,
+  ["light", "Light"],
+  ["dark", "Dark"],
+] as const)("formats a supplied %s scheme in text and JSON", (theme, label) => {
+  const reading = { theme, source: "Sample scheme" };
+  const rows = formatTerminalThemeReport(runtime, false, reading).split("\n");
+  expect(rows.map((row) => row.replace(/ +/g, " "))).toEqual([
+    `Terminal theme ${label} (Sample scheme)`,
+    `Palette ${label} (auto)`,
+  ]);
+  expect(JSON.parse(formatTerminalThemeReport(runtime, true, reading))).toEqual({
+    theme,
+    source: reading.source,
     reason: null,
-    palette: { theme: expected, origin: "detected" },
+    backgroundColor: null,
+    palette: { theme, origin: "detected" },
   });
-  expect(formatTerminalThemeReport(runtime, false, background)).not.toContain("Background color");
 });
 
-test.each([NaN, Infinity, -0.1, 1.1])("ignores invalid relative luminance %s", (luminance) => {
-  const { runtime } = createActionTestRuntime({ colorEnabled: false });
-  const evidence = { luminance, source: "Invalid reading", backgroundColor: "#ffffff" };
-  for (const json of [false, true]) {
-    expect(formatTerminalThemeReport(runtime, json, evidence)).toBe(
-      formatTerminalThemeReport(runtime, json),
-    );
-  }
+test("shows the measured background and the explicit palette separately", () => {
+  const input = { ...runtime, colorTheme: "dark" as const };
+  const reading = { source: "Sample measurement", luminance: 1, backgroundColor: "#ffffff" };
+  const text = formatTerminalThemeReport(input, false, reading);
+  expect(text).toMatch(/^Terminal theme +Light \(Sample measurement\)$/m);
+  expect(text).toMatch(/^Background color +#ffffff$/m);
+  expect(text).toMatch(/^Palette +Dark \(explicit\)$/m);
+  expect(JSON.parse(formatTerminalThemeReport(input, true, reading))).toEqual({
+    theme: "light",
+    source: reading.source,
+    reason: null,
+    backgroundColor: "#ffffff",
+    palette: { theme: "dark", origin: "explicit" },
+  });
+});
+
+test("formats the unavailable report and its fallback palette", () => {
+  const text = formatTerminalThemeReport(runtime, false);
+  expect(text).toMatch(/^Terminal theme +Not reported$/m);
+  expect(text).toMatch(/^Detection +Background unavailable$/m);
+  expect(text).toMatch(/^Palette +Dark \(fallback\)$/m);
+  expect(JSON.parse(formatTerminalThemeReport(runtime, true))).toEqual({
+    theme: "unknown",
+    source: null,
+    reason: "Background unavailable",
+    backgroundColor: null,
+    palette: { theme: "dark", origin: "fallback" },
+  });
 });

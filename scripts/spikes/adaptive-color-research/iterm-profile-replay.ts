@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+// Replay saved profiles with Bun. All preference reads use sample data.
+import assert from "node:assert/strict";
+import { PassThrough } from "node:stream";
+import { isDeepStrictEqual } from "node:util";
 import { fixedProfileTheme, readItermProfile } from "../../../src/cli/doctor/iterm-profile";
-import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
 
 function profile(name: string, value: number, options = "", colorSpace = "sRGB") {
   return `<dict>
@@ -22,14 +24,14 @@ function preferences(profiles: string, settings = "") {
   </plist>`;
 }
 
-test("selects the exact saved iTerm2 profile and uses sRGB at source precision", () => {
+function profilePrecision() {
   const xml = preferences(profile("Name", 117 / 255) + profile(" Name ", 118 / 255));
-  expect(fixedProfileTheme(xml, "Name")).toBe("dark");
-  expect(fixedProfileTheme(xml, " Name ")).toBe("light");
-  expect(fixedProfileTheme(xml, "missing")).toBeUndefined();
-});
+  assert.equal(fixedProfileTheme(xml, "Name"), "dark");
+  assert.equal(fixedProfileTheme(xml, " Name "), "light");
+  assert.equal(fixedProfileTheme(xml, "missing"), undefined);
+}
 
-test("declines ambiguous profiles, unresolved variants and unsupported settings", () => {
+function unsupportedProfiles() {
   const light = profile("day", 1);
   for (const xml of [
     preferences(light + profile("day", 0)),
@@ -39,18 +41,25 @@ test("declines ambiguous profiles, unresolved variants and unsupported settings"
     preferences(light, "<key>LoadPrefsFromCustomFolder</key><true/>"),
     preferences(light, "<key>DynamicProfilesPath</key><string>/custom</string>"),
   ])
-    expect(fixedProfileTheme(xml, "day")).toBeUndefined();
-});
-
-const env = { TERM_PROGRAM: "iTerm.app", ITERM_SESSION_ID: "session", ITERM_PROFILE: "day" };
-function terminal() {
-  const { runtime } = createActionTestRuntime();
-  runtime.platform = "darwin";
-  Object.assign(runtime.stdout, { isTTY: true });
-  return runtime;
+    assert.equal(fixedProfileTheme(xml, "day"), undefined);
 }
 
-test("reads the launch suite only in a local iTerm2 session", async () => {
+const env = { TERM_PROGRAM: "iTerm.app", ITERM_SESSION_ID: "session", ITERM_PROFILE: "day" };
+
+function terminal() {
+  return {
+    cwd: process.cwd(),
+    now: () => new Date(),
+    platform: "darwin" as const,
+    colorEnabled: true,
+    displayPathStyle: "relative" as const,
+    stdin: process.stdin,
+    stdout: Object.assign(new PassThrough(), { isTTY: true }),
+    stderr: process.stderr,
+  };
+}
+
+async function launchSuite() {
   const calls: string[][] = [];
   let dynamic = "";
   const read = async (file: string, args: string[]) => {
@@ -66,25 +75,35 @@ test("reads the launch suite only in a local iTerm2 session", async () => {
     { STY: "screen" },
     { ITERM_PROFILE: "" },
   ]) {
-    expect(
+    assert.equal(
       await readItermProfile(terminal(), { ...options, env: { ...env, ...vars } }),
-    ).toBeUndefined();
+      undefined,
+    );
   }
-  expect(await readItermProfile(terminal(), { ...options, host: "linux" })).toBeUndefined();
-  expect(calls).toHaveLength(0);
-  expect(await readItermProfile(terminal(), options)).toBe("light");
-  expect(calls).toContainEqual(["/usr/bin/defaults", "export", "com.googlecode.iterm2", "-"]);
+  assert.equal(await readItermProfile(terminal(), { ...options, host: "linux" }), undefined);
+  assert.equal(calls.length, 0);
+  assert.equal(await readItermProfile(terminal(), options), "light");
+  assert.ok(
+    calls.some((call) =>
+      isDeepStrictEqual(call, ["/usr/bin/defaults", "export", "com.googlecode.iterm2", "-"]),
+    ),
+  );
   dynamic = "another-profile.json\n";
-  expect(
+  assert.equal(
     await readItermProfile(terminal(), {
       ...options,
       env: { ...env, IT2_SUITE: "com.example.suite" },
     }),
-  ).toBeUndefined();
-  expect(calls).toContainEqual(["/usr/bin/defaults", "export", "com.example.suite", "-"]);
-});
+    undefined,
+  );
+  assert.ok(
+    calls.some((call) =>
+      isDeepStrictEqual(call, ["/usr/bin/defaults", "export", "com.example.suite", "-"]),
+    ),
+  );
+}
 
-test("releases both iTerm2 reads on failure, timeout and interruption", async () => {
+async function cancelReads() {
   const listeners = process.listenerCount("SIGINT");
   for (const outcome of ["missing", "failed", "timeout", "interrupt"]) {
     const signals: AbortSignal[] = [];
@@ -102,12 +121,21 @@ test("releases both iTerm2 reads on failure, timeout and interruption", async ()
     const pending = readItermProfile(terminal(), { host: "darwin", env, read });
     if (outcome === "interrupt") {
       process.emit("SIGINT");
-      await expect(pending).rejects.toThrow("Operation cancelled.");
+      await assert.rejects(pending, /Operation cancelled\./);
     } else {
-      expect(await pending).toBeUndefined();
+      assert.equal(await pending, undefined);
     }
-    expect(signals).toHaveLength(2);
-    expect(signals.every((signal) => signal.aborted)).toBe(true);
-    expect(process.listenerCount("SIGINT")).toBe(listeners);
+    assert.equal(signals.length, 2);
+    assert.equal(
+      signals.every((signal) => signal.aborted),
+      true,
+    );
+    assert.equal(process.listenerCount("SIGINT"), listeners);
   }
-});
+}
+
+profilePrecision();
+unsupportedProfiles();
+await launchSuite();
+await cancelReads();
+console.log("iTerm2 profile selection and cancellation passed.");

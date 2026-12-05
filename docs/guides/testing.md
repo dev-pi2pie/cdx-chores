@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-11-23
+modified-date: 2026-12-05
 status: completed
 agent: codex
 ---
@@ -26,6 +26,19 @@ bun run test:all --keep-results
 ```
 
 Each selected suite checks its prerequisites and runs once, without automatic retries. Missing prerequisites fail the suite. `test:all` continues after a failed suite when its processes have stopped and its files can be safely handled. Cancellation or unresolved process/file ownership stops further scheduling.
+
+## Terminal appearance checks
+
+Regular terminal-theme tests format supplied Light, Dark and unavailable values. They run on any host, including machines without a supported terminal. Run terminal-specific profile, configuration and protocol replays directly with Bun. Run the packaged palette spike with Node after building the CLI. The [terminal research scripts](../../scripts/spikes/adaptive-color-research/) also include probes for use in a disposable pane. Record real-app compatibility only after checking the built CLI in that terminal. [Fresh-pane procedure](../researches/research-2026-12-04-adaptive-cli-presentation.md#fresh-pane-acceptance-procedure)
+
+```sh
+bun scripts/spikes/adaptive-color-research/palette-selection.ts
+bun scripts/spikes/adaptive-color-research/ghostty-config-replay.ts
+bun scripts/spikes/adaptive-color-research/iterm-profile-replay.ts
+bun scripts/spikes/adaptive-color-research/rex-stream-replay.ts
+bun run build
+node scripts/spikes/adaptive-color-research/ghostty-packaged-palette.ts
+```
 
 ## Platform requirements and verification coverage
 

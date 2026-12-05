@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+// Replay Ghostty configuration and launch cases with Bun using temporary files.
+import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -6,11 +7,9 @@ import { PassThrough } from "node:stream";
 import { readFixedGhosttyTheme } from "../../../src/cli/ghostty/configuration";
 import { launchOptions, launchDirectories } from "../../../src/cli/ghostty/launch";
 import { readGhosttyConfiguration } from "../../../src/cli/ghostty/palette";
-import { createCapturedRuntime } from "../../helpers/cli-test-utils";
-
 import { ghosttyLaunchHint, resolveCliPalette } from "../../../src/cli/palette";
 
-test("fixed Ghostty backgrounds follow root, include and theme precedence", async () => {
+async function fixedBackgrounds() {
   const home = mkdtempSync(join(tmpdir(), "cli-ghostty-"));
   const env = { HOME: home, GHOSTTY_RESOURCES_DIR: join(home, "resources") };
   const write = (file: string, value: string) => {
@@ -28,25 +27,26 @@ test("fixed Ghostty backgrounds follow root, include and theme precedence", asyn
     write(".config/ghostty/themes/Example", "background = #ffffff");
     write(".config/ghostty/config", "background = #000000");
     write(".config/ghostty/config.ghostty", "background = #ffffff");
-    expect(await read({ defaults: true }, "linux")).toBe("light");
+    assert.equal(await read({ defaults: true }, "linux"), "light");
     write(
       "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
       "background = #000001",
     );
-    expect(await read({ defaults: true })).toBe("dark");
-    expect(
+    assert.equal(await read({ defaults: true }), "dark");
+    assert.equal(
       await readFixedGhosttyTheme(
         { defaults: true },
         { ...env, CFFIXED_USER_HOME: join(home, "separate") },
         "darwin",
         AbortSignal.timeout(2000),
       ),
-    ).toBe("light");
+      "light",
+    );
     write(
       "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
       "background = #ffffff\nconfig-file = ~/.config/ghostty/config",
     );
-    expect(await read({ defaults: true })).toBe("dark");
+    assert.equal(await read({ defaults: true }), "dark");
     const config = write(
       "custom",
       "theme = Example\nconfig-file = ?missing\nconfig-file = one\nconfig-file = two",
@@ -54,45 +54,45 @@ test("fixed Ghostty backgrounds follow root, include and theme precedence", asyn
     write("one", "config-file = deep");
     write("two", "background = #ffffff");
     write("deep", "background = #000000");
-    expect(await read({ config })).toBe("dark");
+    assert.equal(await read({ config }), "dark");
     write("custom", "theme = Example");
-    expect(await read({ config })).toBe("light");
+    assert.equal(await read({ config }), "light");
     write("custom", "theme = light:Example,dark:Other\nbackground = #ffffff");
-    expect(await read({ config })).toBeUndefined();
+    assert.equal(await read({ config }), undefined);
     write("custom", "config-file = custom");
-    expect(await read({ config })).toBeUndefined();
+    assert.equal(await read({ config }), undefined);
     write("custom", "theme = missing");
-    expect(await read({ config })).toBeUndefined();
+    assert.equal(await read({ config }), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-});
+}
 
-test("Ghostty config validation rejects repeated includes even when a background is available", async () => {
+async function repeatedIncludes() {
   const home = mkdtempSync(join(tmpdir(), "cli-ghostty-includes-"));
   const config = join(home, "config");
   const read = () =>
     readFixedGhosttyTheme({ config }, { HOME: home }, "darwin", AbortSignal.timeout(2000));
   try {
     writeFileSync(config, "background = #ffffff\nconfig-file = ?missing\nconfig-file = missing");
-    expect(await read()).toBeUndefined();
+    assert.equal(await read(), undefined);
     writeFileSync(config, "config-file = ?~/light\nconfig-file = dark\nconfig-file = light");
     writeFileSync(join(home, "light"), "background = #ffffff");
     writeFileSync(join(home, "dark"), "background = #000000");
-    expect(await read()).toBeUndefined();
+    assert.equal(await read(), undefined);
     writeFileSync(config, "config-file = light\nconfig-file = dark");
     writeFileSync(join(home, "light"), "background = #ffffff\nconfig-file = nested");
     writeFileSync(join(home, "nested"), "config-file = light\nconfig-file = tail");
     writeFileSync(join(home, "tail"), "background = #090909");
-    expect(await read()).toBeUndefined();
+    assert.equal(await read(), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-});
+}
 
-test("configuration ownership requires a supported launch and identifiable directories", () => {
-  expect(launchOptions([])).toEqual({ defaults: true });
-  expect(launchOptions(["--config-default-files=false", "--config-file=/custom dark"])).toEqual({
+function launchArguments() {
+  assert.deepEqual(launchOptions([]), { defaults: true });
+  assert.deepEqual(launchOptions(["--config-default-files=false", "--config-file=/custom dark"]), {
     config: "/custom dark",
   });
   for (const args of [
@@ -101,22 +101,23 @@ test("configuration ownership requires a supported launch and identifiable direc
     ["--config-default-files=false", "--config-file=relative"],
     ["--theme=Day"],
   ])
-    expect(launchOptions(args)).toBeUndefined();
-  expect(
+    assert.equal(launchOptions(args), undefined);
+  assert.deepEqual(
     launchDirectories(
       ["HOME=/owner", "XDG_CONFIG_HOME=/custom dir", "UNRELATED=ignored"],
       "/bundle",
     ),
-  ).toEqual({ HOME: "/owner", XDG_CONFIG_HOME: "/custom dir", GHOSTTY_RESOURCES_DIR: "/bundle" });
+    { HOME: "/owner", XDG_CONFIG_HOME: "/custom dir", GHOSTTY_RESOURCES_DIR: "/bundle" },
+  );
   for (const entries of [
     [],
     ["HOME=/owner", "HOME=/other"],
     ["HOME=/owner", "XDG_CONFIG_HOME=relative"],
   ])
-    expect(launchDirectories(entries, "/bundle")).toBeUndefined();
-});
+    assert.equal(launchDirectories(entries, "/bundle"), undefined);
+}
 
-test("Ghostty configuration lookup ignores remote sessions and abandons failed or late reads", async () => {
+async function lookupDeadline() {
   const keys = [
     "TERM_PROGRAM",
     "GHOSTTY_BIN_DIR",
@@ -127,8 +128,16 @@ test("Ghostty configuration lookup ignores remote sessions and abandons failed o
     "STY",
   ];
   const original = keys.map((key) => process.env[key]);
-  const { runtime } = createCapturedRuntime();
-  runtime.stdin = Object.assign(new PassThrough(), { isTTY: true }) as unknown as NodeJS.ReadStream;
+  const runtime = {
+    cwd: process.cwd(),
+    now: () => new Date(),
+    platform: process.platform,
+    colorEnabled: true,
+    displayPathStyle: "relative" as const,
+    stdout: process.stdout,
+    stderr: process.stderr,
+    stdin: Object.assign(new PassThrough(), { isTTY: true }) as unknown as NodeJS.ReadStream,
+  };
   try {
     for (const key of keys) delete process.env[key];
     Object.assign(process.env, {
@@ -142,9 +151,9 @@ test("Ghostty configuration lookup ignores remote sessions and abandons failed o
       return "light" as const;
     };
     process.env.SSH_CONNECTION = "remote";
-    expect(await readGhosttyConfiguration(runtime, read)).toBeUndefined();
+    assert.equal(await readGhosttyConfiguration(runtime, read), undefined);
     delete process.env.SSH_CONNECTION;
-    expect(calls).toBe(0);
+    assert.equal(calls, 0);
     const home = mkdtempSync(join(tmpdir(), "ghostty-fallback-"));
     try {
       const config = join(home, "config");
@@ -154,54 +163,42 @@ test("Ghostty configuration lookup ignores remote sessions and abandons failed o
         "#".repeat(256 * 1024 + 1),
       ]) {
         writeFileSync(config, content);
-        expect(
+        assert.equal(
           await readGhosttyConfiguration(runtime, (_bin, platform, signal) =>
             readFixedGhosttyTheme({ config }, { HOME: home }, platform, signal),
           ),
-        ).toBeUndefined();
+          undefined,
+        );
       }
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
-    expect(await readGhosttyConfiguration(runtime, async () => undefined)).toBeUndefined();
-    expect(
+    assert.equal(await readGhosttyConfiguration(runtime, async () => undefined), undefined);
+    assert.equal(
       await readGhosttyConfiguration(runtime, async () => {
         throw new Error("process table unavailable");
       }),
-    ).toBeUndefined();
+      undefined,
+    );
     const late = Promise.withResolvers<"light">();
-    expect(await readGhosttyConfiguration(runtime, () => late.promise)).toBeUndefined();
+    assert.equal(await readGhosttyConfiguration(runtime, () => late.promise), undefined);
     late.resolve("light");
     await late.promise;
-    expect(await readGhosttyConfiguration(runtime, read)).toBe("light");
+    assert.equal(await readGhosttyConfiguration(runtime, read), "light");
   } finally {
     keys.forEach((key, i) => {
       if (original[i] === undefined) delete process.env[key];
       else process.env[key] = original[i];
     });
   }
-});
+}
 
-test.each([
-  [undefined, undefined, "dark", "fallback"],
-  ["auto", undefined, "dark", "fallback"],
-  ["auto", "light", "light", "detected"],
-  ["auto", "dark", "dark", "detected"],
-  ["light", "dark", "light", "explicit"],
-  ["dark", "light", "dark", "explicit"],
-] as const)("resolves %s with %s evidence", (choice, detected, theme, origin) => {
-  expect(resolveCliPalette(choice, detected)).toEqual({
-    theme,
-    origin,
-  });
-});
-
-test("only a configured local Ghostty shell supplies a launch hint", () => {
+function launchHint() {
   const env = { TERM_PROGRAM: "ghostty", CDX_CHORES_GHOSTTY_LAUNCH_HINT: "light" };
-  expect(ghosttyLaunchHint(env)).toBe("light");
-  expect(ghosttyLaunchHint({ ...env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: "dark" })).toBe("dark");
+  assert.equal(ghosttyLaunchHint(env), "light");
+  assert.equal(ghosttyLaunchHint({ ...env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: "dark" }), "dark");
   for (const value of [undefined, "", "auto", "Light", "dark "]) {
-    expect(ghosttyLaunchHint({ ...env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: value })).toBeUndefined();
+    assert.equal(ghosttyLaunchHint({ ...env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: value }), undefined);
   }
   for (const context of [
     { TERM_PROGRAM: "iTerm.app" },
@@ -210,18 +207,29 @@ test("only a configured local Ghostty shell supplies a launch hint", () => {
     { SSH_TTY: "tty" },
     { SSH_CONNECTION: "remote" },
   ]) {
-    expect(ghosttyLaunchHint({ ...env, ...context })).toBeUndefined();
+    assert.equal(ghosttyLaunchHint({ ...env, ...context }), undefined);
   }
-});
+}
 
-test("the Ghostty launch hint yields to an explicit palette and a supplied theme", () => {
-  expect(resolveCliPalette("auto", undefined, "light")).toEqual({
+function palettePriority() {
+  assert.deepEqual(resolveCliPalette("auto", undefined, "light"), {
     theme: "light",
     origin: "ghostty-launch-hint",
   });
-  expect(resolveCliPalette("auto", "dark", "light")).toEqual({ theme: "dark", origin: "detected" });
-  expect(resolveCliPalette("dark", undefined, "light")).toEqual({
+  assert.deepEqual(resolveCliPalette("auto", "dark", "light"), {
+    theme: "dark",
+    origin: "detected",
+  });
+  assert.deepEqual(resolveCliPalette("dark", undefined, "light"), {
     theme: "dark",
     origin: "explicit",
   });
-});
+}
+
+await fixedBackgrounds();
+await repeatedIncludes();
+launchArguments();
+await lookupDeadline();
+launchHint();
+palettePriority();
+console.log("Ghostty configuration, hints and lookup deadlines passed.");

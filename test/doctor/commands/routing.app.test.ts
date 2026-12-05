@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Command } from "commander";
 
-import { runCli as runCliInProcess } from "../../../src/command";
 import { actionDoctor } from "../../../src/cli/actions";
 import type { DoctorOptions } from "../../../src/cli/actions/doctor";
 import { registerCliCommands } from "../../../src/cli/commands";
@@ -86,86 +85,6 @@ describe("doctor command routing", () => {
     expect(program.stderr.text).toContain("Usage: cdx-chores doctor [options]");
     expect(actionCalls).toBe(0);
     expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });
-  });
-
-  test.each([false, true])(
-    "reports supplied background evidence without dependency discovery (json=%s)",
-    async (json) => {
-      const source = "Test measurement";
-      const fixture = createDoctorFixture();
-      const program = createProgram({
-        actionDoctorImpl: async (runtime, options) => {
-          await actionDoctor(runtime, {
-            ...options,
-            inspectors: fixture.inspectors,
-            terminalBackground: {
-              luminance: 1,
-              backgroundColor: "#ffffff",
-              source,
-            },
-          });
-        },
-      });
-      await program.parse(["doctor", "--terminal-theme", ...(json ? ["--json"] : [])]);
-
-      expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });
-      expect(program.stderr.text).toBe("");
-      if (json) {
-        expect(JSON.parse(program.stdout.text)).toEqual({
-          theme: "light",
-          backgroundColor: "#ffffff",
-          source,
-          reason: null,
-          palette: { theme: "light", origin: "detected" },
-        });
-      } else {
-        expect(program.stdout.text).toMatch(/Terminal theme\s+Light/u);
-        expect(program.stdout.text).toMatch(/Terminal theme\s+Light \(Test measurement\)/u);
-        expect(program.stdout.text).toMatch(/Background color\s+#ffffff/u);
-        expect(program.stdout.text).toMatch(/^Palette\s+Light \(auto\)$/mu);
-      }
-    },
-  );
-
-  test("reports unknown independently of an explicit palette and keeps JSON on stdout", () => {
-    const text = runCli(["doctor", "--terminal-theme"]);
-    expect(text.exitCode).toBe(0);
-    expect(text.stderr).toBe("");
-    expect(text.stdout).toMatch(/^Terminal theme +Not reported$/mu);
-    expect(text.stdout).toMatch(/^Detection +Background unavailable$/mu);
-    const automatic = runCli(["doctor", "--terminal-theme", "--json"], undefined, {
-      CDX_CHORES_GHOSTTY_LAUNCH_HINT: undefined,
-    });
-    const forced = runCli(["doctor", "--terminal-theme", "--json", "--color-theme=light"]);
-    expect(automatic.exitCode).toBe(0);
-    expect(forced.exitCode).toBe(0);
-    expect(automatic.stderr).toBe("");
-    expect(forced.stderr).toBe("");
-    expect(JSON.parse(automatic.stdout)).toMatchObject({
-      theme: "unknown",
-      source: null,
-      backgroundColor: null,
-      reason: "Background unavailable",
-      palette: { theme: "dark", origin: "fallback" },
-    });
-    expect(JSON.parse(forced.stdout)).toMatchObject({
-      theme: "unknown",
-      palette: { theme: "light", origin: "explicit" },
-    });
-  });
-
-  test("reports the invocation palette when the caller supplies a theme to runCli", async () => {
-    const { runtime, stdout, stderr } = createActionTestRuntime({ colorEnabled: false });
-    await runCliInProcess(["node", "test", "doctor", "--terminal-theme", "--json"], {
-      ...runtime,
-      terminalTheme: "light",
-    });
-    expect(stderr.text).toBe("");
-    expect(JSON.parse(stdout.text)).toMatchObject({
-      theme: "unknown",
-      source: null,
-      palette: { theme: "light", origin: "detected" },
-    });
   });
 
   test("exposes accepted help text and built-CLI conflict behavior", () => {
