@@ -89,7 +89,7 @@ A controlled PTY replayed Ghostty and Rex replies and checked what a fresh reade
 | Missing or late reply | A missing reply yielded `Unknown`. Delayed RGB or `DA1` reached the next reader after exit, including after timeout or interruption. |
 | Passive probe control | With either stdout destination, the next reader received exactly the queued bytes `61 62 0a` and the original TTY settings were preserved. |
 
-The active query restored terminal settings but failed shell handoff. Built Doctor keeps it disabled. The three built-terminal checks remain open. [Verification record](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence)
+The active query restored terminal settings but failed shell handoff. Built Doctor keeps it disabled. [Probe evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence)
 
 #### Interactive menu experiment
 
@@ -207,7 +207,7 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme inspection.** Choose the meaning of Light and Dark, qualify the source, and verify shell handoff and built Doctor separately in each terminal. For RGB sources, check both sides of the luminance cutoff. [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-qualify-a-terminal-theme-signal)
+- **Theme inspection.** Record the inspector standard and collector design. Qualify the selected source and verify shell handoff and built Doctor separately in each terminal. For RGB sources, check both sides of the luminance cutoff. [Collector design](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.

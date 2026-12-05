@@ -6,13 +6,15 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 is comparing theme signals. The next decision is what Doctor should report when terminal appearance and pane background disagree. [Phase 2.2 checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-22-qualify-a-terminal-theme-signal) · [Signal comparison](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
+Phase 2.2 is designing the collector. The first decision is what Doctor should report for a black calling pane when terminal appearance is fixed at Light. [Inspector design checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector) · [Signal comparison](../../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1. Palette and version badge        | Shared Light and Dark palettes, global option, readable badges            | `affff72b`, `b7802d52`, `e6d14694`, `fb94f88d`, `55a19597`, `26dd9a10` | 2,748 unit and 2,811 app cases, Node.js PTY and live badge checks | `1df34993..26dd9a10` · No remaining findings                             |
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
-| 2.2. Terminal theme signal | Foreground query disabled, unavailable wording verified | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | PTY handoff, built fallback, passive probes | All three built-Doctor terminal checks open |
+| 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
+| 2.2. Inspector standard and collector design | In progress | — | Theme meaning, collector result, resolver and qualification procedure | Design review pending |
+| 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All three terminal checks open](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -23,7 +25,7 @@ Phase 2.2 is comparing theme signals. The next decision is what Doctor should re
 
 At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--details` conflict, and zero dependency-inspector calls. Regression tests cover invalid luminance and the palette reported for a programmatically supplied Light theme. Built Doctor honored an explicit Dark override. Rex’s light profile measured 5.74:1 contrast for error text with bold-as-bright. [Doctor routing tests](../../../test/doctor/commands/routing.app.test.ts) · [Palette routing tests](../../../test/cli-foundations/color/palette-routing.app.test.ts)
 
-## Phase 2.2 evidence
+## Phase 2.1 evidence
 
 **Foreground query.** The Ghostty and Rex prototypes returned Light → Dark → Light. The initial research was reviewed in `26dd9a10..ccbd91f9`. Review of `bc8e4697..2cce22b0` found a missing foreground-process-group assertion. After the fix, 11 PTY trials per runtime on Node.js 22.23.5 and 26.13.1 demonstrated key loss, stale RGB, and replies reaching the next reader. Re-review of `bc8e4697..2b69282e` found no remaining issues. [Handoff evidence](../../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
 
@@ -36,3 +38,7 @@ At `fe477dc4`, routing tests covered supplied evidence, plain JSON, the `--detai
 | iTerm2 | The session API confirmed the pane background with credentials and returned HTTP 401 without them. The passive probe preserved queued keys in a controlled PTY. With appearance fixed at Light and the peer focused, the scheme query returned Light → Dark → Light. Its shell handoff remains open. [Scheme readings](../../researches/research-2026-12-04-adaptive-cli-presentation.md#iterm2-color-scheme-reply) |
 | Ghostty | Peer focus and TTY settings were verified. The passive run lacked an independent color reading. |
 | Rex | The session confirmed peer focus and both panes retained their TTY settings. Screen exports showed the stage markers and omitted background RGB. |
+
+## Phase 2.3 evidence
+
+Built Doctor acceptance is open for iTerm2, Ghostty, and Rex. [Live acceptance checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)

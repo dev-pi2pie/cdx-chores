@@ -46,38 +46,39 @@ Use `git rev-parse --short=8 <commit>` for commit references. For each phase che
 - [x] Check Light Doctor report legibility in Rex with bold-as-bright emulated in the compact and detailed reports.
 - [x] Assert that successful theme inspection makes zero dependency-inspector calls in the [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts).
 
-## Phase 2.2. Qualify a terminal theme signal
-
-Standalone `doctor --terminal-theme` currently targets the calling pane’s effective background. Keep the investigation compatible with an ordinary TypeScript CLI running on Node.js on macOS, Linux, and Windows, without AppleScript, terminal-specific tools, or a custom launcher. The three live terminal checks below cover macOS. Record support on other operating systems only where tested.
-
-**Choose what Doctor reports**
-
-- [ ] Decide what Doctor should report when terminal appearance is fixed at Light and the calling pane has a black background. The current expectation is Dark. Record the chosen meaning, the expected result in this case, and the source to try next. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
-
-**Qualify the source and shell handoff**
+## Phase 2.1. Verify fallback behavior and record early probes
 
 - [x] Measure Light → Dark → Light in the same Ghostty and Rex panes with a disposable `OSC 11` background request followed by a primary device attributes request (`DA1`). Controlled PTY replay reproduced lost keys, stale measurements, and late replies at the next reader. [Prototype results](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-experiment-results)
-- [ ] In an ordinary Node.js process, compare the selected signal with an independent reference for its scope. Vary terminal appearance and pane background separately. Record how the process obtains the value with redirected stdout, and what happens if the capability is missing, inaccessible, or describes a different host.
-- [ ] Verify shell handoff on success, timeout, and interruption. A fresh reader must receive the queued keystrokes in order, with the original terminal settings. For a TTY query, require foreground ownership and matching input and terminal stderr. Test fragmented, missing, stale, competing, and late replies under a bounded deadline, including after exit. Each caller must receive only its own reply and the next reader must receive zero reply bytes. The previous `OSC 11` and `DA1` exchange failed this check. [Handoff trials](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
 - [x] When no background source is available, show `Background unavailable` in the text report’s Detection row and the JSON `reason` field. Keep palette override instructions in the CLI color guide and verify both output formats.
 
-**Implement the standalone theme inspector**
+The passive probes and the iTerm2 scheme trial are recorded with their limits in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence).
 
-Today the formatter classifies a supplied luminance value. Ordinary CLI invocations have no live collector. Move classification into a dedicated TypeScript module shared across operating systems. Enable live collection only in standalone Doctor after the source and shell handoff pass qualification.
+## Phase 2.2. Define the inspector standard and design the collector
 
-- [ ] **Collect the signal and its scope.** Record the source, the value it supplied (RGB, luminance, or Light/Dark), and what it describes (calling pane, terminal app, profile, or desktop). Verify the scope of a scheme reply for each terminal. Keep platform-specific access in the collector. Return unavailable without probe writes or mode changes for known missing capabilities and ineligible sessions.
-- [ ] **Resolve the theme.** Use one pure resolver for supplied and live evidence. For the pane contract, classify luminance at source precision, deriving it from RGB when needed. Test the boundary with `#757575` (Dark) and `#767676` (Light). Accept a terminal’s Light/Dark value for this contract only if its classification rule matches Doctor’s across the supported color space. If the rule differs or is unverified, require a measurement. For declared appearance, require a value from the chosen scope. Preserve the source and any measured RGB. Return unavailable when qualifying evidence is missing or invalid. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts)
-- [ ] **Render the report.** Use one result for text and JSON. Show `Unknown` with a reason when evidence is unavailable. Without exact RGB, omit the text color row and set `backgroundColor: null` in JSON. Use the palette resolver for the palette and its origin. Test Dark fallback in `auto` and explicit palette selection independent of detection. Ordinary commands, `--version`, and the menu must issue no query. [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
+Built Doctor classifies supplied luminance in the formatter. Ordinary CLI invocations have no live collector. Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Windows, without AppleScript, terminal-specific tools, or a custom launcher.
 
-**Verify theme detection and shell handoff in each terminal**
+- [ ] **Choose what Doctor reports.** Record the meaning of Light and Dark when appearance and background disagree. The proposed standard follows the calling pane’s effective default background. With appearance fixed at Light and the opposite-colored pane focused, white → black → reset should yield Light → Dark → Light. If declared appearance is chosen, specify the expected result for the same black override. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
+- [ ] **Define the collector result.** Specify the source, the observed value (RGB, luminance, or Light/Dark), and its scope (calling pane, app, profile, or desktop). Keep platform-specific access in the collector. Define when it returns unavailable, including missing capabilities and evidence from the wrong host.
+- [ ] **Define resolution and reporting.** Use a shared pure resolver for supplied and live evidence. For the pane standard, classify measured luminance at source precision. Accept a terminal’s Light/Dark value only if its scope and classification rule match Doctor’s across the supported color space. Otherwise require a measurement. For declared appearance, require evidence from the chosen scope. Text and JSON use the same result and source. Missing evidence reports `Unknown` with `Background unavailable`. A palette override affects only the palette.
+- [ ] **Select the first candidate and write its qualification procedure.** Start with pane RGB as the proposed signal and a disposable `OSC 11` reading as the reference. Specify how an ordinary CLI could obtain the value, what independently confirms it, and how to test input preservation. Revisit the failed foreground reader only if the candidate changes how replies are kept separate from keystrokes. [Handoff trials](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
 
-Run built Doctor with the qualified collector. For a pane background, change white → black → white with an opposite-colored pane focused. For declared appearance, toggle Light → Dark → Light and check the black pane override against the chosen contract. Independently confirm each state at the collector’s scope. Text and JSON must report the matching theme and source at every step.
+Close this section when the job record links the reviewed design, the expected result for the black override, and a procedure with pass and fail criteria. Live terminal results belong in the next section.
 
-Repeat with stdout redirected. After each run, the next shell reader must receive exactly the queued keys in order, with the original terminal settings. Check off each passing terminal after recording its signal, scope, results, tested revision, and reviewed range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence).
+## Phase 2.3. Qualify and implement live theme inspection
+
+- [ ] **Qualify the source.** Compare the candidate with an independent reference for its scope. Vary terminal appearance and pane background separately. Check redirected stdout, missing or inaccessible capabilities, and a different display host. Record a mismatch or timeout against that candidate and continue independent checks.
+- [ ] **Verify shell handoff.** Test success, timeout, and interruption in a controlled PTY. A fresh reader must receive exactly the queued keys in order with the original terminal settings. For a TTY query, require foreground ownership and matching input and terminal stderr. Under a bounded deadline, exercise fragmented, missing, stale, competing, and late replies. Each caller must receive only its own reply, with zero reply bytes reaching the next reader after exit. Keep a failing transport disabled.
+- [ ] **Integrate the qualified collector.** Enable live collection only in standalone `doctor --terminal-theme`. Route supplied measurements through the same resolver. Test the luminance boundary at `#757575` (Dark) and `#767676` (Light). Verify text and JSON, the unavailable reason, Dark fallback in `auto`, and explicit palette selection. Without exact RGB, omit the text color row and return `backgroundColor: null`. Verify zero probe writes or mode changes in ineligible sessions and zero queries from ordinary commands, `--version`, and the menu. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
+
+### Verify built Doctor in each terminal
+
+For the pane standard, keep appearance fixed at Light, apply a black override to a white calling pane, then reset it. Keep an opposite-colored peer focused and independently confirm each state. For declared appearance, toggle Light → Dark → Light and check the black override against the recorded decision. Require matching themes and sources in text and JSON, with terminal and redirected stdout. After each run, verify the next reader’s keys and terminal settings.
 
 - [ ] iTerm2 calling session
 - [ ] Ghostty calling surface
 - [ ] Rex calling shell block
+
+Record each terminal’s signal, scope, results, tested revision, and reviewed range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence). Check it off only after both detection and shell handoff pass. These live checks cover macOS. Record other operating systems as they are tested.
 
 ## Phase 3. Reusable waiting indicator
 
