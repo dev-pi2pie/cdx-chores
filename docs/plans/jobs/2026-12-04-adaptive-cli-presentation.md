@@ -74,7 +74,7 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 ## Phase 2.3 evidence
 
-The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document exactly what those builds observed. The plan now tracks fresh-pane support and the proposed Doctor wording separately. This revision added no runtime results.
+The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document what those builds observed. The planned Doctor text uses `Palette` for the selected colors and `Ghostty config` for a theme read from saved settings. Built verification of these labels is pending.
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 

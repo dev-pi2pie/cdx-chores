@@ -61,14 +61,14 @@ flowchart TD
     B -->|No| M{"Verified live background and safe input handoff?"}
     M -->|Yes| L
     M -->|No| C{"Valid launch hint for this pane?"}
-    C -->|Yes| T["Report Light or Dark and name the hint or configuration"]
+    C -->|Yes| T["Name the theme source, e.g. Ghostty launch hint or Ghostty config"]
     C -->|No| D{"Verified fixed theme for this pane?"}
     D -->|Yes| T
     D -->|No| U["Report: Not reported"]
     L --> P["Auto uses the live result"]
     T --> Q["Auto uses the reported theme unless the caller supplied a palette preference"]
     U --> F["Auto uses the supplied palette preference or Dark (fallback)"]
-    P --> O["An explicit Light or Dark flag overrides the palette only"]
+    P --> O["Apply any explicit Light or Dark flag to the palette only"]
     Q --> O
     F --> O
 ```
@@ -161,7 +161,7 @@ In synthetic PTY trials, a retained reader handled a split reply and passed thro
 
 Use one invocation palette for every theme-aware formatter. An explicit `light` or `dark` wins. In `auto`, use the live result first (declared scheme, then qualified measurement), followed by a programmatically supplied preference, the valid launch hint, the verified fixed configuration and finally Dark fallback. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point] [Ghostty opt-in](../guides/cli-output-and-color.md#ghostty-launch-hint)
 
-The Ghostty fallback classifies the saved background of a fixed theme, including a background override. Saving a Dark override selected Dark before the pane reloaded. The current build labels the palette `Ghostty configuration`. The proposed report also credits it as the terminal theme source. A paired configuration names both variants and on its own cannot identify which one the pane displays. [Ghostty theme options](https://ghostty.org/docs/config/reference#theme) · [Acceptance checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
+The Ghostty fallback classifies the saved background of a fixed theme, including a background override. Saving a Dark override selected Dark before the pane reloaded. The current build labels the palette `Ghostty configuration`. The proposed text report credits the source as `Ghostty config` in the terminal-theme row. A paired configuration names both variants and on its own cannot identify which one the pane displays. [Ghostty theme options](https://ghostty.org/docs/config/reference#theme) · [Acceptance checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
 
 ### Interactive Palette Behavior
 
@@ -174,15 +174,15 @@ Give the first prompt and subsequent menu actions the invocation palette. A qual
 The current inspector accepts supplied luminance and optional RGB, or a live Rex block declaration. The revised display also credits a supported launch hint or fixed configuration. A verified configuration result would look like this in the built CLI. [Current color guide](../guides/cli-output-and-color.md#inspect-a-terminal-theme)
 
 ```text
-Terminal theme               Light (Ghostty configuration)
-Palette for this invocation  Light (auto)
+Terminal theme  Light (Ghostty config)
+Palette         Light (auto)
 ```
 
-With no usable terminal evidence and the default color option:
+With `--color-theme=dark` in the same pane, the second row would read `Palette  Dark (explicit)`. A pane with no usable source would show the fallback by default.
 
 ```text
-Terminal theme               Not reported
-Palette for this invocation  Dark (fallback)
+Terminal theme  Not reported
+Palette         Dark (fallback)
 ```
 
 #### Collector result
@@ -246,8 +246,8 @@ The source names below are fixture labels. Scheme observations are current and b
 | Session Light with conflicting black and white RGB | Light | Session | — | Light (detected) | Dark (explicit) |
 | Session Light, two 16-bit RGB readings with red 0x8000 and 0x8001 (green and blue zero) | Light | Session | #800000 | Light (detected) | Dark (explicit) |
 | Same readings with red 0x7fff and 0x8000 | Light | Session | — | Light (detected) | Dark (explicit) |
-| Programmatic Dark preference, fixed Ghostty Light configuration | Light | Ghostty configuration | — | Dark (detected, supplied by caller) | Dark (explicit) |
-| Fixed Ghostty Light configuration alone | Light | Ghostty configuration | — | Light (Ghostty configuration) | Dark (explicit) |
+| Programmatic Dark preference, fixed Ghostty Light configuration | Light | Ghostty config | — | Dark (detected, supplied by caller) | Dark (explicit) |
+| Fixed Ghostty Light configuration alone | Light | Ghostty config | — | Light (from fixed config) | Dark (explicit) |
 | Opted-in Ghostty Light launch hint alone | Light | Ghostty launch hint | — | Light (Ghostty launch hint) | Dark (explicit) |
 | Ghostty Dark launch hint with fixed Light configuration | Dark | Ghostty launch hint | — | Dark (Ghostty launch hint) | Dark (explicit) |
 | Session Dark with a Ghostty Light launch hint | Dark | Session | — | Dark (detected) | Dark (explicit) |

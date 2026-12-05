@@ -92,7 +92,14 @@ In a Rex shell, Doctor can read the calling block’s declared Light or Dark sch
 
 When the live scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. A fixed Light configuration in Ghostty shows `Light (Ghostty configuration)` in the palette row and `{"theme":"light","origin":"ghostty-configuration"}` in JSON. A launch hint has the origin `ghostty-launch-hint`. With no usable palette source, Doctor shows `Dark (fallback)`.
 
-The planned fresh-pane report will also name a verified configuration or launch hint in the terminal-theme row. For example, a fixed Light configuration would show `Light (Ghostty configuration)` with `Light (auto)` as the invocation palette. Without a usable source, the proposed text is `Not reported` with `Dark (fallback)` in auto. JSON keeps `theme: "unknown"` in that case. [Fresh-pane plan](../plans/plan-2026-12-04-adaptive-cli-presentation.md#report-the-theme-and-its-source)
+The planned fresh-pane report names the source on the `Terminal theme` row. Here’s how a fixed Light theme in Ghostty would appear.
+
+```text
+Terminal theme  Light (Ghostty config)
+Palette         Light (auto)
+```
+
+With `--color-theme=dark`, the `Palette` row would read `Dark (explicit)`. With no usable source, the planned report shows `Not reported` for the terminal theme and `Dark (fallback)` for the automatic palette. JSON keeps `theme: "unknown"` in that case. [Fresh-pane plan](../plans/plan-2026-12-04-adaptive-cli-presentation.md#report-the-theme-and-its-source)
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 
