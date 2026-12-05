@@ -1,11 +1,38 @@
+import { fork } from "node:child_process";
 import { isLocalGhostty, type TerminalTheme } from "../palette";
 import type { CliRuntime } from "../types";
-import { readFixedGhosttyTheme } from "./configuration";
-import { ghosttyLaunch } from "./launch";
 
-async function configuredTheme(binDir: string, platform: NodeJS.Platform, signal: AbortSignal) {
-  const owner = await ghosttyLaunch(binDir, platform, signal);
-  if (owner) return readFixedGhosttyTheme(owner.launch, owner.directories, platform, signal);
+// Both published module formats use the same ESM helper.
+const asset = import.meta.url.endsWith(".ts") ? "./lookup.ts" : "../esm/ghostty-lookup.mjs";
+function configuredTheme(
+  binDir: string,
+  platform: NodeJS.Platform,
+  signal: AbortSignal,
+): Promise<TerminalTheme | undefined> {
+  if (platform !== process.platform || (platform !== "darwin" && platform !== "linux"))
+    return Promise.resolve(undefined);
+  signal.throwIfAborted();
+  return new Promise((resolve) => {
+    const child = fork(new URL(asset, import.meta.url), [binDir], {
+      execArgv: [],
+      env: {},
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+    });
+    child.unref();
+    const finish = (value?: unknown) => {
+      signal.removeEventListener("abort", stop);
+      if (child.connected) child.disconnect();
+      resolve(value === "light" || value === "dark" ? value : undefined);
+    };
+    const stop = () => {
+      child.kill("SIGKILL");
+      finish();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    child.once("error", () => finish());
+    child.once("exit", () => finish());
+    child.once("message", finish);
+  });
 }
 
 export async function applyGhosttyConfiguration(

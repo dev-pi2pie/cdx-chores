@@ -20,6 +20,7 @@ export default defineConfig([
   {
     entry: {
       bin: "src/bin.ts",
+      "ghostty-lookup": "src/cli/ghostty/lookup.ts",
     },
     format: ["esm"],
     dts: false,

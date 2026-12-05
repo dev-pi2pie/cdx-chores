@@ -52,9 +52,9 @@ The first menu prompt uses the same palette as commands and preserves navigation
 
 ### Ghostty fixed themes
 
-With one fixed theme in a local Ghostty pane, run `cdx-chores --version` or any styled command as usual. The CLI reads the saved background, including supported configuration includes and hex background overrides. It works from the first pane without a hint or theme-file edit. If you save a Dark override while the pane is Light, the next command uses Dark. Ghostty displays that change after you reload.
+With one fixed theme and a six-digit hex background in a local Ghostty pane, run `cdx-chores --version` or any styled command as usual. The CLI reads the saved background from the theme, config or an included file. It works from the first pane without a hint or theme-file edit. If you save a Dark override while the pane is Light, the next command uses Dark. Ghostty displays that change after you reload.
 
-Doctor labels this palette `Ghostty configuration`. The CLI checks which Ghostty process launched the pane and uses that process’s configuration directories. It recognizes a default launch and a launch with default files disabled and one absolute config file. On macOS, a custom launch path with spaces falls back because its argument boundaries are unclear. Paired themes, unrecognized launch options and unreadable settings use the Dark fallback unless a stronger source is available. Shell input stays available for the next command.
+Doctor labels this palette `Ghostty configuration`. The CLI checks which Ghostty process launched the pane and uses that process’s configuration directories. It recognizes a default launch and a launch with default files disabled and one absolute config file. On macOS, a custom launch path with spaces falls back because its argument boundaries are unclear. Paired themes, unsupported color formats or config syntax, unrecognized launch options and unreadable files use the Dark fallback unless a stronger source is available. Shell input stays available for the next command.
 
 ### Ghostty launch hint
 

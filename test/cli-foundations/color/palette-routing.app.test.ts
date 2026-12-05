@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
@@ -15,6 +19,55 @@ afterEach(() => {
   if (inheritedLaunchHint === undefined) delete process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT;
   else process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT = inheritedLaunchHint;
 });
+
+test.skipIf(process.platform === "win32")(
+  "a stalled Ghostty file read releases the packaged Node process",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "ghostty-deadline-"));
+    try {
+      cpSync(join(REPO_ROOT, "dist/esm"), join(dir, "esm"), { recursive: true });
+      symlinkSync(join(REPO_ROOT, "node_modules"), join(dir, "node_modules"));
+      execFileSync("mkfifo", [join(dir, "stalled")]);
+      writeFileSync(
+        join(dir, "esm/ghostty-lookup.mjs"),
+        `
+      import {openSync,writeFileSync} from "node:fs";
+      writeFileSync("started", "");
+      openSync("stalled", "r");
+    `,
+      );
+      const result = spawnSync(
+        "node",
+        [
+          "--input-type=module",
+          "-e",
+          `
+      import {runCli} from "./esm/index.mjs";
+      import {PassThrough} from "node:stream";
+      await runCli(["node","cli","doctor","--terminal-theme","--json"],{stdin:Object.assign(new PassThrough(),{isTTY:true})});
+    `,
+        ],
+        {
+          cwd: dir,
+          env: {
+            PATH: process.env.PATH,
+            TERM_PROGRAM: "ghostty",
+            GHOSTTY_BIN_DIR: "/unused",
+            GHOSTTY_SURFACE_ID: "fixture",
+          },
+          encoding: "utf8",
+          timeout: 4000,
+        },
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(existsSync(join(dir, "started"))).toBe(true);
+      expect(JSON.parse(result.stdout).palette).toEqual({ theme: "dark", origin: "fallback" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("Doctor reports the opted-in Ghostty palette independently of its live theme", () => {
   for (const hint of ["light", "dark"]) {
