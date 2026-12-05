@@ -60,9 +60,9 @@ Built Doctor classifies supplied luminance in the formatter. Ordinary CLI invoca
 - [x] **Choose what Doctor reports.** Classify the calling pane’s effective default background. At fixed Light appearance, a black override yields Dark, including with a Light palette override. [Inspector standard](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 - [x] **Define the collector result.** Record the source, scope, and tagged value of an observation. Return unavailable when access or origin cannot be established. [Collector result](../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result)
 - [x] **Define resolution and reporting.** Use one pure resolver for supplied and qualified live evidence. Classify at source precision and render text and JSON from one report with a separate invocation palette. [Resolution rules](../researches/research-2026-12-04-adaptive-cli-presentation.md#resolve-and-render)
-- [ ] **Select the first candidate and write its qualification procedure.** Start with pane RGB as the proposed signal and a disposable `OSC 11` reading as the reference. Specify how an ordinary CLI could obtain the value, what independently confirms it, and how to test input preservation. Revisit the failed foreground reader only if the candidate changes how replies are kept separate from keystrokes. [Handoff trials](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
+- [x] **Select the first candidate and write its qualification procedure.** Start with pane RGB. Require ordinary-CLI access, an independent pane reading, and exact shell handoff. [Pass and fail criteria](../researches/research-2026-12-04-adaptive-cli-presentation.md#qualifying-a-pane-rgb-source)
 
-Close this section when the job record links the reviewed design, the expected result for the black override, and a procedure with pass and fail criteria. Live terminal results belong in the next section.
+[Design decisions and verification](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence)
 
 ## Phase 2.3. Qualify and implement live theme inspection
 

@@ -13,7 +13,7 @@ Phase 2.2 defines how standalone Doctor inspects the calling pane. [Inspector de
 | 1. Palette and version badge        | Shared Light and Dark palettes, global option, readable badges            | `affff72b`, `b7802d52`, `e6d14694`, `fb94f88d`, `55a19597`, `26dd9a10` | 2,748 unit and 2,811 app cases, Node.js PTY and live badge checks | `1df34993..26dd9a10` · No remaining findings                             |
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
-| 2.2. Inspector standard and collector design | In progress | — | Theme meaning, collector result, resolver and qualification procedure | Design review pending |
+| 2.2. Inspector standard and collector design | Calling-pane background, scoped observations, shared resolver, pane RGB procedure | [Design checkpoints](#phase-22-evidence) | Supplied cases, focused suites, built fallback, controlled PTY replay | Qualification procedure review pending |
 | 2.3. Live theme inspection | Pending | — | Source qualification, shell handoff and built Doctor | [All three terminal checks open](#phase-23-evidence) |
 
 ## Phase 1 evidence
@@ -47,10 +47,13 @@ The [collector result](../../researches/research-2026-12-04-adaptive-cli-present
 
 The [resolution rules](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolve-and-render) preserve supplied measurements and palette overrides. Eight measurement tests and 13 Doctor routing tests passed. Built Node.js Doctor reported `Background unavailable` in text and JSON with the expected fallback and explicit palettes.
 
+The [pane RGB qualification procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#qualifying-a-pane-rgb-source) requires independent color and handoff checks. The controlled foreground replay on Node.js 26.13.1 reproduced lost interleaved keys, stale RGB and late reply bytes. It verifies the rejection of the existing reader. A suitable ordinary-CLI transport remains open.
+
 | Design checkpoint | Verified revision | Reviewed range and outcome |
 | --- | --- | --- |
 | Inspector standard | `dc933e4a` | `d7231428..dc933e4a` · No findings |
 | Collector result | `d1c4896d` | `dc933e4a..d1c4896d` · Clarified supplied provenance after review. Re-review passed. |
+| Resolution and reporting | `cfc2dfa0` | `d1c4896d..cfc2dfa0` · Preserved the color supplied with luminance after review. Re-review passed. |
 
 ## Phase 2.3 evidence
 
