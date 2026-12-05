@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The current build passed fixed-configuration styling in Ghostty and a live Light case in Rex.app. The iTerm2 and Apple Terminal trials verified fallback behavior. Their fresh-launch profile checks and the revised Doctor display are pending. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
+The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check in Ghostty. Earlier Rex.app evidence covers a live Light case. The iTerm2 and Apple Terminal trials verified fallback behavior. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ The fresh-pane standard calls for separate Light and Dark launches, a sourced Do
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Existing Ghostty fixed-theme, Rex live-reader and fallback receipts below. Fresh-pane report and compatibility checks remain open. | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty Light and Dark passed. Other terminals have separate checks below. | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -74,7 +74,7 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 ## Phase 2.3 evidence
 
-The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document what those builds observed. The planned Doctor text uses `Palette` for the selected colors and `Ghostty config` for a theme read from saved settings. Built verification of these labels is pending.
+The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document what those builds observed. Built Doctor uses `Palette` for the selected colors and `Ghostty config` for a theme read from saved settings.
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 
@@ -115,6 +115,12 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Manual startup spike | `7754942f..2b9e776b` | Reviewed the opt-in built CLI check for timeout, queued menu input and interruption. The regular routing tests use injected streams. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli) track integration separately from the research trials.
+
+### Fresh Ghostty panes
+
+On the runtime committed in `13340ac6`, Ghostty 1.4.0 and Node.js 22.23.5 passed four first-pane runs with the hint unset (fixed Light and Dark, each with default and explicit `auto`). An independent background reading confirmed each fixed theme, and the opposite-colored peer held focus. Doctor text and JSON on terminal and redirected stdout credited `Ghostty config`, with JSON origin `ghostty-configuration` and no measured RGB. An opposite launch hint changed the reported source. An opposite explicit flag changed only the palette.
+
+The badge, command diagnostic and first menu used the expected colors. The next reader received exactly `abc\n` once. One queued Down selected Data, Return opened it and Escape restored the terminal settings. The separate startup spike passed the timeout, menu and interruption checks. Code and test review of `17053608..c4908b79` added coverage for a supplied Light palette over fixed Dark evidence. Re-review passed. [Manual spike](../../../scripts/spikes/adaptive-color-research/ghostty-fixed-palette.ts)
 
 ### Shared invocation palette
 
