@@ -58,7 +58,7 @@ The first four rows are acceptance targets for detection and shared CLI styling.
 | --- | --- | --- |
 | iTerm2 · session | With appearance pinned to Light, the scheme reply followed background brightness. The session API trial required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [API trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence) | Find a session declaration an ordinary child can read. Verify Light over black with the peer focused. |
 | Ghostty · surface | `GHOSTTY_SURFACE_ID` identifies the caller. The scheme query tracked the applied variant but consumed queued keys. The inspected surface interfaces exposed no scheme getter. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) | Find a read-only interface for that surface and check the value before and after config reload. |
-| Rex · shell block | Doctor and automatic styling read the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor and automatic styling passed Light in Rex.app. A separate two-block control verified Doctor through all three states. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Complete Dark and return-to-Light for built Doctor, badge, command and menu in the app-owned shell. |
+| Rex · shell block | Doctor and automatic styling read the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor and automatic styling passed Light in Rex.app. A separate [CLI-owned control](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control) verified Doctor and styled output through all three states. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Complete Dark and return-to-Light for built Doctor, badge, command and menu in the app-owned shell. |
 | Apple Terminal.app · tab | In 2.15, the scheme query timed out in all six states. The background query matched Inspector, including Light over black. [Inspector results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks) | Look for a tab-bound declaration readable outside terminal input. RGB alone leaves the scheme unknown. |
 | Foot · standalone window (exploratory) | Process ancestry identified one window. Its metadata exposed no scheme. The terminal query tracked the palette but consumed queued keys. [Query and handoff](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-exploratory-check) · [Window inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a child can read its window’s current palette selection through a separate channel. |
 | Foot · server window (exploratory) | The shells had distinct TTYs and shared a server PID. The server protocol can switch a client window’s theme and exposes no request to read it. [Server inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a read-only request can identify the calling window and distinguish opposite schemes on one server. |
@@ -310,13 +310,14 @@ After the Codex helper rollout, adopt the shared animation in `codex-bench` firs
 
 ## Reproducing the Research Checks
 
-Build before running the full suite or version check. The palette check uses pinned values offline. [^research-runner] [^bun-pty]
+Build before running the manual terminal spikes. The palette check uses pinned values offline. [^research-runner] [^bun-pty]
 
 ```sh
 bun run build
 bun scripts/spikes/adaptive-color-research.mjs
 bun scripts/spikes/adaptive-color-research.mjs pty
 bun scripts/spikes/adaptive-color-research.mjs handoff
+bun scripts/spikes/adaptive-color-research.mjs startup
 bun scripts/spikes/adaptive-color-research/scheme-handoff.ts
 bun scripts/spikes/adaptive-color-research.mjs version
 node scripts/spikes/adaptive-color-research.mjs palette
@@ -325,6 +326,8 @@ node scripts/spikes/adaptive-color-research.mjs palette
 Set `CDX_RESEARCH_NODE` to choose a Node.js runtime. The handoff check verifies foreground ownership and compares terminal settings before and after exit.
 
 The scheme replay requires a Unix PTY, `stty` and Python 3 for the process-group assertion. It prints the shell handoff verdict for each trial. Pass `--require-clean` to exit unsuccessfully when the reader fails handoff.
+
+The opt-in `startup` spike uses a disposable Unix PTY and silent local socket to check the built version fallback, queued menu navigation and interruption during collection. Regular application tests cover palette routing with injected streams.
 
 The version check simulates a startup wait. Each value is the median spawn-to-exit time over 15 PTY runs.
 

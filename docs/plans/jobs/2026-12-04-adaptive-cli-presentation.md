@@ -101,7 +101,9 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex.app-owned pane | `60578684..a136cf95` | Corrected the configured RGB readings across the three states. Re-review confirmed the scheme sequence, pane override and peer focus. |
 | Rex reader integration | `a136cf95..2e0e454e` | Review added terminal identity checks and a repeatable control/data protocol test. Re-review passed. |
 | Rex validation record | `2e0e454e..6dd2989a` | Review confirmed which checks passed in Rex.app and which passed in the separate two-block control. |
-| Shared automatic palette | `4da734ec..546a4cec` | Review moved JSON stderr preparation to its command and covered hint precedence, queued navigation and interruption. The SIGINT regression runs independently of build artifacts. Re-review passed. |
+| Shared automatic palette | `4da734ec..546a4cec` | Review moved JSON stderr preparation to its command and covered hint precedence, queued navigation and interruption. Re-review passed. The real-PTY interruption check now lives in the [manual startup spike](../../../scripts/spikes/adaptive-color-research/startup.mjs). |
+| Rex.app Light record | `546a4cec..7754942f` | Reviewed live Light styling, Doctor output, input handoff and the open Dark and return checks. |
+| Manual startup spike | `7754942f..2b9e776b` | Reviewed the opt-in built CLI check for timeout, queued menu input and interruption. The regular routing tests use injected streams. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-detection-and-styling-in-each-terminal) track integration separately from the research trials.
 
@@ -110,6 +112,17 @@ The earlier build and all 21 focused Doctor measurement and routing tests passed
 At `2889c8fc`, the built CLI used the calling block reader for automatic styling. Focused routing checks covered omitted and explicit `auto`, palette hints, explicit overrides, disabled color, redirected streams, parser diagnostics, the menu and both Doctor formats. Built PTY runs counted one local connection for both omitted and explicit `auto` version requests and zero for explicit Light, disabled color and help. An invalid global theme still produced the parser diagnostic before the badge. A silent local reader in a controlled PTY exercised the collection deadline on Node.js 22.23.5. The version badge rendered with the Dark fallback. The first menu received the queued Down once, Enter selected Data and Escape exited. An interrupt during collection exited 130 before rendering the badge.
 
 In an ordinary Rex.app-owned shell on macOS, a separate query confirmed Light over black with the white peer focused. With Node.js 22.23.5 and the runtime from `2889c8fc`, Doctor text and JSON on terminal and redirected stdout all reported Light from `Rex block`. Each successor received exactly `abc\n` with matching terminal settings. The terminal export showed the Light badge, bold black error label and black menu highlight. A Down key queued before launch selected Data exactly once. Enter opened its submenu, and Escape restored the shell settings. The independent reference stayed Light. The built Dark and return-to-Light checks remain open for the app-owned shell.
+
+### Rex shared styling control
+
+In a separate Rex CLI-owned shell on macOS, the built CLI from `2889c8fc` followed a declared Light → Dark → Light sequence. The calling background stayed black and the peer held focus. Independent scheme replies were `2 → 1 → 2`.
+
+| Built check | Result |
+| --- | --- |
+| Doctor text and JSON, terminal and redirected stdout | All 12 reports matched the declaration. |
+| Version and command diagnostic | The captured badge changed from the Light fill and blue version to white and cyan on black, then back. The error label changed from bold black to bold bright white and back. |
+| Interactive menu | The selected item used black, cyan, then black. At each state one Down queued before launch selected Data, Enter opened its submenu and Escape restored the terminal settings. |
+| Noninteractive shell handoff | All 18 runs across Doctor, version and the diagnostic left exactly `abc\n` for the successor and preserved terminal settings. |
 
 ### Ghostty surface discovery
 
