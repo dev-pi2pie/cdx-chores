@@ -148,6 +148,8 @@ A fourth run repeated the first-pane mismatch. With Dark still applied, a new sp
 
 In a controlled PTY the built version badge and parser diagnostic matched the corresponding explicit palette for each hint. Explicit overrides won and `NO_COLOR` suppressed ANSI. The first menu used the expected accent for each hint and Escape exited successfully.
 
+**Baseline without the hint.** At `380d5b9a`, built Doctor with a simulated Ghostty environment and the hint unset returned `theme: "unknown"` and a Dark palette with origin `fallback`. Fresh launches with fixed Light and Dark configurations remain open checks. [Fixed-configuration checklist](../plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
+
 ### Rex owned-block discovery
 
 At `24c6ffac` on macOS 26.7.3, Node.js 22.23.5 read `REX_BLOCK` in two disposable blocks. Each value matched its server block ID. A dedicated Rex CLI client claimed the calling block on server 1.0.1 (API 31). Ownership stayed fixed and the session reported the peer focused. With foreground and screen content held constant, the owner changed only the block’s theme settings.

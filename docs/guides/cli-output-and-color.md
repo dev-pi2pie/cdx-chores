@@ -52,7 +52,9 @@ The first menu prompt uses the same palette as commands and preserves navigation
 
 ### Ghostty launch hint
 
-To opt in, add the matching line to each Ghostty theme file you use. Open a new pane for its shell to inherit the value. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
+In a local Ghostty pane, `auto` currently uses the Dark fallback when the launch hint is unset and no live scheme is available. This also applies to the first pane after restarting Ghostty with a Light theme.
+
+To supply a palette hint, add the matching line to each Ghostty theme file you use, reload the configuration, and open a new pane. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
 
 | Theme file | Line to add |
 | --- | --- |
