@@ -21,9 +21,11 @@ const cases = [
   "timeout",
   "interrupt",
   "stale",
+  "current-first",
   "competing",
 ] as const;
 type Trial = (typeof cases)[number];
+const hasTwoCallers = (name: string) => name === "current-first" || name === "competing";
 const mark = (s: string) => writeSync(2, "<" + s + ">");
 const stty = (...args: string[]) =>
   execFileSync("stty", args, { stdio: [0, "pipe", 2], encoding: "utf8" }).trim();
@@ -56,17 +58,16 @@ async function session(dir: string) {
     mark(name + ":before");
     await waitFor(() => existsSync(join(dir, name)), "prequeued key");
     if (name === "stale") runNode("earlier", name);
-    const competing =
-      name === "competing"
-        ? spawn(process.execPath, [fixture, "earlier", name], { stdio: [0, "ignore", 2] })
-        : undefined;
+    const competing = hasTwoCallers(name)
+      ? spawn(process.execPath, [fixture, "earlier", name], { stdio: [0, "ignore", 2] })
+      : undefined;
     const earlierExit = competing && new Promise((resolve) => competing.once("exit", resolve));
-    if (competing) await waitFor(() => existsSync(join(dir, "earlier-ready")), "earlier request");
+    if (competing) await waitFor(() => existsSync(join(dir, name + "-ready")), "earlier request");
     const report = JSON.parse(runNode("candidate", name));
     const modesMatch = stty("-g") === original;
     mark(name + ":exited");
     if (competing) {
-      writeFileSync(join(dir, "release-earlier"), "");
+      writeFileSync(join(dir, name + "-release"), "");
       assert.equal(await earlierExit, 0);
     }
     const keys = runNode("successor");
@@ -130,7 +131,8 @@ async function replay(requireClean: boolean) {
       await waitFor(() => output.includes(before), name);
       const start = output.indexOf(before);
       const current = () => output.slice(start);
-      pty.write("a");
+      const pair = hasTwoCallers(name);
+      if (!pair) pty.write("a");
       writeFileSync(join(dir, name), "");
       await waitFor(() => current().includes("<" + name + ":pid="), "candidate start");
       if (name !== "control")
@@ -160,10 +162,18 @@ async function replay(requireClean: boolean) {
         const pid = Number(/:pid=(\d+)>/.exec(current())![1]);
         process.kill(pid, "SIGINT");
       }
-      if (name === "stale" || name === "competing") pty.write("b" + light);
-      if (name === "competing") {
+      if (name === "stale") pty.write("b" + light);
+      if (pair) {
+        // Both requests are outstanding. Vary only the order in which replies arrive.
+        pty.write(name === "current-first" ? dark : light);
+        await waitFor(() => current().includes("<" + name + ":received="), "first reply");
+        // An improved reader may still be waiting for its own reply in the strict competing case.
+        if (requireClean && name === "competing") await delay(40);
+        else await waitFor(() => current().includes("<earlier-reading>"), "first caller finished");
+        pty.write(name === "current-first" ? light : dark);
         await waitFor(() => current().includes("<earlier-reading>"), "earlier caller");
-        pty.write(dark + "\n");
+        // Complete its canonical line only after the current caller has exited.
+        pty.write("\n");
         await waitFor(() => /<earlier-bytes=[0-9a-f]+>/.test(current()), "competing reply");
       }
       await waitFor(() => current().includes("<successor-ready>"), "fresh reader");
@@ -172,7 +182,7 @@ async function replay(requireClean: boolean) {
       const pattern = new RegExp("<" + name + ":result=(\\{[^>]+\\})>");
       await waitFor(() => pattern.test(current()), "complete result");
       const result = JSON.parse(current().match(pattern)![1]!);
-      const controlKeys = Buffer.from("abc\n").toString("hex");
+      const controlKeys = Buffer.from(pair ? "c\n" : "abc\n").toString("hex");
       if (name === "control") {
         assert.equal(result.keys, controlKeys);
         assert(result.modesMatch && result.successorModeMatches);
@@ -184,7 +194,8 @@ async function replay(requireClean: boolean) {
               ? "interrupt"
               : "reply";
         assert.equal(result.outcome, expected);
-        if (expected === "reply") assert.equal(result.scheme, "light");
+        if (expected === "reply")
+          assert.equal(result.scheme, name === "current-first" ? "dark" : "light");
         assert.equal(result.keys, Buffer.from(late + "c\n").toString("hex"));
         if (name === "competing")
           assert(
@@ -192,20 +203,19 @@ async function replay(requireClean: boolean) {
           );
       }
       const keysPreserved = result.keys === controlKeys;
-      // The current Dark reply is withheld until after the caller exits. Crediting Light is stale.
       const expectedOutcome =
         name === "control"
           ? "unread"
-          : name === "fragmented"
+          : name === "fragmented" || pair
             ? "reply"
             : name === "interrupt"
               ? "interrupt"
               : "timeout";
       const correctResult =
         result.outcome === expectedOutcome &&
-        result.scheme === (name === "fragmented" ? "light" : null);
+        result.scheme === (pair ? "dark" : name === "fragmented" ? "light" : null);
       const correctEarlier =
-        name !== "competing" ||
+        !pair ||
         current().includes("<earlier-bytes=" + Buffer.from(light + "\n").toString("hex") + ">");
       const passed =
         keysPreserved &&
@@ -213,6 +223,7 @@ async function replay(requireClean: boolean) {
         result.successorModeMatches &&
         correctResult &&
         correctEarlier;
+      if (name === "current-first") assert(passed, "Two-caller positive control failed");
       if (!passed) failedChecks++;
       console.log(name, passed ? "PASS" : "FAIL", JSON.stringify(result));
     }
@@ -244,10 +255,10 @@ if (role === "session") {
 else if (role === "successor") successor();
 else if (role === "earlier") {
   writeSync(2, query);
-  if (arg === "competing") {
+  if (arg && hasTwoCallers(arg)) {
     const dir = process.env.CDX_SCHEME_PTY!;
-    writeFileSync(join(dir, "earlier-ready"), "");
-    await waitFor(() => existsSync(join(dir, "release-earlier")), "competing reader exit");
+    writeFileSync(join(dir, arg + "-ready"), "");
+    await waitFor(() => existsSync(join(dir, arg + "-release")), "competing reader exit");
     mark("earlier-reading");
     const buffer = Buffer.alloc(128);
     const n = readSync(0, buffer, 0, buffer.length, null);
