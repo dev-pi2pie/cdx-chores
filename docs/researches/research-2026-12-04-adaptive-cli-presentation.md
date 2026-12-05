@@ -193,6 +193,21 @@ The source names below are fixture labels. Scheme observations are current and b
 
 For every row, text and JSON use the same resolved fields. Known themes have a null reason. For Unknown, use `Scheme unavailable` when color is present and `Background unavailable` otherwise. Reversing the explicit palette choice changes the final column to Light (explicit) throughout. A programmatic palette hint remains available through the existing invocation palette when theme is unknown.
 
+#### Live acceptance procedure
+
+Use a disposable calling session on the supported Node.js baseline with a second pane focused. Run built `doctor --terminal-theme` from the ordinary shell. Reference tools may arrange or observe the test. Their credentials, measurements and settings must never be supplied to Doctor.
+
+| Candidate claim | Independent reference and control |
+| --- | --- |
+| Effective session scheme | Inspect the calling session’s applied appearance through a separate UI or readback. Select Light → Dark → Light with pane RGB held fixed. A reply that follows only a background override cannot pass this test. |
+| Active profile or app | Identify the active profile or app setting for this session independently. Exercise a local override, then restore inheritance. Confirm scope, theme and credited source in each state. |
+| Inherited desktop appearance | Verify the display host’s current preference and the session’s full inheritance path independently. Toggle the desktop, then pin a terminal override and toggle the desktop again. A CLI-host-only reading over SSH is unavailable. |
+| Optional RGB | Use the independent [pane RGB reference](#qualifying-a-pane-rgb-source). With appearance pinned to Light, apply a black background then reset it. Expect Light throughout with the measured color at each step. A qualified scheme without an eligible RGB source must still yield Light, null JSON color and no text color row. |
+
+For each terminal, capture the calling-session identity and source reference before and after each reading while an opposite-colored peer has focus. Run both text and JSON with stdout on the terminal and redirected. Compare theme, credited source, measured color, reason and palette with the [resolver table](#resolver-decision-table). A missing independent reference leaves that case unverified. Record unavailable capabilities and keep the relevant live check open. Run synthesized missing-source cases in the resolver suite and label them separately from live observations.
+
+For handoff, first run a no-reader control in the same PTY. Record the original terminal settings and inject known key bytes before, during, and after inspection. On success, timeout, and interruption, start a fresh reader after Doctor exits. Require the same bytes, in order and exactly once, original terminal settings, and zero leaked reply bytes. Deliver late replies after exit under a bounded observation window. Exercise stale and competing replies against distinct callers. A control with altered settings invalidates the trial. In the live shell, queue a known line without executing it as a command, verify the successor reads it verbatim, and compare settings before and after. Record terminal version, OS, runtime, revision, reference, result and any failed handoff separately for each terminal.
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
@@ -282,7 +297,7 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme inspection.** Decide how to resolve independently scoped and conflicting signals. Qualify each selected source against an independent reference, then verify shell handoff and built Doctor for each terminal. [Collector design checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-define-the-inspector-standard-and-design-the-collector) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+- **Theme inspection.** Qualify each selected source against an independent session reference, then verify shell handoff and built Doctor for each terminal. [Live procedure](#live-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.

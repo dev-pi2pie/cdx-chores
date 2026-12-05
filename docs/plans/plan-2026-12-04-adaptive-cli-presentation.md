@@ -70,7 +70,7 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 - [x] **Map sources to the session.** Documented access, freshness, inheritance, scope, and shared origins for five source families. [Source map](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 - [x] **Sketch collection in TypeScript.** Defined reader outcomes, supplied-input routing, deadline and cleanup ownership, and independent report rendering. [TypeScript sketch](../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result)
 - [x] **Write the resolver decision table.** Specified precedence, provenance, disagreement, timeouts, and missing evidence. Each row defines the report fields and both palette choices. [Resolver decision table](../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table)
-- [ ] **Define the live acceptance cases.** For each source admitted by the decision table, name an independent reference for what it measures. Specify how to vary scheme and background separately, keep the opposite pane focused, and confirm which source explains each result. Record the reviewed table and cases in the job record before starting live qualification.
+- [x] **Define the live acceptance cases.** Specified per-source references, independent appearance and RGB changes, and shell-handoff pass criteria for all three terminals. [Live procedure](../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure)
 
 ## Phase 2.3. Qualify and implement live theme inspection
 
@@ -83,9 +83,9 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 
 Exercise independently confirmed Light → Dark → Light states for the reported theme while another pane has focus. Check the no-RGB case and the fixed-Light/black-background disagreement against the reviewed decision table. Require matching themes and sources in text and JSON with terminal and redirected stdout. After each run, verify the next reader’s keys and terminal settings.
 
-- [ ] iTerm2 calling session
-- [ ] Ghostty calling surface
-- [ ] Rex calling shell block
+- [ ] **iTerm2 calling session.** Identify the session and its applied appearance through a separate readback or its session settings. Pin Light while changing only RGB. The previously observed brightness-derived scheme reply cannot serve as the declaration reference.
+- [ ] **Ghostty calling surface.** Confirm the Light/Dark theme variant actually loaded for the calling surface independently of the candidate. Hold RGB fixed during variant changes. A configured theme pair alone establishes only the available choices.
+- [ ] **Rex calling shell block.** Bind the shell block to its terminal session and verify the applied appearance separately from the focused block. A screen export showing stage markers alone cannot confirm a theme or RGB.
 
 Record each terminal’s signal, scope, results, tested revision, and reviewed range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence). Check it off only after both detection and shell handoff pass. These live checks cover macOS. Record other operating systems as they are tested.
 

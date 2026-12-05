@@ -65,11 +65,12 @@ The report examples distinguish declared Light, optional black RGB, and an expli
 | Report meaning | `3834198f..4dee238c` | Clarified the RGB-only unknown report. Re-review passed. |
 | Source map | `4dee238c..e3d874f4` | Five source families checked against their scopes and limitations. No findings. |
 | TypeScript sketch | `e3d874f4..74d4e6c0` | Type-checked against the repository runtime and theme types. No findings. |
+| Resolver decision table | `74d4e6c0..dda01fa2` | Added qualified app precedence and 16-bit rounding cases. Re-review passed. |
 
 The TypeScript sketch uses the existing action, runtime and palette types. It keeps supplied measurements and ineligible commands off the live path.
 
-The [resolver table](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table) specifies source credit, optional RGB, and both palettes for agreement, conflict, timeout, and unavailable evidence.
+A synthetic model matched the [resolver table](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table) across 14 design rows and 46 fixture/order comparisons. Production resolver and renderer verification belongs to the implementation checkpoint.
 
 ## Phase 2.3 evidence
 
-Built Doctor acceptance is open for iTerm2, Ghostty, and Rex. [Live acceptance checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+The [live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) specifies source references, an opposite-focused peer, output parity and shell handoff. Built Doctor acceptance is open for iTerm2, Ghostty, and Rex. [Separate terminal checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
