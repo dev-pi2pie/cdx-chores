@@ -132,6 +132,10 @@ At `3e971f59`, a fresh Node.js 22.23.5 child in Ghostty 1.4.0 read its environme
 
 The installed Get Terminal Details intent exposes title, working directory, PID, TTY and kind. The scripting dictionary also exposes surface identity. Tagged IPC accepts a surface ID to target a new tab, with no action to read that surface’s applied scheme. The embedding API’s scheme setter requires an in-process surface handle. `+show-config` loads configuration in the helper process. These interfaces supplied no getter for an ordinary child. This closes the live-reader investigation for the tested interfaces. [IPC actions](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/apprt/ipc.zig#L67-L74) · [Embedding API](https://github.com/ghostty-org/ghostty/blob/v1.4.0/include/ghostty.h#L1128-L1136) · [Configuration helper](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/cli/show_config.zig) · [Scripting dictionary](https://github.com/ghostty-org/ghostty/blob/v1.4.0/macos/Ghostty.sdef)
 
+### Ghostty fixed configuration
+
+On macOS with Ghostty 1.4.0 and Node.js 26.13.1, two disposable first panes ran the same fresh Node.js probe with the hint unset. Each child followed its own process ancestry to Ghostty. The Light instance had no launch options. The Dark instance exposed both the switch disabling default files and the absolute path to its custom config, which included the Dark settings. The probe used no terminal input. This checks configuration ownership. Built palette and handoff results are separate. [Discovery spike](../../../scripts/spikes/adaptive-color-research/ghostty-configuration.ts)
+
 ### Ghostty launch hint
 
 On Ghostty 1.4.0 for macOS, two disposable theme files set the same environment variable to `light` or `dark`. Both used a black background. A separate foreground query confirmed green for the applied Light file and magenta for Dark before any test keys were queued. Each reading below came from a fresh Node.js 22.23.5 child. The original shell retained its surface ID across reload and the new split had a distinct ID. [Opt-in spike](../../../scripts/spikes/adaptive-color-research/ghostty-launch-hint.ts)
