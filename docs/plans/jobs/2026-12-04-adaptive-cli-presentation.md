@@ -153,3 +153,9 @@ At `2e0e454e`, standalone Doctor read the confirmed block’s declaration throug
 | Silent local endpoint in the GUI-owned shell | Deadline produced the unavailable report. `SIGINT` cancelled with exit 130. | Both preserved the four input bytes and terminal settings. |
 
 The built run in Rex.app timed out waiting for the Dark test state. Dark and return-to-Light remain open for that pane. The build, source and Doctor type checks, 2,764 unit tests and 2,821 application tests passed.
+
+### Foot exploratory check
+
+At `c690bfe9`, built Doctor reported `unknown` and `Background unavailable` in Foot 1.28.0. Text and JSON each matched their piped output. All four invocations and the no-reader control preserved the queued line `abc\n` and the original terminal settings.
+
+The [scheme probe](../../../scripts/spikes/adaptive-color-research/scheme-reader.ts) returned Light → Dark → Light with terminal and piped stdout while the peer window held focus. The calling background stayed black and its foreground changed green → magenta → green. In all six reads, the probe consumed the queued `ab`. The successor received only `c\n` despite matching terminal settings. This reader failed the shell-handoff check.
