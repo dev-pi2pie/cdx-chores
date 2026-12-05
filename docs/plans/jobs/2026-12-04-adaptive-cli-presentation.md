@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The built CLI used the calling block’s Light scheme in Rex.app. Dark and the switch back to Light still need a check in that shell. In Ghostty, Doctor labels a user-supplied hint as `Ghostty launch hint`. We found no way in Ghostty 1.4.0 to read the pane’s current scheme while preserving shell input. Choosing colors from a fixed Ghostty theme still needs testing. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
+The built CLI used the calling block’s Light scheme in Rex.app. Dark and the switch back to Light still need a check in that shell. In Ghostty, Doctor labels a user-supplied hint as `Ghostty launch hint`. We found no way in Ghostty 1.4.0 to read the pane’s current scheme while preserving shell input. The built CLI used the saved Ghostty configuration for fixed Light and Dark themes and preserved queued input. [Shared styling checklist](../plan-2026-12-04-adaptive-cli-presentation.md#phase-23-apply-the-detected-terminal-theme-across-the-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -138,6 +138,16 @@ On macOS with Ghostty 1.4.0 and Node.js 26.13.1, two disposable first panes ran 
 
 On the build based on `c59d14d6`, the named Light theme selected Light and the custom instance’s included background override selected Dark. On the Light configuration, an inherited Dark hint selected Dark and an explicit Light flag won over the hint. File fixtures checked theme lookup, root and nested include order, ambiguous pairs, missing themes and cycles.
 
+The table records the final build at `7e762b63` on Node.js 22.23.5. The first-pane and shell checks also passed on Node.js 26.13.1 during development. The Linux path has file-fixture coverage. Live launches here used macOS.
+
+| Ghostty 1.4.0 on macOS | Built Doctor and styling | Shell handoff |
+| --- | --- | --- |
+| First pane, fixed Light and fixed Dark | With the hint unset, omitted and explicit `auto` used the expected palette for the badge, diagnostic and first menu. Doctor text and JSON kept the live theme unknown and credited the palette to Ghostty configuration. | Each successor read exactly `abc\n`. One queued Down opened Data on Return. Escape restored the original terminal settings. |
+| Save, then reload in the same Light pane | Saving the Dark override selected Dark while a separate fixture query still measured the original light RGB. After reload the measured background was black and Doctor still selected Dark. | Both runs preserved the queued line and terminal settings. |
+| Conflicting shell directories | With a separate default Light instance open, the custom Dark instance kept its own palette. Pointing the child’s configuration directories elsewhere left both instances on their own palettes. Doctor also returned the same palette with piped stdin and terminal stderr. | The config lookup used no terminal input. |
+
+Run the [in-pane acceptance spike](../../../scripts/spikes/adaptive-color-research/ghostty-fixed-palette.ts) after building the CLI. Pass the expected `light` or `dark`, then repeat with `--color-theme=auto`. The spike checks the built commands and prompts for the handoff keys.
+
 ### Ghostty launch hint
 
 On Ghostty 1.4.0 for macOS, two disposable theme files set the same environment variable to `light` or `dark`. Both used a black background. A separate foreground query confirmed green for the applied Light file and magenta for Dark before any test keys were queued. Each reading below came from a fresh Node.js 22.23.5 child. The original shell retained its surface ID across reload and the new split had a distinct ID. [Opt-in spike](../../../scripts/spikes/adaptive-color-research/ghostty-launch-hint.ts)
@@ -154,7 +164,7 @@ A fourth run repeated the first-pane mismatch. With Dark still applied, a new sp
 
 In a controlled PTY the built version badge and parser diagnostic matched the corresponding explicit palette for each hint. Explicit overrides won and `NO_COLOR` suppressed ANSI. The first menu used the expected accent for each hint and Escape exited successfully.
 
-**Baseline without the hint.** At `380d5b9a`, built Doctor with a simulated Ghostty environment and the hint unset returned `theme: "unknown"` and a Dark palette with origin `fallback`. Fresh launches with fixed Light and Dark configurations remain open checks. [Fixed-configuration checklist](../plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
+**Baseline without the hint.** At `380d5b9a`, built Doctor with a simulated Ghostty environment and the hint unset returned `theme: "unknown"` and a Dark palette with origin `fallback`. Subsequent [fixed-configuration checks](#ghostty-fixed-configuration) cover fresh launches without the hint. [Fixed-configuration checklist](../plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
 
 ### Rex owned-block discovery
 

@@ -41,7 +41,7 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. Otherwise it uses an opted-in Ghostty launch hint or falls back to Dark. An explicit Light or Dark palette takes precedence.
+`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. In a local Ghostty pane it can also choose colors from a fixed configuration. The default fallback is Dark. An explicit Light or Dark palette takes precedence.
 
 ```bash
 cdx-chores --color-theme=light
@@ -50,9 +50,15 @@ cdx-chores --color-theme=light --version
 
 The first menu prompt uses the same palette as commands and preserves navigation typed during detection. The Light version badge uses a near-white fill, a dark name, and a darker blue version in bold italic on terminals with at least 256 colors. On terminals with fewer colors, it inverts the terminal’s defaults. The Dark badge pairs a black background with a bright white name and cyan version, including when a fresh `--version` uses the Dark fallback.
 
+### Ghostty fixed themes
+
+With one fixed theme in a local Ghostty pane, run `cdx-chores --version` or any styled command as usual. The CLI reads the saved background, including supported configuration includes and hex background overrides. It works from the first pane without a hint or theme-file edit. If you save a Dark override while the pane is Light, the next command uses Dark. Ghostty displays that change after you reload.
+
+Doctor labels this palette `Ghostty configuration`. The CLI checks which Ghostty process launched the pane and uses that process’s configuration directories. It recognizes a default launch and a launch with default files disabled and one absolute config file. On macOS, a custom launch path with spaces falls back because its argument boundaries are unclear. Paired themes, unrecognized launch options and unreadable settings use the Dark fallback unless a stronger source is available. Shell input stays available for the next command.
+
 ### Ghostty launch hint
 
-In a local Ghostty pane, `auto` currently uses the Dark fallback when the launch hint is unset and no live scheme is available. This also applies to the first pane after restarting Ghostty with a Light theme.
+A valid launch hint takes priority over the saved configuration. An explicit `--color-theme=light` or `--color-theme=dark` always takes priority.
 
 To supply a palette hint, add the matching line to each Ghostty theme file you use, reload the configuration, and open a new pane. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
 
@@ -72,7 +78,7 @@ cdx-chores doctor --terminal-theme --json
 
 In a Rex shell, Doctor can read the calling block’s declared Light or Dark scheme over Rex’s local connection, including when stdout is redirected. Both formats identify the source as `Rex block`. A pane can override its background independently, so this source leaves the JSON background color null. Collection preserves queued shell input.
 
-When the scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. A Ghostty hint can still select the palette. For example, Doctor shows `Light (Ghostty launch hint)` in the palette row and `{"theme":"light","origin":"ghostty-launch-hint"}` in the JSON `palette` field. The top-level `theme` stays `"unknown"` and `source` stays `null`. With no hint or override, the palette row shows `Dark (fallback)`.
+When the live scheme and background are unavailable, Doctor reports `Unknown` with the reason `Background unavailable`. A fixed Light configuration in Ghostty shows `Light (Ghostty configuration)` in the palette row and `{"theme":"light","origin":"ghostty-configuration"}` in JSON. A launch hint has the origin `ghostty-launch-hint`. With no usable palette source, Doctor shows `Dark (fallback)`.
 
 The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
 
