@@ -64,8 +64,11 @@ The report examples distinguish declared Light, optional black RGB, and an expli
 | --- | --- | --- |
 | Report meaning | `3834198f..4dee238c` | Clarified the RGB-only unknown report. Re-review passed. |
 | Source map | `4dee238c..e3d874f4` | Five source families checked against their scopes and limitations. No findings. |
+| TypeScript sketch | `e3d874f4..74d4e6c0` | Type-checked against the repository runtime and theme types. No findings. |
 
 The TypeScript sketch uses the existing action, runtime and palette types. It keeps supplied measurements and ineligible commands off the live path.
+
+The [resolver table](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolver-decision-table) specifies source credit, optional RGB, and both palettes for agreement, conflict, timeout, and unavailable evidence.
 
 ## Phase 2.3 evidence
 

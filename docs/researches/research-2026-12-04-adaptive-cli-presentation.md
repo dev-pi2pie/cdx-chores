@@ -166,6 +166,31 @@ Both renderers take one resolved report. A known theme carries its source and a 
 
 Resolve the palette independently. An explicit choice wins. With a known theme, `auto` uses that theme. With an unknown theme, retain the invocation’s palette, including a programmatically supplied palette hint. An ordinary invocation in `auto` then falls back to Dark. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
 
+#### Resolver decision table
+
+Use only qualified schemes applicable to the invoking session. Choose the most specific available scope starting with session, then active profile, app, and desktop. Treat repeated observations of one origin as one claim. At the winning scope, agreement credits the first stable source label in code-unit order. Disagreement yields Unknown even if a broader source agrees with one side. A contradiction about the same underlying declaration at different scopes indicates inconsistent evidence. Return Unknown if that origin is present at the winning scope. A timeout contributes no value. Reader completion order has no bearing on the result.
+
+Resolve optional RGB independently. Round each verified channel to the nearest 8-bit value for the display string. Publish a color when all available valid RGB readings agree at that display precision. Omit it on conflict. Keep source precision for the separate supplied-luminance classification. The report’s `source` always credits the theme determination.
+
+The source names below are fixture labels. Scheme observations are current and bound to the session unless a row says otherwise. A dash denotes a null JSON field and an omitted text row. The last two columns show the invocation palette and its origin.
+
+| Inputs | Theme | Source | Background color | Auto palette | Explicit Dark palette |
+| --- | --- | --- | --- | --- | --- |
+| Session Light alone | Light | Session | — | Light (detected) | Dark (explicit) |
+| Session Light, black RGB | Light | Session | #000000 | Light (detected) | Dark (explicit) |
+| Independent Session Dark and Profile Dark | Dark | Session | — | Dark (detected) | Dark (explicit) |
+| Profile Light follows Desktop Light (one origin) | Light | Profile | — | Light (detected) | Dark (explicit) |
+| Two session readers Alpha and Beta agree on Dark | Dark | Alpha | — | Dark (detected) | Dark (explicit) |
+| Session Dark overrides an app Light preference | Dark | Session | — | Dark (detected) | Dark (explicit) |
+| Session readers disagree, desktop says Light | Unknown | — | — | Dark (fallback) | Dark (explicit) |
+| Profile and desktop disagree about the same inherited setting | Unknown | — | — | Dark (fallback) | Dark (explicit) |
+| Session reader times out, verified inherited Desktop Light | Light | Desktop | — | Light (detected) | Dark (explicit) |
+| Black RGB and a brightness-derived Dark reply | Unknown | — | #000000 | Dark (fallback) | Dark (explicit) |
+| Session Light with conflicting black and white RGB | Light | Session | — | Light (detected) | Dark (explicit) |
+| Inherited hints alone, wrong-host preference, or no observations | Unknown | — | — | Dark (fallback) | Dark (explicit) |
+
+For every row, text and JSON use the same resolved fields. Known themes have a null reason. For Unknown, use `Scheme unavailable` when color is present and `Background unavailable` otherwise. Reversing the explicit palette choice changes the final column to Light (explicit) throughout. A programmatic palette hint remains available through the existing invocation palette when theme is unknown.
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
