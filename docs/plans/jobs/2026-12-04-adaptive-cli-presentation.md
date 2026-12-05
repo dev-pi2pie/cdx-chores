@@ -95,6 +95,7 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Scheme reader and PTY handoff | `b1dff818..475eec5a` | Review fixes separated the clean verdict from failure reproduction, anchored output to each trial, and added a passing two-caller control. Re-review passed. |
 | Ghostty live trial | `475eec5a..27ada074` | Checked the fixed-black scheme readings, lost keys and built fallback against the receipts. No findings. |
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
+| Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
 | Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
 | Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 | Rex block data stream | `f49d635e..c9b44010` | Checked initial declarations, brightness fallback, defaults and all 17 shell handoffs against the fixture receipts. No findings. |
@@ -138,13 +139,15 @@ On macOS with Ghostty 1.4.0 and Node.js 26.13.1, two disposable first panes ran 
 
 On the build based on `c59d14d6`, the named Light theme selected Light and the custom instance’s included background override selected Dark. On the Light configuration, an inherited Dark hint selected Dark and an explicit Light flag won over the hint. File fixtures checked theme lookup, root and nested include order, ambiguous pairs, missing themes and cycles.
 
-The table records the final build at `7e762b63` on Node.js 22.23.5. The first-pane and shell checks also passed on Node.js 26.13.1 during development. The Linux path has file-fixture coverage. Live launches here used macOS.
+The table records the final packaged build at `2ce5c78e` on Node.js 22.23.5. The first-pane and shell checks also passed on Node.js 26.13.1 during development. The Linux path has file-fixture coverage. Live launches here used macOS.
 
 | Ghostty 1.4.0 on macOS | Built Doctor and styling | Shell handoff |
 | --- | --- | --- |
 | First pane, fixed Light and fixed Dark | With the hint unset, omitted and explicit `auto` used the expected palette for the badge, diagnostic and first menu. Doctor text and JSON kept the live theme unknown and credited the palette to Ghostty configuration. | Each successor read exactly `abc\n`. One queued Down opened Data on Return. Escape restored the original terminal settings. |
 | Save, then reload in the same Light pane | Saving the Dark override selected Dark while a separate fixture query still measured the original light RGB. After reload the measured background was black and Doctor still selected Dark. | Both runs preserved the queued line and terminal settings. |
 | Conflicting shell directories | With a separate default Light instance open, the custom Dark instance kept its own palette. Pointing the child’s configuration directories elsewhere left both instances on their own palettes. Doctor also returned the same palette with piped stdin and terminal stderr. | The config lookup used no terminal input. |
+
+A packaged Node.js process also exited with the Dark fallback when its lookup child blocked opening a FIFO.
 
 Run the [in-pane acceptance spike](../../../scripts/spikes/adaptive-color-research/ghostty-fixed-palette.ts) after building the CLI. Pass the expected `light` or `dark`, then repeat with `--color-theme=auto`. The spike checks the built commands and prompts for the handoff keys.
 
