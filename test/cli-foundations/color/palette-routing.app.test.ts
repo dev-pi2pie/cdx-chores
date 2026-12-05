@@ -1,4 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
@@ -23,6 +28,52 @@ class PromptOutput extends PassThrough {
     return this;
   }
 }
+
+test.skipIf(process.platform === "win32")(
+  "interrupting the built badge's pending reader exits before rendering",
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cdx-"));
+    const server = createServer();
+    const path = join(dir, "s");
+    let peer: Socket | undefined;
+    let output = "";
+    try {
+      server.listen(path);
+      await once(server, "listening");
+      const child = Bun.spawn(["node", join(REPO_ROOT, "dist/esm/bin.mjs"), "--version"], {
+        env: {
+          ...process.env,
+          REX_BLOCK: "block:00000000-0000-0000-0000-000000000001",
+          REX_SERVER: path,
+          NO_COLOR: undefined,
+          TMUX: undefined,
+          STY: undefined,
+        },
+        terminal: {
+          data(_terminal, bytes) {
+            output += Buffer.from(bytes).toString();
+          },
+        },
+        timeout: 4500,
+      });
+      server.once("connection", (socket) => {
+        peer = socket;
+        child.kill("SIGINT");
+      });
+      try {
+        expect(await child.exited).toBe(130);
+        expect(output).toContain("Operation cancelled.");
+        expect(output).not.toContain("cdx-chores");
+      } finally {
+        child.terminal?.close();
+      }
+    } finally {
+      peer?.destroy();
+      await new Promise<void>((done) => server.close(() => done()));
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("auto collects for the destination that will render, and inspection reads once", async () => {
   const read = spyOn(collector, "collectTerminalTheme");
