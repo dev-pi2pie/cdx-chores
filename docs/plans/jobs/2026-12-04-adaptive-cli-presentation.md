@@ -86,6 +86,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex app 1.0.0 · owning-client appearance | Server 1.0.1 (API 31) exposes block ownership and client inspection. No effective-appearance getter appeared in the server schemas or the attached app’s actions. | Client scheme actions change the setting. No ordinary-CLI readback established. | No reader to qualify | Open |
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Rex · owned-block inspection | `REX_BLOCK` identifies the caller. The server reports its owner. | [Owned-block trial](#rex-owned-block-discovery) found identical readbacks for explicit and brightness-derived schemes. | No new theme reader to qualify | Open |
+| Rex · terminal block data stream | Fresh Node.js child used the inherited server address and block ID. | [Initial theme message](#rex-block-data-stream) distinguished a block declaration from brightness fallback. | Passed for success, timeout and interruption | Integration open |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
 | Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
 
@@ -97,7 +98,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
 | Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 
-The build and all 21 focused Doctor measurement and routing tests passed. Both terminal acceptance items remain open pending a reader that preserves shell input.
+The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal) track integration separately from the research trials.
 
 ### Ghostty surface discovery
 
@@ -114,4 +115,19 @@ At `24c6ffac` on macOS 26.7.3, Node.js 22.23.5 read `REX_BLOCK` in two disposabl
 | Explicit Light → Dark → Light | Black throughout | Light → Dark → Light |
 | Scheme omitted | Black → white | Dark → Light |
 
-The block and owner records, `modes`, HTML export, and VT export with palette and modes were identical across all five states. A separate Rex.app 1.0.0-owned terminal also advertised ownership, `set_theme`, and no scheme getter or change event. The installed `rex block stream` command reported that it was unimplemented. The underlying data protocol and inheritance from the GUI client remain unverified. The foreground query supplied the fixture reference only. [Rex server API](https://www.superlogical.com/rex/docs/reference/api) · [Terminal block methods](https://www.superlogical.com/rex/docs/reference/lua)
+The block and owner records, `modes`, HTML export, and VT export with palette and modes were identical across all five states. A separate Rex.app 1.0.0-owned terminal also advertised ownership, `set_theme`, and no scheme getter or change event. The installed `rex block stream` command reported that it was unimplemented. The foreground query supplied the fixture reference only. [Rex server API](https://www.superlogical.com/rex/docs/reference/api) · [Terminal block methods](https://www.superlogical.com/rex/docs/reference/lua)
+
+### Rex block data stream
+
+At `f49d635e`, a fresh Node.js 22.23.5 process in a disposable Rex shell block read its inherited `REX_SERVER` and `REX_BLOCK` on macOS. On Rex server 1.0.1 (API 31), the TypeScript spike resolved that exact block with `target.resolve`, attached to its session and opened `rex.data.terminal.v1` with a `data.connect` ticket. The server’s `/llms.txt` documents the initial resize and theme messages. The reader matched the channel nonce from the data handshake and read the block’s theme before any subsequent theme change. [Rex server API](https://www.superlogical.com/rex/docs/automate/server-api)
+
+| Calling block setting | Initial stream result with terminal and piped stdout |
+| --- | --- |
+| Declare Light → Dark → Light with black RGB | `light` → `dark` → `light` |
+| Keep Light and change black to white, then test Light with RGB omitted separately | `light` with white RGB and `light` with no background field |
+| Omit the scheme with black, then white RGB | Both theme messages omitted `scheme`. The separate terminal query returned Dark, then Light. |
+| Restore all built-in defaults | No initial theme message arrived within 1.3 seconds on either output. |
+
+A fixture client owned the calling block and set its state. The Rex session kept the peer focused, with the opposite scheme through the Light → Dark → Light sequence. Independent terminal queries checked each declaration and each supplied background before keys were queued. For each of the eight settings, two fresh readers ran, one per stdout destination. A seventeenth reader received `SIGINT` after the initial resize while waiting for the default theme. In all 17 runs, the successor received exactly `abc\n` from `ab` queued before collection and `c\n` sent after exit. Terminal settings matched before and after. The stream reader used no terminal input or mode changes.
+
+An explicit `theme.scheme` establishes the declaration applied to the block. An omitted scheme alongside RGB identifies Rex’s brightness fallback. The theme message has no field identifying the client, profile or desktop setting that supplied a declaration. GUI inheritance and built Doctor remain open.

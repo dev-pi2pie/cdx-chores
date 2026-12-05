@@ -100,6 +100,8 @@ In both terminals the separate live handoff trial queued `ab` before inspection,
 
 Rex’s installed server schemas expose the block owner and attached clients. The client inspection fields and Rex 1.0.0 app actions exposed no read-only getter for effective appearance. Omitting the value from the client’s scheme-setting action cycles the setting. The block setter accepts scheme and RGB independently. Its schema specifies a brightness fallback when the scheme is omitted. Inheritance from an owning client remains unverified. [Rex API discovery](https://www.superlogical.com/rex/docs/automate/server-api)
 
+A fresh Rex block data stream exposes the applied declaration in `theme.scheme`, including Light over black or with RGB omitted. The field is absent for a brightness-derived answer. The stream preserved queued shell input and supplied no origin beyond the block. [Block data stream trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)
+
 #### Foreground reply ownership
 
 A controlled PTY replayed Ghostty and Rex replies and checked what a fresh reader received after the probe exited. Both Node.js versions reproduced the following outcomes. [^handoff-replay]
