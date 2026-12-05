@@ -82,6 +82,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | --- | --- | --- | --- | --- |
 | iTerm2 · effective session declaration | Open | Earlier brightness-derived reply tracked RGB. Declaration reader pending. | Pending | Pending |
 | Ghostty 1.4.0 · scheme query | Stderr request, stdin reply in the same surface | Black background, green → magenta → green foreground, white peer focused. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` instead of `abc\n` with either output. No-reader control preserved all keys. TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
+| Ghostty 1.4.0 · surface ID and applied configuration | Child can identify its surface. No scheme getter found in the checked interfaces. | [Surface identity and reload check](#ghostty-surface-discovery) | No theme reader to qualify | Open |
 | Rex app 1.0.0 · owning-client appearance | Server 1.0.1 (API 31) exposes block ownership and client inspection. No effective-appearance getter appeared in the server schemas or the attached app’s actions. | Client scheme actions change the setting. No ordinary-CLI readback established. | No reader to qualify | Open |
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
@@ -94,3 +95,9 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 
 The build and all 21 focused Doctor measurement and routing tests passed. Both terminal acceptance items remain open pending a reader that preserves shell input.
+
+### Ghostty surface discovery
+
+At `f527dc30` on macOS 26.7.3, fresh Node.js 22.23.5 children inherited distinct `GHOSTTY_SURFACE_ID` values in two disposable panes. Each ID stayed stable through both reloads. With the white peer focused and the calling background fixed at black, the calling foreground stayed green after the config file changed to Dark. It turned magenta on reload and green again on reloading Light. Reading the file during the interval would have reported Dark too early. [Surface ID in Ghostty 1.4.0](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/Surface.zig)
+
+The installed scripting dictionary exposes terminal identity and TTY, and the installed App Intents metadata has no appearance field. Ghostty’s published IPC actions create windows and tabs or toggle the quick terminal. `+show-config` loads configuration in the helper process. None of these interfaces supplied the running surface’s scheme, so there was no new reader for a handoff trial. [IPC actions](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/apprt/ipc.zig) · [Configuration helper](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/cli/show_config.zig) · [Scripting dictionary](https://github.com/ghostty-org/ghostty/blob/v1.4.0/macos/Ghostty.sdef)
