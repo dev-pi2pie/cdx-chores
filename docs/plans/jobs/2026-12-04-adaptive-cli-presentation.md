@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check for fixed themes in Ghostty and fixed launch profiles in iTerm2. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. Apple Terminal currently uses fallback. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
+The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check for fixed themes in Ghostty and fixed launch profiles in iTerm2. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ The fresh-pane standard calls for separate Light and Dark launches, a sourced Do
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty and iTerm2 Light and Dark passed. Rex and Apple Terminal have separate checks below. | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty and iTerm2 Light and Dark passed. The fresh Rex Dark check remains open. | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -74,6 +74,8 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 ## Phase 2.3 evidence
 
+**Apple Terminal.** Automatic styling uses the Dark fallback. Currently, theme detection is out of scope because reading the tab’s background through macOS Automation can trigger a permission prompt during routine commands such as `--version`.
+
 The revised standard treats changes within one pane as an additional capability. Earlier Light → Dark → Light trials below document what those builds observed. Built Doctor uses `Palette` for the selected colors and `Ghostty config` for a theme read from saved settings.
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
@@ -90,9 +92,6 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Rex · owned-block inspection | `REX_BLOCK` identifies the caller. The server reports its owner. | [Owned-block trial](#rex-owned-block-discovery) found identical readbacks for explicit and brightness-derived schemes. | No new theme reader to qualify | Open |
 | Rex · terminal block data stream | Fresh Node.js child used the inherited server address and block ID. | [Initial theme message](#rex-block-data-stream) distinguished a block declaration from brightness fallback. | Passed for success, timeout and interruption | [Built reader checks](#built-rex-reader) |
-| Terminal.app · saved profiles | Default and startup profiles are app settings. The scripting dictionary places current settings on the tab. [Terminal settings](https://support.apple.com/guide/terminal/trml789a1819/mac) | The app defaults stayed constant through three Inspector-confirmed profile states. | Built fallback preserved the queued line. | All states used Dark fallback. [Ordinary tab](#apple-terminal-ordinary-tab) |
-| Terminal.app · scheme query | Foreground fixture | No reply within 1.2 s in any of six [Inspector states](#apple-terminal-inspector-checks) | Fixture only | Open |
-| Terminal.app · background query | Foreground fixture | Matched Inspector through override, reset and profile changes | Fixture only | Open |
 
 | Section | Reviewed range | Outcome |
 | --- | --- | --- |
@@ -100,13 +99,12 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Ghostty live trial | `475eec5a..27ada074` | Checked the fixed-black scheme readings, lost keys and built fallback against the receipts. No findings. |
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 | Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
-| iTerm2 variables and Apple Terminal profiles | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the checked sources. Both live-reader checks remain open. |
+| iTerm2 variables | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the iTerm2 variables. |
 | iTerm2 guide and fresh-profile evidence | `2a2e3369..c422efbd` | Review confirmed the profile and suite scope, both fresh cases and the documented limits after launch. |
 | Fresh Rex Light evidence | `0f604fbd..fcb4e2d5` | Review confirmed the app-owned Light result and the separate controlled Dark evidence. |
 | Fresh Ghostty evidence and guide | `c4908b79..0f604fbd` | Review confirmed the built output, both first-pane checks and the open status of the other terminals. |
 | Ghostty home-relative configuration includes | `09e18a64..e89f4eaa` | Test review found two cases where Ghostty reports invalid repeated includes. Both have regression tests. The corrected build passed real first-pane, override and input checks. Code and test re-review passed. |
 | iTerm2 ordinary-shell and built fallback checks | `cdfa0572..b00ddbfa` | Review clarified that the probe observed the inherited launch-profile value. Re-review passed. Live appearance remains open. |
-| Apple Terminal ordinary-tab and built fallback checks | `b00ddbfa..ec636b75` | Review confirmed that the Inspector readings, saved preferences and built fallback were recorded separately. Live appearance remains open. |
 | Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
 | Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 | Rex block data stream | `f49d635e..c9b44010` | Checked initial declarations, brightness fallback, defaults and all 17 shell handoffs against the fixture receipts. No findings. |
@@ -123,7 +121,7 @@ The earlier build and all 21 focused Doctor measurement and routing tests passed
 
 Four Doctor formatting cases passed with an empty environment apart from the executable search path. They cover Light, Dark, a measured background with an explicit palette, and the unavailable report. General CLI flag and version badge checks remain in the regular suites. The palette, Ghostty, iTerm2 and Rex replays passed as five directly invoked scripts. Real-pane styling and input handoff use the disposable-pane spikes. The suite audit found no remaining desktop-terminal launch or profile lookup in the terminal-theme tests. Codex CLI and Pandoc have separate integration suites with declared prerequisites. [Contributor testing guide](../../guides/testing.md#terminal-appearance-checks)
 
-Review of `14ae59e9..d58d5542` kept the native Apple reader research-only. Review of the migration at `d58d5542..e1288117` found one missing format check. Invalid supplied luminance now produces the same unavailable text and JSON as a missing measurement. All four formatting cases passed with 20 assertions.
+Review of the migration at `d58d5542..e1288117` found one missing format check. Invalid supplied luminance now produces the same unavailable text and JSON as a missing measurement. All four formatting cases passed with 20 assertions.
 
 ### Fresh Ghostty panes
 
@@ -278,42 +276,3 @@ At `09e18a64`, Node.js 22.23.5 ran the foreground scheme reader in an ordinary i
 In the same pane, the fixture applied Solarized Light → Solarized Dark → Solarized Light with the background held black and the white peer selected. The foreground color changed and returned to its initial value. Fresh Node.js children inherited the same `ITERM_PROFILE`, `ITERM_SESSION_ID` and `COLORFGBG` values throughout. The documented current-profile query uses the terminal input queue. The session API exposes session-local profile properties and requires authorization. [Profile utility](https://iterm2.com/documentation-utilities.html#it2profile) · [Session properties](https://github.com/gnachman/iTerm2/blob/v3.7.9/proto/api.proto#L1221-L1246) · [API access](https://iterm2.com/python-api-auth.html)
 
 Across the three presets, all 12 built Doctor reports (text and JSON on terminal and redirected stdout) showed `Unknown` and `Dark (fallback)`. The badge kept its black background and the diagnostic stayed bold. In each state one queued Down selected Data, Return opened its submenu, and Escape restored the terminal settings. Live appearance detection and styling remain open.
-
-### Apple Terminal Inspector checks
-
-At `47ba998f`, a foreground Node.js probe owned the input of one disposable Terminal.app 2.15 tab. Inspector identified the tab, its selected built-in profile and background RGB. A separate Terminal window held keyboard focus during every query. The primary device attributes request (`DA1`) returned `CSI ? 1 ; 2 c` at all six steps.
-
-| Trial | Selected profile | Inspector background | Scheme (`CSI ? 996 n`) | Background (`OSC 11`) | Foreground control (`OSC 10`) |
-| --- | --- | --- | --- | --- | --- |
-| Original | Light | White | Timeout | White | `3aba/4854/5149` |
-| Override | Light | Black | Timeout | Black | `3aba/4854/5149` |
-| Restore profile color | Light | White | Timeout | White | `3aba/4854/5149` |
-| Fixed black, initial Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
-| Fixed black, Dark | Dark | Black | Timeout | Black | `e6ce/e6ce/e6ce` |
-| Fixed black, return to Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
-
-Each scheme request received zero bytes within 1.2 seconds. The background replies were `rgb:ffff/ffff/ffff` for white and `rgb:0000/0000/0000` for black. The foreground change independently confirmed that the selected profile took effect over black. Terminal settings matched after all 24 requests. The probe ran with terminal stdout and exited before the disposable windows closed. The later ordinary-shell trial exercised built Doctor and shell handoff.
-
-### Apple Terminal tab lookup
-
-A [native research reader](../../../scripts/spikes/adaptive-color-research/apple-terminal-background.m) ran as a child of Node.js in a disposable Terminal.app shell. The read-only Apple Event preflight succeeded with prompts disabled. The reader matched the calling TTY to a tab, read its background and current settings, then checked the TTY again. The peer held focus during each accepted read.
-
-| Light profile in Inspector | Tab background (16-bit RGB) | Current settings (16-bit RGB) |
-| --- | --- | --- |
-| White | 65535, 65535, 65535 | 65535, 65535, 65535 |
-| Black override | 0, 0, 0 | 0, 0, 0 |
-| Restored white | 65535, 65535, 65535 | 65535, 65535, 65535 |
-
-The reader measured the tab’s effective background across the override and reset. With stdin disconnected from the reader, the successor received exactly `abc\n` from keys queued across its execution. Terminal settings matched before and after. No permission change was needed in this shell. The probe is macOS-specific and built Doctor still uses fallback.
-
-### Fresh Apple Terminal windows
-
-Fresh Node.js 22.23.5 children in two Terminal.app 2.15 windows inherited `TERM=xterm-256color`. Inspector confirmed the selected Light and Dark profiles had white and near-black backgrounds. Neither child received `COLORFGBG` or `TERM_SESSION_CLASS_ID`. The shell integration uses `TERM_SESSION_ID` for session restoration. No verified mapping from that ID to a selected profile was found. The terminal type is configurable per profile, and the tested opposite profiles shared it. The launch probe read no shell input. [Terminal profile settings](https://support.apple.com/guide/terminal/change-profiles-advanced-settings-trmladvn/mac)
-
-The built CLI using the resolver from `2a2e3369` passed fallback controls in both fresh shells with the opposite peer focused. The session IDs differed while the default and startup profile settings matched across windows. Text and JSON on terminal and redirected stdout showed an unavailable theme and a Dark fallback palette. The Dark badge, diagnostic emphasis and first menu rendered as expected. The successor received exactly `abc\n` and one queued Down followed by Return opened Data. Escape restored terminal settings. Both result files passed. The fixture runner separately returned an error during cleanup because Terminal kept the finished windows open. Those fixture windows were then closed.
-
-### Apple Terminal ordinary tab
-
-At `09e18a64`, fresh Node.js 22.23.5 processes ran in one Terminal.app 2.15 tab. Inspector confirmed Light → Dark → Light over black while the peer held focus. The app’s default and startup profile settings and the shell’s `TERM_SESSION_ID` stayed the same in all three states. None identified the selected profile. The app’s registered Services open a terminal at a folder or open and search manual pages. They expose no readback of the calling tab’s settings.
-
-With color enabled, all 12 built Doctor reports (text and JSON on terminal and redirected stdout) showed `Unknown` and `Dark (fallback)`. The version badge kept its black background, bright white name and bright cyan version. The diagnostic used bold and the menu had no palette accent. At each state the successor received exactly `abc\n`, a queued Down selected Data, Return opened its submenu and Escape restored the shell settings. A separate `NO_COLOR` control produced plain output. These fallback checks passed. Live appearance and automatic styling from that appearance remain open.
