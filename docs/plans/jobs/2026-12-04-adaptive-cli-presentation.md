@@ -45,9 +45,12 @@ The [inspector standard](../../researches/research-2026-12-04-adaptive-cli-prese
 
 The [collector result](../../researches/research-2026-12-04-adaptive-cli-presentation.md#collector-result) distinguishes a pane measurement from an app preference and a reading from the wrong display host. Traced Doctor’s supplied measurement and the runtime palette hint to their separate entry points.
 
+The [resolution rules](../../researches/research-2026-12-04-adaptive-cli-presentation.md#resolve-and-render) preserve supplied measurements and palette overrides. Eight measurement tests and 13 Doctor routing tests passed. Built Node.js Doctor reported `Background unavailable` in text and JSON with the expected fallback and explicit palettes.
+
 | Design checkpoint | Verified revision | Reviewed range and outcome |
 | --- | --- | --- |
 | Inspector standard | `dc933e4a` | `d7231428..dc933e4a` · No findings |
+| Collector result | `d1c4896d` | `dc933e4a..d1c4896d` · Clarified supplied provenance after review. Re-review passed. |
 
 ## Phase 2.3 evidence
 

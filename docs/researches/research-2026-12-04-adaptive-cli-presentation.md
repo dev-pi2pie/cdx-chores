@@ -131,6 +131,14 @@ For live collection, `pane` scope requires a fresh reading bound to the invoking
 
 The resolver accepts two origins. `live` carries the collector result above. `supplied` carries the existing `terminalBackground` argument as the caller’s assertion about the pane, with its original source label. Validate its luminance without claiming a live identity or freshness check. When a caller supplies a measurement, skip live collection. The runtime’s separate `terminalTheme` option supplies palette context. [Doctor action](../../src/cli/actions/doctor.ts) · [CLI entry point](../../src/command.ts)
 
+#### Resolve and render
+
+Give supplied and live evidence to one pure resolver. For live evidence, require verified pane scope and a qualified source. Convert valid sRGB channels to linear light and compute relative luminance at source precision. Accept finite relative luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). Format any display color after classification. A scheme-only source must demonstrate the same rule across its supported color space. Agreement on black and white is insufficient. [^contrast]
+
+Both renderers take one resolved report. A known result carries `light` or `dark`, its source, and a null reason. Include the color only when measured. Without RGB, omit the text color row and emit `backgroundColor: null`. Unavailable evidence gives `Unknown` in text, `"unknown"` in JSON, null source and color, and `Background unavailable` in Detection and `reason`.
+
+Resolve the palette independently. An explicit choice wins. With a known theme, `auto` uses that theme. With an unknown theme, retain the invocation’s palette, including a programmatically supplied palette hint. An ordinary invocation in `auto` then falls back to Dark. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
+
 ### Version Badge
 
 Keep standalone `--version` on the fast path with the shared palette rules and no lookup. Resolve the global option before formatting the label. The current formatter runs before Commander parses arguments. [^entry-point]
