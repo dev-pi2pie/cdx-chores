@@ -1,7 +1,7 @@
 ---
 title: "Adaptive CLI color and Codex waiting indicators"
 created-date: 2026-12-04
-modified-date: 2026-12-04
+modified-date: 2026-12-05
 status: active
 agent: codex
 ---
@@ -46,29 +46,38 @@ Use `git rev-parse --short=8 <commit>` for commit references. For each phase che
 - [x] Check Light Doctor report legibility in Rex with bold-as-bright emulated in the compact and detailed reports.
 - [x] Assert that successful theme inspection makes zero dependency-inspector calls in the [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts).
 
-## Phase 2.2. Detect the calling pane’s live background
+## Phase 2.2. Qualify a terminal theme signal
 
-Qualify one portable Node.js terminal query for standalone `doctor --terminal-theme`. In ordinary iTerm2, Ghostty, and Rex panes, Doctor must report the calling pane’s measured Light or Dark and return control to the shell with its input and terminal settings intact. Use standard terminal I/O without AppleScript, terminal-specific tools, or a custom launcher. Live acceptance covers macOS. [Foreground query research](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-background-probe)
+Standalone `doctor --terminal-theme` currently targets the calling pane’s effective background. Keep the investigation compatible with an ordinary TypeScript CLI running on Node.js on macOS, Linux, and Windows, without AppleScript, terminal-specific tools, or a custom launcher. The three live terminal checks below cover macOS. Record support on other operating systems only where tested.
 
-**Qualify shell handoff before enabling the query**
+**Choose what Doctor reports**
 
-The foreground query failed qualification on Node.js 22.23.5 and 26.13.1. It consumed queued keys and accepted an earlier caller’s Light reply for a black pane. A future candidate must preserve the keys and deliver each reply to its caller in these cases before the built-terminal checks begin. [Foreground reply ownership](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
+- [ ] Decide what Doctor should report when the terminal declares Light and the calling pane has a black background. The current expectation is Dark. Use the signal comparison to record the chosen meaning, the expected result in this case, and the source to try next. [Signal comparison](../researches/research-2026-12-04-adaptive-cli-presentation.md#signals-for-light-or-dark)
 
-- [x] Measure Light → Dark → Light in the same Ghostty and Rex panes with a disposable `OSC 11` background request followed by a primary device attributes request (`DA1`). Controlled PTY replay reproduced lost keys, stale measurements, and late replies at the next reader. [Prototype results](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-probe-results-in-ghostty-and-rex)
-- [ ] Establish how the foreground command identifies its own RGB reply, preserves typed bytes and handles outstanding replies when it exits. Parse fragmented RGB and `DA1` under one bounded deadline. `DA1` carries no request identifier. Keep the production query disabled while these conditions remain unresolved.
-- [ ] In a disposable PTY, test success, timeout, and interruption. Queue keys before RGB, alongside `DA1`, and after exit. Exercise a stale pair with a different RGB, a competing client expecting its own reply, missing replies, and separate delays of RGB and `DA1` past exit. A fresh reader on the same TTY must receive exactly the queued keys in order, with the original settings and zero reply bytes.
-- [ ] Integrate the qualified query only when Doctor owns the foreground TTY and its input and query writer refer to that same TTY. Send the query on matching terminal stderr so stdout can be redirected. Exercise ineligible sessions and unsupported platforms, verifying zero probe writes and unchanged terminal modes. Check that ordinary commands, `--version`, and the menu send no query.
+**Qualify the source and shell handoff**
+
+- [x] Measure Light → Dark → Light in the same Ghostty and Rex panes with a disposable `OSC 11` background request followed by a primary device attributes request (`DA1`). Controlled PTY replay reproduced lost keys, stale measurements, and late replies at the next reader. [Prototype results](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-experiment-results)
+- [ ] In an ordinary Node.js process, compare the selected signal with an independent reference for its scope. Vary terminal appearance and pane background separately. Record how the process obtains the value with redirected stdout, and what happens if the capability is missing, inaccessible, or describes a different host.
+- [ ] Verify shell handoff on success, timeout, and interruption. A fresh reader must receive the queued keystrokes in order, with the original terminal settings. For a TTY query, require foreground ownership and matching input and terminal stderr. Test fragmented, missing, stale, competing, and late replies under a bounded deadline, including after exit. Each caller must receive only its own reply and the next reader must receive zero reply bytes. The previous `OSC 11` and `DA1` exchange failed this check. [Handoff trials](../researches/research-2026-12-04-adaptive-cli-presentation.md#foreground-reply-ownership)
 - [x] When no background source is available, show `Background unavailable` in the text report’s Detection row and the JSON `reason` field. Keep palette override instructions in the CLI color guide and verify both output formats.
 
-**Verify built Doctor independently on macOS**
+**Implement the standalone theme inspector**
 
-Start with a white default background, override it to black, then reset it. Independently confirm each state while a second pane with the opposite background holds focus. Require `Light → Dark → Light` in text and `light → dark → light` in JSON with a detection source. Check `#757575` (Dark) and `#767676` (Light). Omit the text color row and return `backgroundColor: null` when exact RGB is unavailable.
+Give theme inspection a dedicated TypeScript module. Keep resolution and rendering shared across operating systems. Route existing supplied measurements through the same resolver. Enable live collection only in standalone Doctor after the source passes qualification.
 
-With the built query active, repeat the queued-key and post-exit reader check, including with stdout redirected. Separately verify `Unknown` with a reason on failure, Dark fallback in `auto`, and explicit palette selection. Only a measured result and clean handoff count as a pass. Record each terminal’s evidence, tested revision, and reviewed range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence) when its check passes.
+- [ ] **Collect the signal and its scope.** Return the observed value, its source, and what it describes (calling pane, terminal app, profile, or desktop). Distinguish measured background luminance with optional RGB from declared Light or Dark. Keep platform-specific access inside the collector for that signal. Missing capabilities and ineligible sessions must return unavailable without probe writes or terminal mode changes.
+- [ ] **Resolve the theme.** Use a pure function to classify evidence within the chosen scope. Preserve the source and optional RGB. Test luminance at source precision, including `#757575` (Dark) and `#767676` (Light). Invalid or out-of-scope evidence yields unavailable. Under the pane contract, a black pane resolves to `dark` and a desktop Light preference alone is insufficient. [Measurement tests](../../test/doctor/actions/terminal-theme.unit.test.ts)
+- [ ] **Render the report.** Use one result for text and JSON. Show `Unknown` with a reason when evidence is unavailable. Without exact RGB, omit the text color row and set `backgroundColor: null` in JSON. Use the palette resolver for the palette and its origin. Test Dark fallback in `auto` and explicit palette selection independent of detection. Ordinary commands, `--version`, and the menu must issue no query. [Palette resolver](../../src/cli/palette.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 
-- [ ] **iTerm2** — Verify live Light/Dark and shell handoff in the calling session.
-- [ ] **Ghostty** — Verify live Light/Dark and shell handoff in the calling surface.
-- [ ] **Rex** — Verify live Light/Dark and shell handoff in the calling shell block.
+**Verify theme detection and shell handoff in each terminal**
+
+Run built Doctor with the qualified collector. For a pane background, change white → black → white with an opposite-colored pane focused. For declared appearance, toggle Light → Dark → Light and check the black pane override against the chosen contract. Independently confirm each state at the collector’s scope. Text and JSON must report the matching theme and source at every step.
+
+Repeat with stdout redirected. After each run, the next shell reader must receive exactly the queued keys in order, with the original terminal settings. Check off each passing terminal after recording its signal, scope, results, tested revision, and reviewed range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence).
+
+- [ ] iTerm2 calling session
+- [ ] Ghostty calling surface
+- [ ] Rex calling shell block
 
 ## Phase 3. Reusable waiting indicator
 

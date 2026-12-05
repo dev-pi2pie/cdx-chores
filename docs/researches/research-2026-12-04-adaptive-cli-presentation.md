@@ -1,7 +1,7 @@
 ---
 title: "Adaptive CLI Color and Codex Waiting Indicators"
 created-date: 2026-12-04
-modified-date: 2026-12-04
+modified-date: 2026-12-05
 status: in-progress
 agent: codex
 ---
@@ -22,12 +22,9 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 
 - Keep `picocolors` for named ANSI colors and emphasis on the supported Node.js baseline.
 - Add global `--color-theme=auto|light|dark`, defaulting to `auto`. Resolve one palette per invocation and apply it only on eligible streams.
-- Add `doctor --terminal-theme` with text and JSON output. Report the terminal theme, including `Unknown`, and the invocation’s palette and origin. Reserve live queries for this command after the shell handoff checks pass.
-- In Ghostty, Rex, and iTerm2, Light and Dark describe the calling pane’s effective background when Doctor runs. A Light appearance with a program-set black background must report Dark. Resetting that override in a pane with a white default must report Light. Exact RGB is optional.
+- Add `doctor --terminal-theme` with text and JSON output. Report the terminal theme, including `Unknown`, and the invocation’s palette and origin. Reserve live inspection for this command after the shell handoff checks pass.
 - Give `--version` a Light and Dark badge, each with its own foreground and background.
 - Share a Braille indicator across Codex helpers. The indicator draws and clears the animation. The caller owns its label, stream, cancellation, and outcome.
-
-Windows Terminal defaults to the dark Campbell scheme and also ships Tango Light for comparison. [^terminal-palettes]
 
 ## Background Detection and Node.js Compatibility
 
@@ -38,6 +35,50 @@ Keep background measurement separate from palette selection so the shared resolv
 Classify the background as Light at an sRGB relative luminance of `sqrt(0.0525) - 0.05` (about 0.17913) or higher, and Dark below it. At this cutoff, pure black and white text have equal contrast. Classify at source precision before rounding for display. `#757575` is Dark and `#767676` is Light. [^contrast]
 
 Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slots, whose shades depend on the terminal profile. `util.styleText()` gained hex support in Node.js 26.1.0. [^runtime] [^picocolors] [^node-style]
+
+### Signals for Light or Dark
+
+Doctor currently targets the calling pane’s effective background. With Light appearance and a white default, a black override should yield Dark and a reset should yield Light. Should Doctor instead report the declared appearance, which can stay Light through both changes?
+
+| Candidate signal | Scope | Access from Node.js | Limitation |
+| --- | --- | --- | --- |
+| Terminal-reported scheme | Terminal’s declared Light or Dark preference | Send `CSI ? 996 n` and read the TTY reply | Replies share the input queue with keystrokes. [^scheme-report] |
+| App or profile appearance | Resolved appearance of the app or profile | Read a settings API where available | Access from an ordinary CLI and association with the calling pane need verification. [^app-appearance] |
+| Desktop preference | Desktop-wide appearance | Read the host’s settings API | The terminal can override it. A desktop can also express no preference. [^desktop-preference] |
+| Environment and color depth | Inherited hints and stream capabilities | Read `process.env` and call `getColorDepth()` on a TTY output stream | The sampled values stayed fixed across the requested pane changes. [^node-tty] |
+
+Vary one setting at a time. Where supported, change desktop appearance with the terminal in Auto, then terminal appearance with the desktop fixed. Finally, hold Light appearance fixed and change only the calling pane’s background while an opposite-colored peer has focus. Compare each reading with an independent reference.
+
+A portable source must work from an ordinary Node.js CLI without a terminal-specific tool or custom launcher. Over SSH, the CLI and display can belong to different hosts. A headless process can lack a desktop. Treat missing or out-of-scope evidence as unavailable. The trials below cover the tested environments only.
+
+### Terminal experiment results
+
+The foreground prototype sent `OSC 11` for RGB, then a Primary Device Attributes request (`DA1`) with a two-second deadline. The passive TypeScript probe only inspected the environment and output streams. It ran 12 times per terminal across three pane states, Node.js 22.23.5 and 26.13.1, and terminal or redirected stdout. [^osc] [^foreground-query] [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
+
+| Terminal | Active query or independent reference | Passive readings and limits |
+| --- | --- | --- |
+| iTerm2 3.7.9 | Both the foreground reader and the session API confirmed Light → Dark → Light with another pane focused. The API credential came from the script launcher. An ordinary CLI had no inherited credential and received HTTP 401. [Authentication](https://iterm2.com/python-api-auth.html) | The window title confirmed white → black → white. `COLORFGBG` stayed `0;15` and `TERM` stayed `xterm-256color`. |
+| Ghostty 1.4.0 | The foreground probe returned Light → Dark → Light. | `COLORFGBG` was unset and `TERM` was `xterm-ghostty`. Peer focus and TTY settings were verified. Effective colors lacked independent confirmation in the passive run. |
+| Rex | The foreground probe returned Light → Dark → Light. | `COLORFGBG` was unset and `TERM` was `xterm-256color`. Peer focus and TTY settings were verified. Screen exports showed stage markers but omitted background RGB. [^rex-block] |
+
+All three terminals reported `COLORTERM=truecolor` and 24-bit depth on TTY outputs. Redirected stdout had no TTY depth. For each runtime and output destination, the snapshots were identical across pane states. To repeat, run `node scripts/spikes/adaptive-color-research/passive-theme.ts` before the black override, after it, and after reset. Pass a new filename to save a snapshot with stdout still on the terminal.
+
+#### Foreground reply ownership
+
+A controlled PTY replayed Ghostty and Rex replies and checked what a fresh reader received after the probe exited. Both Node.js versions reproduced the following outcomes. [^handoff-replay]
+
+| Trial | Observation |
+| --- | --- |
+| Ordered, fragmented replies | The probe measured Light and restored terminal mode. With keys interleaved, it consumed `a` and `b`. Returning them to Node’s buffer with `unshift()` left only the later `z` for the next reader. [^stream-unshift] |
+| Earlier caller’s reply | An earlier white RGB and `DA1` pair looked identical to a valid Light reading. The probe reported Light for a black pane. Its delayed reply reached the next reader or competing caller. |
+| Missing or late reply | A missing reply yielded `Unknown`. Delayed RGB or `DA1` reached the next reader after exit, including after timeout or interruption. |
+| Passive probe control | With either stdout destination, the next reader received exactly the queued bytes `61 62 0a` and the original TTY settings were preserved. |
+
+The active query restored terminal settings but failed shell handoff. Built Doctor keeps it disabled. The three built-terminal checks remain open. [Verification record](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-22-evidence)
+
+#### Interactive menu experiment
+
+In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. If menu probing is reconsidered, test immediate Escape and prompt-to-prompt transitions with a reply pending. The current menu opens without a query. [^neovim-probe] [^codex-late-reply] [^raw-session]
 
 ## Implementation Direction
 
@@ -53,9 +94,7 @@ Open the menu immediately with the shared palette and existing prompt input flow
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-Doctor currently leaves the terminal input untouched and reports `Unknown` with a reason. With a qualified measurement, it can report the theme and source even when exact RGB is unavailable. In that case, omit the text color row and return `backgroundColor: null` in JSON. Palette selection is independent of the measurement. [^doctor]
-
-When a session has no usable background source, the text Detection row and JSON `reason` field give the same explanation.
+With a qualified measurement, Doctor reports the theme and source. If RGB is unavailable, it omits the text color row and returns `backgroundColor: null`. With no source, the text Detection row and JSON `reason` both say `Background unavailable`. [^doctor]
 
 ```text
 $ cdx-chores doctor --terminal-theme
@@ -63,84 +102,6 @@ Terminal theme               Unknown
 Detection                    Background unavailable
 Palette for this invocation  Dark (fallback)
 ```
-
-### Detecting the Calling Pane’s Background
-
-The candidate uses one foreground query over standard terminal I/O in ordinary iTerm2, Ghostty, and Rex panes, without AppleScript, terminal-specific tools, or a custom launcher. Classify the pane’s background at invocation time using the shared luminance cutoff. Each terminal needs its own built-Doctor pass on macOS. [Luminance cutoff](#background-detection-and-nodejs-compatibility)
-
-#### Foreground Background Probe
-
-The Node.js prototype entered raw mode, sent `OSC 11` for the background RGB, then sent a Primary Device Attributes request (`DA1`, `CSI c`). It read through the `DA1` response or until the two-second deadline, then restored terminal mode. The [handoff results](#foreground-probe-results-in-ghostty-and-rex) leave one open question for the shared query: how can a short-lived command preserve queued keys and keep its late replies out of the shell after exit? [^foreground-query]
-
-Foreground ownership and matching stdin to the terminal writer are prerequisites for this experiment. A background job can inherit both descriptors. Even in the foreground, typed keystrokes and terminal replies share the same input queue. [^node-tty]
-
-The prototype treated a complete RGB response followed by a complete `DA1` response as a candidate measurement. `DA1` carries no request identifier. Even with ordered delivery, an earlier client’s pending RGB and `DA1` can arrive before the probe’s own pair.
-
-Restoring raw mode settings cannot recover keys already consumed by a read. A local timeout can end the reader while replies are still pending. Qualification requires a fresh reader on the same TTY to receive only the expected keystrokes after Doctor exits, including after timeout or interruption. A competing client must also receive its own reply. [^research-runner] [^codex-late-reply]
-
-##### Foreground probe results in Ghostty and Rex
-
-A one-off Node.js 22 prototype ran as a foreground command in ordinary disposable Ghostty 1.4.0 and local Rex shell panes. It sent `OSC 11` followed by `DA1` with a two-second deadline. Both terminals returned RGB before `DA1` for all three readings in the same pane. Changing the background from `#f7e4d1` to `#15283b` and back produced Light → Dark → Light. The commands restored terminal mode and returned to the shell. The original Ghostty windows and Rex sessions were preserved.
-
-For the handoff checks, a controlled inner PTY replayed the replies captured from each real terminal. The probe used a 300 ms test deadline. A separate reader started on the same PTY after the probe exited and compared its complete input with the expected keystrokes. Late, missing, and reordered replies below were harness controls.
-
-| Case                          | Result with replies from each terminal                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ordered, split replies        | The probe measured Light. The next reader received exactly the input sent after exit.                                                                         |
-| Keystrokes around `DA1`       | The probe measured Light but consumed `a` before the replies and `b` in the same read as the final `DA1`. The next reader missed both keystrokes.             |
-| RGB delayed until after `DA1` | The probe returned `Unknown` at `DA1`. After exit, the next reader received the held RGB frame before the keystrokes.                                         |
-| On-time RGB with late `DA1`   | The probe timed out and returned `Unknown`. After exit, the next reader received the held `DA1` frame before the keystrokes.                                  |
-| Missing RGB or missing `DA1`  | In separate runs the harness withheld one reply for the whole check. Both returned `Unknown`, and the next reader received exactly the input sent after exit. |
-| Earlier client's reply pair   | The probe accepted the earlier Light pair while its own Dark pair was held. The next reader received both frames from the probe's own query.                  |
-| Typed Ctrl-C in raw mode      | The probe exited with status 130. The next reader received exactly the input sent after exit.                                                                 |
-
-The original terminal settings were restored in every case. This foreground prototype measured live backgrounds in both terminals and failed the shell handoff acceptance checks. The built Doctor keeps active probing disabled.
-
-In iTerm2, an independent `OSC 11` reader measured white → black → reset to white in the calling session while another pane held focus. That reader had already exited when the shell handoff test began. Handoff with an active query remains open in all three terminals.
-
-Earlier terminal-specific experiments used AppleScript in Terminal.app and iTerm2. The Ghostty and Rex interfaces examined exposed pane identity or rendered content without a live background reading. Those results are historical controls. [^ghostty-background] [^rex-block]
-
-#### Foreground reply ownership
-
-In a controlled macOS PTY, the same Node.js probe received a white RGB reply followed by `DA1` in two runs. In the first run both replies belonged to the probe. In the second they belonged to an earlier caller, and the driver held the probe’s own black reply pair until after exit. The probe saw identical bytes and reported Light in both runs. The fresh reader received the withheld black pair. When the earlier caller resumed its own read first, it received that black pair instead of its white pair. Neither reply identifies the request that produced it. [^osc] [^handoff-replay]
-
-The probe separated typed `a` and `b` from fragmented replies, read both back from Node’s stream buffer, and put them back with `unshift()` before exiting. The next process received only the later `z`. A one-byte read in the control left `a` in the kernel input queue, and the next process received `az`. All query trials matched the original terminal settings after the probe and reader exited. In the one-byte control, macOS set its pending-input flag. [^stream-unshift] [^handoff-replay]
-
-Node.js 22.23.5 and 26.13.1 reproduced these results. Delaying either reply past exit also delivered it to the next reader, including after a timeout or typed interrupt. A bounded foreground read of this untagged exchange cannot distinguish the two ownership histories or take responsibility for a reply delivered after exit. Built Doctor keeps this query disabled.
-
-#### iTerm2 session API on macOS
-
-In iTerm2 3.7.9, an authenticated Python API client selected the calling pane using the session ID supplied by the process inside it. That pane started with a white background, wrote an `OSC 11` black override to stdout, then wrote `OSC 111` to reset it. A second pane held focus and showed black → white → black. After each output marker appeared, the client checked focus and read both panes over the API socket. Both `async_get_variable("colors.background")` and `async_get_profile().background_color` returned white → black → white for the calling pane and the inverse for the focused pane. The live variable represented black and white as 16-bit-per-channel Display P3 hex strings. [iTerm2 session API](https://iterm2.com/python-api/session.html#iterm2.Session.async_get_variable) · [Live color variables in 3.7.9](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/iTermColorScopeVariables.swift)
-
-The fixture ran in a disposable iTerm2 instance. Its script launcher supplied the API credential, and the client refused AppleScript authentication. Both pane processes used `/dev/null` for stdin. After each marker they compared the terminal settings on their stdout TTY with the initial `tcgetattr` reading. All comparisons matched. The calling pane’s process had no inherited API cookie. This gives a macOS reference measurement for testing a portable detector. Ordinary CLI authentication, queued-key handoff and the Ghostty and Rex checks remain open. [iTerm2 API authentication](https://iterm2.com/python-api-auth.html)
-
-#### Ordinary Node.js process in iTerm2
-
-Fresh Node.js processes in the same iTerm2 3.7.9 pane inspected three inherited environment variables and the color depth of their output streams. The pane had a white default. Its shell wrote an `OSC 11` black override and then an `OSC 111` reset. For an independent reference, the disposable profile displayed `\(currentTab.currentSession.colors.background)` in its window title. A macOS observer confirmed each title before the shell launched the probe. The probe itself used only Node.js APIs. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts) · [Node.js TTY color depth](https://nodejs.org/docs/latest-v22.x/api/tty.html#writestreamgetcolordepthenv)
-
-| Pane state | iTerm2 reference | `COLORFGBG` | `TERM` | `COLORTERM` | Terminal stderr color depth |
-| --- | --- | --- | --- | --- | --- |
-| White default | `p3#ffffffffffff` | `0;15` | `xterm-256color` | `truecolor` | 24 |
-| Black override | `p3#000000000000` | `0;15` | `xterm-256color` | `truecolor` | 24 |
-| Reset to white | `p3#ffffffffffff` | `0;15` | `xterm-256color` | `truecolor` | 24 |
-
-Node.js 22.23.5 and 26.13.1 each produced these results with terminal and redirected stdout. Across the 12 invocations, stdout reported 24-bit capability on the terminal and no TTY color depth when redirected. None of the sampled signals distinguished the black pane from the white pane. A separate Node.js client in the same ordinary shell had a session ID and no inherited API cookie or key. The enabled, normally authenticated iTerm2 API returned HTTP 401 to its credential-free connection request. Neither client used Python, AppleScript or a terminal input read. [iTerm2 API authentication](https://iterm2.com/python-api-auth.html)
-
-To repeat the passive comparison, start a disposable pane with a white default. Run `node scripts/spikes/adaptive-color-research/passive-theme.ts` before the override, after `printf '\033]11;#000000\007'` switches the pane to black, and after `printf '\033]111\007'` restores white. Give the probe a new output filename to save the snapshot while keeping stdout on the terminal.
-
-In separate controlled PTY trials on both Node versions and with both stdout destinations, the passive probe preserved the terminal settings and a fresh reader received all three previously queued bytes (`61 62 0a`). These trials establish input preservation for this probe. A portable live background measurement remains open.
-
-#### Ordinary Node.js process in Ghostty
-
-In a disposable Ghostty 1.4.0 split on macOS, the calling pane started with a configured white default, wrote a black background override, then reset it. The peer wrote black → white → black. A macOS accessibility observer checked the active window and focused split before and after each group of readings. The peer held focus at all six checks. Both pane processes had stdin connected to `/dev/null` and retained their initial TTY settings. The fixture issued no terminal queries. The effective colors were not independently observed in this run.
-
-The unchanged probe ran 12 times across Node.js 22.23.5 and 26.13.1, with stdout on the terminal and redirected at each stage. All three snapshots matched for each runtime and output destination. `TERM` was `xterm-ghostty`, `COLORTERM` was `truecolor`, and `COLORFGBG` was unset. Terminal streams reported 24-bit capability and redirected stdout had no TTY color depth. The probe produced no Light or Dark reading. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
-
-#### Ordinary Node.js process in Rex
-
-In a disposable split in the connected macOS Rex app’s session, the fixture requested a white default for the calling pane, wrote a black override, then reset it. The peer wrote black → white → black. Before and after each group of readings, Rex reported the peer as the focused block in the active window and its screen exports contained both panes’ stage markers. The HTML and VT exports did not report the effective background RGB. The fixture issued no terminal queries, read no shell input and preserved both panes’ TTY settings. The effective colors remain unconfirmed in this run. [Rex block methods](https://www.superlogical.com/rex/docs/automate/server-api#block-methods)
-
-The same probe ran 12 times using both Node.js versions and stdout destinations. All three snapshots matched for each combination. `TERM` was `xterm-256color`, `COLORTERM` was `truecolor`, and `COLORFGBG` was unset. Terminal streams reported 24-bit capability and redirected stdout had no TTY color depth. The probe produced no Light or Dark reading. [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
 
 ### Version Badge
 
@@ -209,7 +170,7 @@ After the Codex helper rollout, adopt the shared animation in `codex-bench` firs
 
 ## Reproducing the Research Checks
 
-The research runner uses Bun to host an isolated PTY and Node.js to run the fixture and built CLI. Build before the full suite or version check. The palette check uses pinned values offline. [^research-runner] [^bun-pty]
+Build before running the full suite or version check. The palette check uses pinned values offline. [^research-runner] [^bun-pty]
 
 ```sh
 bun run build
@@ -220,36 +181,21 @@ bun scripts/spikes/adaptive-color-research.mjs version
 node scripts/spikes/adaptive-color-research.mjs palette
 ```
 
-Set `CDX_RESEARCH_NODE` to choose Node.js for the PTY checks. The `handoff` replay uses POSIX `stty` to compare terminal settings and Python 3 to verify that the Node probe belongs to its terminal’s foreground process group. The version check demonstrates the delayed Braille indicator, which clears before results, on failure, and on Ctrl+C.
+Set `CDX_RESEARCH_NODE` to choose a Node.js runtime. The handoff check verifies foreground ownership and compares terminal settings before and after exit.
 
-Both synthetic handoff outcomes reproduced on the Node.js versions below. Each `--version` result is the median spawn-to-exit time over 15 PTY runs. A preload timer simulates startup waiting on the existing build.
+The version check simulates a startup wait. Each value is the median spawn-to-exit time over 15 PTY runs.
 
 | Node.js | No preload | Near-zero wait | 100 ms wait |
 | ------- | ---------- | -------------- | ----------- |
 | 22.23.5 | 179 ms     | 180 ms         | 287 ms      |
 | 26.13.1 | 183 ms     | 185 ms         | 294 ms      |
 
-### Interactive Background Query Experiment
-
-In the synthetic PTY, a retained reader consumed a split reply and passed through the next keystroke. In a separate case, a late reply reached the next reader after the probing process exited. A 100 ms palette decision deadline remains a candidate for a separate interactive proposal. Replies can arrive after it. [^research-runner] [^neovim-probe] [^codex-late-reply]
-
-If a later change enables active probing in the menu, exercise both transitions with a full or split reply pending. [^raw-session]
-
-- Press Escape immediately from the first menu. Verify terminal mode restoration and zero reply bytes at the next reader.
-- Open a second prompt immediately. Verify it receives only the genuine keystrokes, in order.
-
 ## Evidence To Collect
 
-- Qualify reply ownership and byte-for-byte shell handoff in a controlled PTY. Then verify the built query and shell handoff independently in iTerm2, Ghostty, and Rex. [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
-- Check the neighboring grays through the qualified query and verify the reported palette belongs to that invocation.
-- In the shared resolver tests, check that omitted and explicit `auto` agree, detected Light and Dark select their palettes, missing evidence falls back to Dark, explicit overrides win, and invalid values give a usage error.
-- Run one parity check with identical supplied Light evidence in `auto`. A standard subcommand and interactive launch both select Light, and the menu sends no background query.
-- Check stdout and stderr independently with piped stdin, redirected output, `--no-color`, and empty `NO_COLOR`. Check that inspector JSON parses, `--terminal-theme --details` gives a usage error, and stripping styling recovers canonical text.
-- Render Doctor headings, states, and values on light and unknown backgrounds. Check bold-as-bright profiles, the Light badge, and a fresh `--version` on a light terminal with default `auto`. Both the name and version must be readable on the Dark fallback badge.
-- With synthetic Codex responses, check the appearance delay, resize, interruption, redirection, and cleanup before results, fallback, errors, and prompts. Fast Data header mapping clears its preparation line without a spinner frame. A fast Direct Rename fallback prints its outcome without cursor controls.
-- In interactive Project, finish Profile and start Template within 250 ms of the Profile call. Keep Template pending and verify the first frame shows its label at the original deadline. Check cleanup before review. [^pdf-project-wait]
-- Run the Project header-text revision with a nonempty Codex intent and the real presenter. Hold the revision prompt open past 250 ms without a spinner, then accept consent and keep the synthetic replacement request pending past 250 ms. Verify that the first frame appears only after a fresh 250 ms from the replacement helper call. [^pdf-project-revision-test]
-- For follow-up adoption, check that the benchmark stops the waiting animation and shows `Streaming` at first text, then clears the line before JSON output. Check that font discovery clears its line before the next prompt.
+- **Theme inspection.** Choose the meaning of Light and Dark, qualify the source, and verify shell handoff and built Doctor separately in each terminal. For RGB sources, check both sides of the luminance cutoff. [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#phase-22-qualify-a-terminal-theme-signal)
+- **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
+- **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
+- **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.
 
 ## Related Plans
 
@@ -260,6 +206,12 @@ If a later change enables active probing in the menu, exercise both transitions 
 
 [^renderers]: [Diagnostic labels](../../src/cli/diagnostic-color.ts), [Doctor report rendering](../../src/cli/doctor/render.ts), and [version formatting](../../src/cli/program/version.ts).
 
+[^scheme-report]: [Color-scheme query, replies and Ghostty adoption](https://contour-terminal.org/vt-extensions/color-palette-update-notifications/) and [iTerm2 release notes for DSR 996/997](https://iterm2.com/downloads.html).
+
+[^app-appearance]: [iTerm2 global variables](https://iterm2.com/documentation-variables.html#global-context), [Ghostty theme selection](https://ghostty.org/docs/config/reference#theme), and [Rex appearance settings](https://www.superlogical.com/rex/docs/reference/mac-settings).
+
+[^desktop-preference]: [XDG Settings portal color scheme](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) defines Light, Dark, and no preference.
+
 [^terminal-palettes]: [Windows Terminal profile defaults](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-appearance#color-scheme), [bundled ANSI palettes at revision `5f7dc28`](https://github.com/microsoft/terminal/blob/5f7dc283013152f89bfb76950515c33f45157ad7/src/cascadia/TerminalSettingsModel/defaults.json), and [intense text formatting](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-appearance#intense-text-formatting).
 
 [^foreground-query]: Lip Gloss v2.1.1 is the reference for the [query order, parser, and deadline](https://github.com/charmbracelet/lipgloss/blob/v2.1.1/terminal.go#L12-L46) and [terminal mode restoration](https://github.com/charmbracelet/lipgloss/blob/v2.1.1/query.go#L11-L25).
@@ -267,8 +219,6 @@ If a later change enables active probing in the menu, exercise both transitions 
 [^handoff-replay]: [Foreground reply and keystroke trials](../../scripts/spikes/adaptive-color-research/handoff.mjs) and [probe and successor processes](../../scripts/spikes/adaptive-color-research/handoff-fixture.mjs).
 
 [^stream-unshift]: [Node.js readable stream buffering](https://nodejs.org/api/stream.html#readableunshiftchunk-encoding).
-
-[^ghostty-background]: [Ghostty’s macOS scripting dictionary](https://ghostty.org/docs/features/applescript) and [libghostty effective and default colors](https://lib.ghostty.org/vt/guide-colors.html).
 
 [^rex-block]: [Rex server block methods](https://www.superlogical.com/rex/docs/automate/server-api#block-methods) and [terminal block operations](https://www.superlogical.com/rex/docs/reference/lua).
 
