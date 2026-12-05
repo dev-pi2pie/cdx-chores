@@ -1,6 +1,5 @@
 import type { DependencyCommandRunner } from "../deps";
 import { collectTerminalTheme } from "../doctor/collect-terminal-theme";
-import { applyGhosttyConfiguration } from "../ghostty/palette";
 import { inspectDoctor, type DoctorInspectorOverrides } from "../doctor/inspect";
 import { serializeDoctorJson } from "../doctor/json";
 import { renderCompactDoctorReport, renderDetailedDoctorReport } from "../doctor/render";
@@ -25,7 +24,6 @@ export async function actionDoctor(
 ): Promise<void> {
   if (options.terminalTheme) {
     const evidence = options.terminalBackground ?? (await collectTerminalTheme(runtime));
-    if (!evidence) await applyGhosttyConfiguration(runtime);
     printLine(runtime.stdout, formatTerminalThemeReport(runtime, Boolean(options.json), evidence));
     return;
   }

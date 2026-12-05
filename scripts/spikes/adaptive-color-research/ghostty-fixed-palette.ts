@@ -22,6 +22,16 @@ const tap = fileURLToPath(new URL("./ghostty-output-tap.cjs", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "ghostty-palette-"));
 const mode = () => execFileSync("stty", ["-g"], { stdio: [0, "pipe", 2], encoding: "utf8" });
 const baseline = mode();
+const themeName = theme === "light" ? "Light" : "Dark";
+const opposite = theme === "light" ? "dark" : "light";
+const oppositeName = theme === "light" ? "Dark" : "Light";
+const expected = {
+  theme,
+  backgroundColor: null,
+  source: "Ghostty config",
+  reason: null,
+  palette: { theme, origin: "ghostty-configuration" },
+};
 
 async function queue(stage: string, instruction: string) {
   console.log(instruction);
@@ -45,31 +55,40 @@ function styled(label: string, command: string[], exitCode = 0) {
   return readFileSync(output, "utf8");
 }
 
-try {
-  await queue(
-    "doctor",
-    "Type ab without pressing Return. Doctor will run after the keys are queued.",
-  );
-  const json = execFileSync(
-    process.execPath,
-    [cli, ...flags, "doctor", "--terminal-theme", "--json"],
-    { stdio: [0, "pipe", 2], encoding: "utf8" },
-  );
-  assert.deepEqual(JSON.parse(json), {
-    theme: "unknown",
-    backgroundColor: null,
-    source: null,
-    reason: "Background unavailable",
-    palette: { theme, origin: "ghostty-configuration" },
+function redirected(command: string[], env = process.env) {
+  return execFileSync(process.execPath, [cli, ...command], {
+    stdio: [0, "pipe", 2],
+    encoding: "utf8",
+    timeout: 5000,
+    env,
   });
-  assert.equal(mode(), baseline);
-  console.log("Doctor exited. Type c and press Return.");
-  if (control) writeFileSync(join(control, "successor"), "");
-  const bytes = Buffer.alloc(256);
-  assert.equal(bytes.subarray(0, readSync(0, bytes)).toString(), "abc\n");
-  const text = stripVTControlCharacters(styled("doctor", ["doctor", "--terminal-theme"]));
-  assert.match(text, /Terminal theme\s+Unknown/u);
-  assert.ok(text.includes((theme === "light" ? "Light" : "Dark") + " (Ghostty configuration)"));
+}
+
+try {
+  const doctor = ["doctor", "--terminal-theme"];
+  const json = [...doctor, "--json"];
+  function checkText(text: string, palette: string) {
+    const rows = stripVTControlCharacters(text).trim().split(/\r?\n/u);
+    assert.deepEqual(
+      rows.map((row) => row.trim().replace(/\s+/gu, " ")),
+      [`Terminal theme ${themeName} (Ghostty config)`, `Palette ${palette}`],
+    );
+  }
+  checkText(styled("doctor", doctor), `${themeName} (auto)`);
+  checkText(redirected([...flags, ...doctor]), `${themeName} (auto)`);
+  checkText(redirected([`--color-theme=${opposite}`, ...doctor]), `${oppositeName} (explicit)`);
+  assert.deepEqual(JSON.parse(styled("doctor-json", json)), expected);
+  const explicit = JSON.parse(redirected([`--color-theme=${opposite}`, ...json]));
+  assert.deepEqual(explicit, { ...expected, palette: { theme: opposite, origin: "explicit" } });
+  const hinted = JSON.parse(
+    redirected([...flags, ...json], { ...process.env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: opposite }),
+  );
+  assert.deepEqual(hinted, {
+    ...expected,
+    theme: opposite,
+    source: "Ghostty launch hint",
+    palette: { theme: opposite, origin: "ghostty-launch-hint" },
+  });
   assert.ok(
     styled("badge", ["--version"]).includes(
       theme === "light" ? "\x1b[48;2;244;248;252m" : "\x1b[40m",
@@ -80,6 +99,16 @@ try {
       theme === "light" ? "\x1b[30merror:" : "\x1b[97merror:",
     ),
   );
+  await queue(
+    "doctor",
+    "Type ab without pressing Return. Doctor will run after the keys are queued.",
+  );
+  assert.deepEqual(JSON.parse(redirected([...flags, ...json])), expected);
+  assert.equal(mode(), baseline);
+  console.log("Doctor exited. Type c and press Return.");
+  if (control) writeFileSync(join(control, "successor"), "");
+  const bytes = Buffer.alloc(256);
+  assert.equal(bytes.subarray(0, readSync(0, bytes)).toString(), "abc\n");
   await queue(
     "menu",
     "Press Down once now. When the menu opens, press Return to enter Data, then Escape to exit.",

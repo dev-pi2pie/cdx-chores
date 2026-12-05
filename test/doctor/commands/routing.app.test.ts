@@ -120,9 +120,9 @@ describe("doctor command routing", () => {
         });
       } else {
         expect(program.stdout.text).toMatch(/Terminal theme\s+Light/u);
-        expect(program.stdout.text).toMatch(/Source\s+Test measurement/u);
+        expect(program.stdout.text).toMatch(/Terminal theme\s+Light \(Test measurement\)/u);
         expect(program.stdout.text).toMatch(/Background color\s+#ffffff/u);
-        expect(program.stdout.text).toMatch(/Palette for this invocation\s+Light \(detected\)/u);
+        expect(program.stdout.text).toMatch(/^Palette\s+Light \(auto\)$/mu);
       }
     },
   );
@@ -131,6 +131,7 @@ describe("doctor command routing", () => {
     const text = runCli(["doctor", "--terminal-theme"]);
     expect(text.exitCode).toBe(0);
     expect(text.stderr).toBe("");
+    expect(text.stdout).toMatch(/^Terminal theme +Not reported$/mu);
     expect(text.stdout).toMatch(/^Detection +Background unavailable$/mu);
     const automatic = runCli(["doctor", "--terminal-theme", "--json"], undefined, {
       CDX_CHORES_GHOSTTY_LAUNCH_HINT: undefined,

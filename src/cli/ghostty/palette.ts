@@ -35,13 +35,12 @@ function configuredTheme(
   });
 }
 
-export async function applyGhosttyConfiguration(
+export async function readGhosttyConfiguration(
   runtime: CliRuntime,
   read = configuredTheme,
-): Promise<void> {
+): Promise<TerminalTheme | undefined> {
   const env = process.env;
   if (
-    runtime.palette?.origin !== "fallback" ||
     !isLocalGhostty(env) ||
     !env.GHOSTTY_SURFACE_ID ||
     !env.GHOSTTY_BIN_DIR ||
@@ -59,11 +58,10 @@ export async function applyGhosttyConfiguration(
         resolve(undefined);
       }, 300);
     });
-    const theme: TerminalTheme | undefined = await Promise.race([
+    return await Promise.race([
       deadline,
       read(env.GHOSTTY_BIN_DIR, runtime.platform, controller.signal),
     ]);
-    if (theme) runtime.palette = { theme, origin: "ghostty-configuration" };
   } catch {
     // An unreadable configuration or process table leaves the existing fallback in place.
   } finally {

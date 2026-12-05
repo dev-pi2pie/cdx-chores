@@ -77,7 +77,7 @@ test("both report views credit a Rex declaration independently of a forced palet
     palette: { theme: "dark", origin: "explicit" },
   });
   const text = formatTerminalThemeReport(input, false, reading);
-  expect(text).toMatch(/Terminal theme\s+Light/);
-  expect(text).toMatch(/Source\s+Rex block/);
+  expect(text).toMatch(/Terminal theme\s+Light \(Rex block\)/);
+  expect(text).toMatch(/Palette\s+Dark \(explicit\)/);
   expect(text).not.toContain("Background color");
 });

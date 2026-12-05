@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { readFixedGhosttyTheme } from "../../../src/cli/ghostty/configuration";
 import { launchOptions, launchDirectories } from "../../../src/cli/ghostty/launch";
-import { applyGhosttyConfiguration } from "../../../src/cli/ghostty/palette";
+import { readGhosttyConfiguration } from "../../../src/cli/ghostty/palette";
 import { createCapturedRuntime } from "../../helpers/cli-test-utils";
 
 import { ghosttyLaunchHint, resolveCliPalette } from "../../../src/cli/palette";
@@ -116,7 +116,7 @@ test("configuration ownership requires a supported launch and identifiable direc
     expect(launchDirectories(entries, "/bundle")).toBeUndefined();
 });
 
-test("Ghostty lookup yields to stronger palettes and abandons failed or late reads", async () => {
+test("Ghostty configuration lookup ignores remote sessions and abandons failed or late reads", async () => {
   const keys = [
     "TERM_PROGRAM",
     "GHOSTTY_BIN_DIR",
@@ -141,14 +141,8 @@ test("Ghostty lookup yields to stronger palettes and abandons failed or late rea
       calls++;
       return "light" as const;
     };
-    for (const origin of ["explicit", "detected", "ghostty-launch-hint"] as const) {
-      runtime.palette = { origin, theme: "dark" };
-      await applyGhosttyConfiguration(runtime, read);
-      expect(runtime.palette).toEqual({ origin, theme: "dark" });
-    }
-    runtime.palette = resolveCliPalette();
     process.env.SSH_CONNECTION = "remote";
-    await applyGhosttyConfiguration(runtime, read);
+    expect(await readGhosttyConfiguration(runtime, read)).toBeUndefined();
     delete process.env.SSH_CONNECTION;
     expect(calls).toBe(0);
     const home = mkdtempSync(join(tmpdir(), "ghostty-fallback-"));
@@ -160,25 +154,26 @@ test("Ghostty lookup yields to stronger palettes and abandons failed or late rea
         "#".repeat(256 * 1024 + 1),
       ]) {
         writeFileSync(config, content);
-        await applyGhosttyConfiguration(runtime, (_bin, platform, signal) =>
-          readFixedGhosttyTheme({ config }, { HOME: home }, platform, signal),
-        );
-        expect(runtime.palette).toEqual(resolveCliPalette());
+        expect(
+          await readGhosttyConfiguration(runtime, (_bin, platform, signal) =>
+            readFixedGhosttyTheme({ config }, { HOME: home }, platform, signal),
+          ),
+        ).toBeUndefined();
       }
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
-    await applyGhosttyConfiguration(runtime, async () => undefined);
-    await applyGhosttyConfiguration(runtime, async () => {
-      throw new Error("process table unavailable");
-    });
+    expect(await readGhosttyConfiguration(runtime, async () => undefined)).toBeUndefined();
+    expect(
+      await readGhosttyConfiguration(runtime, async () => {
+        throw new Error("process table unavailable");
+      }),
+    ).toBeUndefined();
     const late = Promise.withResolvers<"light">();
-    await applyGhosttyConfiguration(runtime, () => late.promise);
+    expect(await readGhosttyConfiguration(runtime, () => late.promise)).toBeUndefined();
     late.resolve("light");
     await late.promise;
-    expect(runtime.palette).toEqual(resolveCliPalette());
-    await applyGhosttyConfiguration(runtime, read);
-    expect(runtime.palette).toEqual({ origin: "ghostty-configuration", theme: "light" });
+    expect(await readGhosttyConfiguration(runtime, read)).toBe("light");
   } finally {
     keys.forEach((key, i) => {
       if (original[i] === undefined) delete process.env[key];

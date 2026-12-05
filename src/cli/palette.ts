@@ -8,6 +8,18 @@ export interface CliPalette {
   origin: "explicit" | "detected" | "ghostty-launch-hint" | "ghostty-configuration" | "fallback";
 }
 
+export interface TerminalThemeReading {
+  theme: TerminalTheme;
+  source: string;
+  paletteOrigin?: "ghostty-launch-hint" | "ghostty-configuration";
+}
+
+export function paletteFromReading(palette: CliPalette, reading: TerminalThemeReading): CliPalette {
+  if (palette.origin === "explicit" || (palette.origin === "detected" && reading.paletteOrigin))
+    return palette;
+  return { theme: reading.theme, origin: reading.paletteOrigin ?? "detected" };
+}
+
 export function parseCliColorTheme(value: string): CliColorTheme | undefined {
   return CLI_COLOR_THEMES.find((theme) => theme === value);
 }

@@ -1,14 +1,14 @@
 import { Command, CommanderError, Option } from "commander";
 
-import { getCliColors, resolveCliColorEnabled } from "./cli/colors";
+import { getCliColors, getCliPalette, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
 import { collectTerminalTheme } from "./cli/doctor/collect-terminal-theme";
-import { applyGhosttyConfiguration } from "./cli/ghostty/palette";
 import { toCliError } from "./cli/errors";
 import { runInteractiveMode } from "./cli/interactive";
 import {
   CLI_COLOR_THEMES,
   ghosttyLaunchHint,
+  paletteFromReading,
   parseCliColorTheme,
   resolveCliPalette,
 } from "./cli/palette";
@@ -128,9 +128,8 @@ export async function runCli(
     if (collected || cliRuntime.colorTheme !== "auto") return;
     if (!streams.some((stream) => getCliColors(cliRuntime, stream).isColorSupported)) return;
     collected = true;
-    const evidence = await collectTerminalTheme(cliRuntime);
-    if (evidence) cliRuntime.palette = resolveCliPalette(cliRuntime.colorTheme, evidence.theme);
-    else await applyGhosttyConfiguration(cliRuntime);
+    const evidence = await collectTerminalTheme(cliRuntime, { stylingOnly: true });
+    if (evidence) cliRuntime.palette = paletteFromReading(getCliPalette(cliRuntime), evidence);
   }
   const flushDiagnostic = configureCliProgramOutput(program, cliRuntime, () =>
     preparePalette(stderr),

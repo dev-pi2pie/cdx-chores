@@ -69,7 +69,7 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
-test("Doctor reports the opted-in Ghostty palette independently of its live theme", () => {
+test("Doctor credits the Ghostty hint independently of a palette override", () => {
   for (const hint of ["light", "dark"]) {
     const env = {
       TERM_PROGRAM: "ghostty",
@@ -87,11 +87,18 @@ test("Doctor reports the opted-in Ghostty palette independently of its live them
     const json = runCli([...args, "--color-theme=auto", "--json"], REPO_ROOT, env);
     expect(json.exitCode).toBe(0);
     expect(JSON.parse(json.stdout)).toEqual({
-      theme: "unknown",
-      source: null,
+      theme: hint,
+      source: "Ghostty launch hint",
       backgroundColor: null,
-      reason: "Background unavailable",
+      reason: null,
       palette: { theme: hint, origin: "ghostty-launch-hint" },
+    });
+    const opposite = hint === "light" ? "dark" : "light";
+    const forced = runCli([...args, "--json", "--color-theme=" + opposite], REPO_ROOT, env);
+    expect(JSON.parse(forced.stdout)).toMatchObject({
+      theme: hint,
+      source: "Ghostty launch hint",
+      palette: { theme: opposite, origin: "explicit" },
     });
   }
 });
@@ -155,7 +162,7 @@ test("auto collects for the destination that will render, and inspection reads o
     delete process.env.NO_COLOR;
     const inspected = await render(["doctor", "--terminal-theme"], true, true);
     expect(inspected.calls).toBe(1);
-    expect(inspected.out).toContain("Dark (detected)");
+    expect(inspected.out).toContain("Dark (auto)");
     read.mockResolvedValue(undefined);
     expect((await render(["--version"])).out).toContain("\u001b[40m");
     expect((await render(["--version"], true, false, "light")).out).toContain(

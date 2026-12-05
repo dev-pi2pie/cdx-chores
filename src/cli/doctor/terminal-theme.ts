@@ -1,5 +1,10 @@
 import { getCliColors, getCliPalette } from "../colors";
-import { classifyLuminance, resolveCliPalette, type TerminalTheme } from "../palette";
+import {
+  classifyLuminance,
+  paletteFromReading,
+  type TerminalTheme,
+  type TerminalThemeReading,
+} from "../palette";
 import type { CliRuntime } from "../types";
 
 export interface TerminalBackground {
@@ -9,64 +14,52 @@ export interface TerminalBackground {
   backgroundColor?: string;
 }
 
-export interface DeclaredTerminalTheme {
-  theme: TerminalTheme;
-  source: string;
-}
-
 const unavailableReason = "Background unavailable";
 
 function resolveTerminalThemeReport(
   runtime: CliRuntime,
-  evidence?: TerminalBackground | DeclaredTerminalTheme,
+  evidence?: TerminalBackground | TerminalThemeReading,
 ) {
   const background =
     evidence && "luminance" in evidence && evidence.luminance >= 0 && evidence.luminance <= 1
       ? evidence
       : undefined;
-  const declaration =
-    evidence && !("luminance" in evidence) && "theme" in evidence ? evidence : undefined;
-  const theme = declaration?.theme ?? (background && classifyLuminance(background.luminance));
-  const palette = theme ? resolveCliPalette(runtime.colorTheme, theme) : getCliPalette(runtime);
+  const reading = background
+    ? { theme: classifyLuminance(background.luminance), source: background.source }
+    : evidence && "theme" in evidence
+      ? evidence
+      : undefined;
+  const initial = getCliPalette(runtime);
   return {
-    theme: theme ?? ("unknown" as const),
+    theme: reading?.theme ?? ("unknown" as const),
     backgroundColor: background?.backgroundColor ?? null,
-    source: declaration?.source ?? background?.source ?? null,
-    reason: theme ? null : unavailableReason,
-    palette,
+    source: reading?.source ?? null,
+    reason: reading ? null : unavailableReason,
+    palette: reading ? paletteFromReading(initial, reading) : initial,
   };
 }
 
 export function formatTerminalThemeReport(
   runtime: CliRuntime,
   json: boolean,
-  evidence?: TerminalBackground | DeclaredTerminalTheme,
+  evidence?: TerminalBackground | TerminalThemeReading,
 ): string {
   const report = resolveTerminalThemeReport(runtime, evidence);
   if (json) return JSON.stringify(report, null, 2);
   const colors = getCliColors(runtime, runtime.stdout);
-  const formatRow = (label: string, value: string) => `${colors.bold(label.padEnd(29))}${value}`;
+  const width = report.backgroundColor ? 18 : 16;
+  const formatRow = (label: string, value: string) => `${colors.bold(label.padEnd(width))}${value}`;
   const themeName = (theme: TerminalTheme) => (theme === "light" ? "Light" : "Dark");
   const rows = [
-    formatRow("Terminal theme", report.theme === "unknown" ? "Unknown" : themeName(report.theme)),
-    report.reason === null
-      ? formatRow("Source", report.source!)
-      : formatRow("Detection", report.reason),
+    formatRow(
+      "Terminal theme",
+      report.theme === "unknown" ? "Not reported" : `${themeName(report.theme)} (${report.source})`,
+    ),
   ];
+  if (report.reason) rows.push(formatRow("Detection", report.reason));
   if (report.backgroundColor) rows.push(formatRow("Background color", report.backgroundColor));
   const { origin } = report.palette;
-  const paletteSource = {
-    "ghostty-launch-hint": "Ghostty launch hint",
-    "ghostty-configuration": "Ghostty configuration",
-    explicit: "explicit",
-    detected: "detected",
-    fallback: "fallback",
-  }[origin];
-  rows.push(
-    formatRow(
-      "Palette for this invocation",
-      `${themeName(report.palette.theme)} (${paletteSource})`,
-    ),
-  );
+  const paletteSource = origin === "explicit" || origin === "fallback" ? origin : "auto";
+  rows.push(formatRow("Palette", `${themeName(report.palette.theme)} (${paletteSource})`));
   return rows.join("\n");
 }
