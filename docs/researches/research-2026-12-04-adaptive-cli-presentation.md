@@ -280,7 +280,7 @@ For handoff, first run a no-reader control in the same PTY. Record the original 
 
 ##### Apple Terminal.app
 
-Inspector provides the tab, selected profile and background reference. In the 2.15 trial, the peer held focus and a separate foreground-color reading confirmed each profile switch. Fresh Light and Dark launches also shared the same `TERM` and supplied no color hint. Doctor still needs a source that identifies the calling tab’s selected profile without reading shell input. [Apple Terminal Inspector](https://support.apple.com/guide/terminal/use-the-inspector-trmlddf3251b/mac) · [Query results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks)
+Inspector provides the tab, selected profile and background reference. In the 2.15 trial, the peer held focus and a separate foreground-color reading confirmed each profile switch. Fresh Light and Dark launches also shared the same `TERM` and supplied no color hint. Doctor still needs a tab-specific theme source or a way to measure that tab’s background while preserving shell input. [Apple Terminal Inspector](https://support.apple.com/guide/terminal/use-the-inspector-trmlddf3251b/mac) · [Query results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#apple-terminal-inspector-checks)
 
 | Trial in the calling tab | Independent reference and expected result |
 | --- | --- |
