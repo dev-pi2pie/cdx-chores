@@ -42,34 +42,36 @@ For live inspection, `theme` means the effective Light or Dark appearance select
 
 | Source | What an ordinary Node.js reader could access | Evidence needed for this invocation | Role |
 | --- | --- | --- | --- |
-| Terminal scheme | A supported `CSI ? 996 n` query. Its reply enters the input queue. [^scheme-report] | Establish the calling session and qualify both the reply’s meaning and its transport. Toggle appearance with RGB fixed, then RGB with appearance fixed. The recorded iTerm2 reply followed RGB in the latter test. | Direct if it represents the effective declared scheme. A brightness-derived reply only describes the background. |
+| Terminal scheme | A pane-bound runtime interface or a supported `CSI ? 996 n` query. The query reply enters the terminal input queue. [^scheme-report] | Bind the reading to the caller. Toggle appearance with RGB fixed, then RGB with appearance fixed. Check that queued keys reach the shell. | Direct if it represents the effective declaration. A brightness-derived reply describes the background. |
 | Active profile or app | A documented runtime settings interface accessible to the ordinary process, where available. [^app-appearance] | Read the active profile or app setting for this session on the display host. Verify the inheritance path and absence of a more local override. A config file may describe an unapplied or inactive profile. | Effective declaration when binding and inheritance are proven. Otherwise contextual only. |
 | Desktop preference | A display-host settings service where supported, such as the XDG Settings portal. [^desktop-preference] | Confirm the current desktop and user session, that the terminal follows the system setting through every applicable layer, and a concrete Light or Dark preference. A remote shell’s own desktop cannot establish this. | Inherited declaration only with the complete chain. |
 | Environment and color depth | `process.env` and `getColorDepth()` on a TTY output. [^node-tty] | Environment values can outlive a profile change. TTY depth describes output capability. Both stayed constant through the sampled pane changes. | Hints for discovering eligible readers. |
 | Pane background | Fresh sRGB from a pane-bound interface or a qualified `OSC 11` reader. [^osc] | Match the invoking pane, display host and current state. Qualify its transport separately. A scheme computed from this RGB shares its origin. | Optional measured color. |
 
-Evaluate each live source for the current invocation. Record the underlying setting or measurement when two interfaces expose the same value. A profile following the desktop and the desktop setting can agree through inheritance alone. Live qualification is open for all four target terminals.
+An ordinary Node.js CLI must be able to read the source without a terminal-specific tool or custom launcher. Check the display host when the shell runs remotely. Record the underlying setting when two readings share an origin, such as a profile following the desktop. [Live acceptance procedure](#live-acceptance-procedure)
 
-Vary one setting at a time. Where supported, change desktop appearance with the terminal in Auto, then terminal appearance with the desktop fixed. Finally, hold Light appearance fixed and change only the calling pane’s background while an opposite-colored peer has focus. Compare each reading with an independent reference.
+### Terminal theme collector matrix
 
-A portable source must work from an ordinary Node.js CLI without a terminal-specific tool or custom launcher. Over SSH, the CLI and display can belong to different hosts. A headless process can lack a desktop. Treat missing or out-of-scope evidence as unavailable. The trials below cover the tested environments only.
+The first four rows are Doctor’s acceptance targets. The two Foot modes are exploratory. A reader qualifies when its value follows the calling session’s applied scheme and the next shell reader receives its queued input intact.
 
-#### Apple Terminal.app
-
-Neither the scheme query (`CSI ? 996 n`) nor the background query (`OSC 11`) has a recorded result for Terminal.app 2.15. Apple’s Inspector can select the profile of a particular tab and change or restore that tab’s background. Use it to set up and observe the two trials. Doctor must obtain its evidence from the ordinary calling shell without AppleScript. [Apple Terminal Inspector](https://support.apple.com/guide/terminal/use-the-inspector-trmlddf3251b/mac)
-
-| Trial in the same calling tab | Independent reference | What to record |
+| Terminal and scope | Current evidence and reader status | Next check |
 | --- | --- | --- |
-| Hold RGB black and vary appearance Light → Dark → Light. | Confirm that the active profile follows each appearance change through a visible change other than background, or a separate readback of its effective appearance. A profile name alone is insufficient. | Record the scheme reply or timeout at each step with another window focused. Matching replies qualify the signal’s meaning in this trial. |
-| Hold the independently confirmed appearance at Light. Start with the profile’s light background, override it to black in the Inspector, then restore the profile color. | Check the tab’s background in the Inspector at each step. | Read scheme and RGB separately. Expect any valid scheme to stay Light. A valid RGB reply should track the override and reset. RGB alone leaves the live theme unknown. |
+| iTerm2 · session | With appearance pinned to Light, the scheme reply followed background brightness. The session API trial required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [API trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-21-evidence) | Find a session declaration an ordinary child can read. Verify Light over black with the peer focused. |
+| Ghostty · surface | `GHOSTTY_SURFACE_ID` identifies the caller. The scheme query tracked the applied variant but consumed queued keys. The inspected surface interfaces exposed no scheme getter. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) | Find a read-only interface for that surface and check the value before and after config reload. |
+| Rex · shell block | Doctor reads the block stream’s `theme.scheme` without touching shell input and credits `Rex block`. Built Doctor passed Light in Rex.app and the full sequence in a separate two-block control. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | Verify the full built Light → Dark → Light sequence in one Rex.app-owned shell with the peer focused. |
+| Apple Terminal.app · tab | The tab’s scheme and background queries await independent verification. [Inspector trials](#apple-terminalapp) | Hold RGB black while changing appearance, then pin Light while overriding and restoring RGB. |
+| Foot · standalone window (exploratory) | Process ancestry identified one window. Its metadata exposed no scheme. The terminal query tracked the palette but consumed queued keys. [Query and handoff](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-exploratory-check) · [Window inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a child can read its window’s current palette selection through a separate channel. |
+| Foot · server window (exploratory) | The shells had distinct TTYs and shared a server PID. The server protocol can switch a client window’s theme and exposes no request to read it. [Server inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a read-only request can identify the calling window and distinguish opposite schemes on one server. |
 
 ### Terminal experiment results
 
+#### Early background and environment probes
+
 The foreground prototype sent `OSC 11` for RGB, then a Primary Device Attributes request (`DA1`) with a two-second deadline. The passive TypeScript probe only inspected the environment and output streams. It ran 12 times per terminal across three pane states, Node.js 22.23.5 and 26.13.1, and terminal or redirected stdout. [^osc] [^foreground-query] [TypeScript probe](../../scripts/spikes/adaptive-color-research/passive-theme.ts)
 
-| Terminal | Active query or independent reference | Passive readings and limits |
+| Terminal | Background observation | Passive readings and limits |
 | --- | --- | --- |
-| iTerm2 3.7.9 | Both the foreground reader and the session API confirmed Light → Dark → Light with another pane focused. The API credential came from the script launcher. An ordinary CLI had no inherited credential and received HTTP 401. [Authentication](https://iterm2.com/python-api-auth.html) | The window title confirmed white → black → white. `COLORFGBG` stayed `0;15` and `TERM` stayed `xterm-256color`. |
+| iTerm2 3.7.9 | Both the foreground reader and the session API tracked the white → black → white background with another pane focused. The API returned HTTP 401 to an ordinary CLI. [Authentication](https://iterm2.com/python-api-auth.html) | The window title confirmed each background change. `COLORFGBG` stayed `0;15` and `TERM` stayed `xterm-256color`. |
 | Ghostty 1.4.0 | The foreground probe returned Light → Dark → Light. | `COLORFGBG` was unset and `TERM` was `xterm-ghostty`. Peer focus and TTY settings were verified. Effective colors lacked independent confirmation in the passive run. |
 | Rex | The foreground probe returned Light → Dark → Light. | `COLORFGBG` was unset and `TERM` was `xterm-256color`. Peer focus and TTY settings were verified. Screen exports showed stage markers but omitted background RGB. [^rex-block] |
 
@@ -98,9 +100,7 @@ The TypeScript probe sent `CSI ? 996 n` on terminal stderr and read the reply on
 
 In both terminals the separate live handoff trial queued `ab` before inspection, then sent `c\n` to a fresh reader. The no-reader control preserved `abc\n`. After the scheme query the reader received only `c\n` with either stdout destination. Terminal settings matched throughout. [Per-terminal results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
 
-Rex’s installed server schemas expose the block owner and attached clients. The client inspection fields and Rex 1.0.0 app actions exposed no read-only getter for effective appearance. Omitting the value from the client’s scheme-setting action cycles the setting. The block setter accepts scheme and RGB independently. Its schema specifies a brightness fallback when the scheme is omitted. Inheritance from an owning client remains unverified. [Rex API discovery](https://www.superlogical.com/rex/docs/automate/server-api)
-
-A fresh Rex block data stream exposes the applied declaration in `theme.scheme`, including Light over black or with RGB omitted. The field is absent for a brightness-derived answer. The stream preserved queued shell input and supplied no origin beyond the block. [Block data stream trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)
+A later Rex trial found the applied declaration in the block stream’s `theme.scheme`, including Light over black or with RGB omitted. Rex omitted the field for a brightness-derived answer. The stream preserved queued input and identified the block as the source. Its message carries no upstream profile or client provenance. [Block data stream trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)
 
 #### Foreground reply ownership
 
@@ -233,6 +233,15 @@ Use a disposable calling session on the supported Node.js baseline with a second
 For each terminal, capture the calling-session identity and source reference before and after each reading while an opposite-colored peer has focus. Run both text and JSON with stdout on the terminal and redirected. Compare theme, credited source, measured color, reason and palette with the [resolver table](#resolver-decision-table). A missing independent reference leaves that case unverified. Record unavailable capabilities and keep the relevant live check open. Run synthesized missing-source cases in the resolver suite and label them separately from live observations.
 
 For handoff, first run a no-reader control in the same PTY. Record the original terminal settings and inject known key bytes before, during, and after inspection. On success, timeout, and interruption, start a fresh reader after Doctor exits. Require the same bytes, in order and exactly once, original terminal settings, and zero leaked reply bytes. Deliver late replies after exit under a bounded observation window. Exercise stale and competing replies against distinct callers. A control with altered settings invalidates the trial. In the live shell, queue a known line without executing it as a command, verify the successor reads it verbatim, and compare settings before and after. Record terminal version, OS, runtime, revision, reference, result and any failed handoff separately for each terminal.
+
+##### Apple Terminal.app
+
+Use Inspector to identify the calling tab and its profile in Terminal.app 2.15. Keep a second window focused during each read. Doctor must obtain its own evidence from the calling shell without AppleScript. [Apple Terminal Inspector](https://support.apple.com/guide/terminal/use-the-inspector-trmlddf3251b/mac)
+
+| Trial in the calling tab | Independent reference and expected result |
+| --- | --- |
+| Hold RGB black and vary appearance Light → Dark → Light. | Confirm each appearance through a visible change other than background or a separate readback of the active profile’s effective appearance. Record the scheme reply or timeout at each step. |
+| Pin appearance to Light. Override the light background to black, then restore the profile color. | Confirm the background in Inspector at each step. A scheme declaration should stay Light while an RGB reading tracks the override and reset. |
 
 ### Version Badge
 
