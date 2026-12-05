@@ -100,6 +100,7 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex block data stream | `f49d635e..c9b44010` | Checked initial declarations, brightness fallback, defaults and all 17 shell handoffs against the fixture receipts. No findings. |
 | Rex.app-owned pane | `60578684..a136cf95` | Corrected the configured RGB readings across the three states. Re-review confirmed the scheme sequence, pane override and peer focus. |
 | Rex reader integration | `a136cf95..2e0e454e` | Review added terminal identity checks and a repeatable control/data protocol test. Re-review passed. |
+| Rex validation record | `2e0e454e..6dd2989a` | Review confirmed which checks passed in Rex.app and which passed in the separate two-block control. |
 
 The earlier build and all 21 focused Doctor measurement and routing tests passed. The [built Doctor checks](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal) track integration separately from the research trials.
 
@@ -150,3 +151,5 @@ At `2e0e454e`, standalone Doctor read the confirmed block’s declaration throug
 | Rex.app-owned shell, Light over black | Text and JSON agreed with terminal and piped stdout. | All four successors received exactly `abc\n` with matching terminal settings. |
 | Separate two-block control, black background with an explicit declaration | Light → Dark → Light with the opposite-scheme peer focused. Both formats and stdout destinations passed at each step. | Passed all 12 successes. |
 | Silent local endpoint in the GUI-owned shell | Deadline produced the unavailable report. `SIGINT` cancelled with exit 130. | Both preserved the four input bytes and terminal settings. |
+
+The built run in Rex.app timed out waiting for the Dark test state. Dark and return-to-Light remain open for that pane. The build, source and Doctor type checks, 2,764 unit tests and 2,821 application tests passed.
