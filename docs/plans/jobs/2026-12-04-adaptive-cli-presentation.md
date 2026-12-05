@@ -76,7 +76,7 @@ A synthetic model matched the [resolver table](../../researches/research-2026-12
 
 The controlled PTY replay started from `b1dff818` on macOS 26.7.3. Eight cases per runtime on Node.js 22.23.5 and 26.13.1 reproduced the scheme reader’s key loss, stale attribution and late replies. The no-reader control preserved every key. In a separate ownership control, both callers received their intended replies when the current caller’s Dark reply arrived first. [Scheme handoff results](../../researches/research-2026-12-04-adaptive-cli-presentation.md#scheme-query-handoff)
 
-The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
+The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da2431`, and built Doctor from `b1dff818`. Both stdout destinations were tested for the scheme query. Built fallback controls used piped stdout for text and JSON. [Live procedure](../../researches/research-2026-12-04-adaptive-cli-presentation.md#live-acceptance-procedure) · [Terminal checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-built-doctor-in-each-terminal)
 
 | Terminal and candidate | Ordinary CLI access | Independent reference and observed result | Shell handoff | Built Doctor |
 | --- | --- | --- | --- | --- |
@@ -87,8 +87,8 @@ The live trials used Node.js 22.23.5 on macOS 26.7.3, the scheme reader at `c4da
 | Rex · block scheme query | Stderr request, stdin reply in the same block | Explicit block scheme, fixed black RGB, green → magenta → green foreground, white peer focused in the attached session. Light → Dark → Light with both outputs. | Failed. Next reader got `c\n` with either output. The control preserved `abc\n` and TTY settings matched. | `unknown`, `Background unavailable`. Both formats preserved the full line and TTY settings. |
 | Rex · owned-block inspection | `REX_BLOCK` identifies the caller. The server reports its owner. | [Owned-block trial](#rex-owned-block-discovery) found identical readbacks for explicit and brightness-derived schemes. | No new theme reader to qualify | Open |
 | Rex · terminal block data stream | Fresh Node.js child used the inherited server address and block ID. | [Initial theme message](#rex-block-data-stream) distinguished a block declaration from brightness fallback. | Passed for success, timeout and interruption | [Built reader checks](#built-rex-reader) |
-| Terminal.app · scheme query | Open | Fixed-black appearance trial pending | Pending | Pending |
-| Terminal.app · background query | Open | Fixed-Light override and reset trial pending | Pending | Pending |
+| Terminal.app · scheme query | Foreground fixture | No reply within 1.2 s in any of six [Inspector states](#apple-terminal-inspector-checks) | Fixture only | Open |
+| Terminal.app · background query | Foreground fixture | Matched Inspector through override, reset and profile changes | Fixture only | Open |
 
 | Section | Reviewed range | Outcome |
 | --- | --- | --- |
@@ -170,3 +170,18 @@ At `9929e29a`, fresh Node.js processes inspected both windows with terminal and 
 | Server | The shells had distinct TTYs, but their shared Foot process matched both compositor windows. | Twelve fresh connections to the known server socket received no bytes within 250 ms. The protocol opens windows and forwards theme-switch signals for an existing client. It defines no request to read a window’s current scheme. [Client protocol](https://sources.debian.org/src/foot/1.28.0-1/client-protocol.h/) · [Server implementation](https://sources.debian.org/src/foot/1.28.0-1/server.c/) |
 
 All 12 shell handoffs per mode preserved `abc\n` and the original terminal settings. None of the checked interfaces supplied the calling window’s live scheme without a terminal-input reply.
+
+### Apple Terminal Inspector checks
+
+At `47ba998f`, a foreground Node.js probe owned the input of one disposable Terminal.app 2.15 tab. Inspector identified the tab, its selected built-in profile and background RGB. A separate Terminal window held keyboard focus during every query. The primary device attributes request (`DA1`) returned `CSI ? 1 ; 2 c` at all six steps.
+
+| Trial | Selected profile | Inspector background | Scheme (`CSI ? 996 n`) | Background (`OSC 11`) | Foreground control (`OSC 10`) |
+| --- | --- | --- | --- | --- | --- |
+| Original | Light | White | Timeout | White | `3aba/4854/5149` |
+| Override | Light | Black | Timeout | Black | `3aba/4854/5149` |
+| Restore profile color | Light | White | Timeout | White | `3aba/4854/5149` |
+| Fixed black, initial Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
+| Fixed black, Dark | Dark | Black | Timeout | Black | `e6ce/e6ce/e6ce` |
+| Fixed black, return to Light | Light | Black | Timeout | Black | `3aba/4854/5149` |
+
+Each scheme request received zero bytes within 1.2 seconds. The background replies were `rgb:ffff/ffff/ffff` for white and `rgb:0000/0000/0000` for black. The foreground change independently confirmed that the selected profile took effect over black. Terminal settings matched after all 24 requests. The probe ran with terminal stdout and exited before the disposable windows closed. Ordinary-shell handoff and built Doctor remain unverified.
