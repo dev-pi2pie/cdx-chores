@@ -99,6 +99,9 @@ The initial Ghostty and Rex live trials used Node.js 22.23.5 on macOS 26.7.3, th
 | Rex discovery and live trial | `27ada074..3dbd4f20` | Checked the installed API and client scope, the unowned block’s scheme readings and the handoff receipts. No findings. |
 | Ghostty fixed-configuration palette | `e4ca7d95..2ce5c78e` | Review corrected config directory ownership, bounded CLI exit during a stalled file read and clarified supported backgrounds. The final build passed the first-pane, save/reload and input checks. Code, test and docs re-review found no remaining issues. |
 | iTerm2 variables and Apple Terminal profiles | `6a9fb87a..78b0d557` | Review confirmed the scope and reply transport of the checked sources. Both live-reader checks remain open. |
+| Ghostty home-relative configuration includes | `09e18a64..e89f4eaa` | Test review found two cases where Ghostty reports invalid repeated includes. Both have regression tests. The corrected build passed real first-pane, override and input checks. Code and test re-review passed. |
+| iTerm2 ordinary-shell and built fallback checks | `cdfa0572..b00ddbfa` | Review clarified that the probe observed the inherited launch-profile value. Re-review passed. Live appearance remains open. |
+| Apple Terminal ordinary-tab and built fallback checks | `b00ddbfa..ec636b75` | Review confirmed that the Inspector readings, saved preferences and built fallback were recorded separately. Live appearance remains open. |
 | Ghostty surface discovery | `f527dc30..24c6ffac` | Verified the two surface IDs and the difference between saved and applied settings. No findings. |
 | Rex owned-block discovery | `24c6ffac..53178567` | Verified the five CLI-owned block states and the separate GUI-owned block metadata check. No findings. |
 | Rex block data stream | `f49d635e..c9b44010` | Checked initial declarations, brightness fallback, defaults and all 17 shell handoffs against the fixture receipts. No findings. |
@@ -153,6 +156,10 @@ The table records the final packaged build at `2ce5c78e` on Node.js 22.23.5. The
 A packaged Node.js process also exited with the Dark fallback when its lookup child blocked opening a FIFO. Both ESM and CommonJS package entry points read Light and Dark in the corresponding Ghostty instances. The managed suites passed all 2,769 unit and 2,824 app cases.
 
 Run the [in-pane acceptance spike](../../../scripts/spikes/adaptive-color-research/ghostty-fixed-palette.ts) after building the CLI. Pass the expected `light` or `dark`, then repeat with `--color-theme=auto`. The spike checks the built commands and prompts for the handoff keys.
+
+At `e89f4eaa`, the built CLI followed a home-relative include that pointed back to a previously loaded Ghostty default file. Fresh Light and Dark panes with no hint both credited `Ghostty configuration` in Doctor text and JSON. Ghostty’s effective background confirmed both classifications. An opposite hint selected `Ghostty launch hint` and an explicit flag overrode it. In the Light include fixture, omitted and explicit `auto` preserved the queued line and menu selection, including restoration of shell settings on Escape. The save and reload checks also preserved the queued line.
+
+Ghostty 1.4.0 accepted a single include of a default file. Its configuration validator rejected a missing optional include repeated as required and a cycle across multiple files, even when its configuration display still printed a background. The reader leaves the palette at fallback for these invalid configurations when no stronger source is available. The corrected build passed 2,770 managed unit cases and 23 focused Doctor and palette-routing application cases.
 
 ### Ghostty launch hint
 
@@ -258,6 +265,6 @@ Each scheme request received zero bytes within 1.2 seconds. The background repli
 
 ### Apple Terminal ordinary tab
 
-At `09e18a64`, fresh Node.js 22.23.5 processes ran in one Terminal.app 2.15 tab. Inspector confirmed Light → Dark → Light over black while the peer held focus. The app’s default and startup profile settings and the shell’s `TERM_SESSION_ID` stayed the same in all three states. None identified the selected profile.
+At `09e18a64`, fresh Node.js 22.23.5 processes ran in one Terminal.app 2.15 tab. Inspector confirmed Light → Dark → Light over black while the peer held focus. The app’s default and startup profile settings and the shell’s `TERM_SESSION_ID` stayed the same in all three states. None identified the selected profile. The app’s registered Services open a terminal at a folder or open and search manual pages. They expose no readback of the calling tab’s settings.
 
 With color enabled, all 12 built Doctor reports (text and JSON on terminal and redirected stdout) showed `Unknown` and `Dark (fallback)`. The version badge kept its black background, bright white name and bright cyan version. The diagnostic used bold and the menu had no palette accent. At each state the successor received exactly `abc\n`, a queued Down selected Data, Return opened its submenu and Escape restored the shell settings. A separate `NO_COLOR` control produced plain output. These fallback checks passed. Live appearance and automatic styling from that appearance remain open.
