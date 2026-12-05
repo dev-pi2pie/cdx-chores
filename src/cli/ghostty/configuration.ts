@@ -9,12 +9,13 @@ const maxFileBytes = 256 * 1024;
 
 async function readSettings(file: ConfigFile, signal: AbortSignal) {
   signal.throwIfAborted();
-  const handle = await open(file.path, constants.O_RDONLY | constants.O_NONBLOCK).catch(
-    (error: NodeJS.ErrnoException) => {
-      if (file.optional && error.code === "ENOENT") return undefined;
-      throw error;
-    },
-  );
+  const handle = await open(
+    file.path,
+    constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOCTTY,
+  ).catch((error: NodeJS.ErrnoException) => {
+    if (file.optional && error.code === "ENOENT") return undefined;
+    throw error;
+  });
   if (!handle) return;
   try {
     const stat = await handle.stat();
@@ -39,6 +40,7 @@ function settings(contents: string) {
       throw new Error("Unsupported Ghostty syntax");
     const [, key, raw] = assignment;
     if (!["background", "theme", "config-file"].includes(key!)) continue;
+    if (key === "config-file" && raw!.startsWith('"?')) throw new Error("Ambiguous include path");
     const value = raw!.startsWith('"') && raw!.endsWith('"') ? raw!.slice(1, -1) : raw!;
     if (value.includes('"') || value.includes("\\")) throw new Error("Unsupported Ghostty value");
     result.push([key!, value]);
