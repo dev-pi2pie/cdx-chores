@@ -6,7 +6,7 @@ status: in-progress
 agent: codex
 ---
 
-Phase 2.2 is open for multi-source collector design. The next decision is what Doctor reports when qualified sources disagree about the invoking session. [Design checkpoints](../plan-2026-12-04-adaptive-cli-presentation.md#multi-source-collector-design)
+Phase 2.2 defines how to collect and resolve evidence for the invoking session’s effective appearance. [Design checkpoints](../plan-2026-12-04-adaptive-cli-presentation.md#multi-source-collector-design)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -55,6 +55,10 @@ The [pane RGB qualification procedure](../../researches/research-2026-12-04-adap
 | Collector result | `d1c4896d` | `dc933e4a..d1c4896d` · Clarified supplied provenance after review. Re-review passed. |
 | Resolution and reporting | `cfc2dfa0` | `d1c4896d..cfc2dfa0` · Preserved the color supplied with luminance after review. Re-review passed. |
 | Qualification procedure | `6c51d436` | `cfc2dfa0..6c51d436` · Made transport discovery an open item for each terminal and aligned the supplied-color wording. Re-review passed. |
+
+### Multi-source design verification
+
+The report examples distinguish declared Light, optional black RGB, and an explicit Dark palette. The shipped supplied-luminance and routing cases remain the compatibility baseline.
 
 ## Phase 2.3 evidence
 

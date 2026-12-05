@@ -38,7 +38,7 @@ Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slot
 
 ### Signals for Light or Dark
 
-The proposed collector can use several sources in one invocation. A verified scheme can supply Light or Dark when RGB is absent. A measured black background establishes a Dark *background*. If the session also declares Light, the resolver needs an explicit rule for which observation describes the reported theme. In the iTerm2 trial, the scheme reply tracked a pane override even with appearance fixed at Light.
+For live inspection, `theme` means the effective Light or Dark appearance selected for the invoking terminal session. A verified session declaration of Light yields the text rows `Terminal theme  Light` and `Source  Session scheme` for a source labelled `Session scheme`. JSON reports `theme: "light"`, the same source, and `reason: null`. With no RGB, omit the color row and return `backgroundColor: null`. With an independently measured black background, include `Background color  #000000` and return `backgroundColor: "#000000"`. Both cases use Light in `auto`. An explicit Dark palette changes only the palette.
 
 | Candidate signal | Scope | Access from Node.js | Limitation |
 | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ The resolver accepts live observations or the existing `terminalBackground` argu
 
 #### Resolve and render
 
-The pure resolver needs a decision table for source eligibility, agreement, conflict, and missing evidence. A scheme derived from pane RGB and a reading of that same RGB share an origin. Two matching values in that case provide one underlying observation. Broader preferences need evidence that they apply to the invoking session. Source precedence and the verdict for a Light scheme with a black background remain open.
+A live RGB reading alone can supply a color but leaves the session theme unknown. A scheme reply derived only from background brightness has the same limitation. Preserve the existing supplied-measurement path, where the caller explicitly asks Doctor to classify luminance. For live observations, qualify what each source describes before resolving agreement or conflict.
 
 For background classification, convert sRGB to linear light and compute relative luminance at source precision. Accept finite luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). A declared scheme already carries a Light or Dark value. Its qualification concerns what it describes and where it applies. [^contrast]
 
