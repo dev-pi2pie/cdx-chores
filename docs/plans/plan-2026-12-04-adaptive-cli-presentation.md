@@ -155,9 +155,9 @@ The Codex integrations in Phases 4 and 5 open the session at the helper call, af
 
 ## Phase 5. Progress presenter integration
 
-- [ ] Adopt the indicator for direct Rename and for direct and interactive Markdown PDF Profile, Template, and Project helpers. Pass the same session through Project’s consecutive Profile and Template calls in both modes. Preserve presenter outcomes and plain logs. Verify a fast direct Rename fallback prints its usual outcome without cursor controls.
-- [ ] In interactive Project, complete Profile and start Template before the first deadline. Hold Template pending and verify that its label appears at the original deadline and clears before review.
-- [ ] Reuse the Project header-text revision flow with nonempty Codex intent and the real presenter. Hold the revision prompt open past 250 ms without animation, accept consent, and keep the synthetic replacement request pending past 250 ms. Verify the first frame waits a fresh 250 ms from the replacement helper call. [Existing revision scenario](../../test/markdown-pdf/interactive/codex-authoring/page-information-lifecycle.app.test.ts)
+- [x] Adopt the indicator for direct Rename and for direct and interactive Markdown PDF Profile, Template, and Project helpers. Share one session across Project’s consecutive calls in both modes. Preserve plain logs and the presenter’s outcome labels. A fast direct Rename fallback prints its outcome without cursor controls.
+- [x] Complete Profile and start Template before the first deadline in direct and interactive Project. Template supplies the first frame at the original deadline. Cleanup precedes the summary or review.
+- [x] Exercise header-text revision with nonempty intent and the real presenter. Hold revision and consent past 250 ms without animation. The replacement helper starts a fresh delay, with no frame at 249 ms and its first frame at 250 ms. Reusing that candidate opens no wait. [Phase 5 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-5-evidence)
 
 ## Phase 6. Follow-on progress displays
 

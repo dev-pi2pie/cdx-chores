@@ -18,6 +18,7 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 | 2.4. Shared terminal theme readers | Startup and Doctor share the same reader directory. | [Reader layout](#terminal-theme-reader-layout) | Packaged ESM and CommonJS, source replays and built CLI handoff | Refactor and spike review ranges below |
 | 3. Reusable waiting indicator | Delayed Braille frames, one session deadline, width-aware redraw and idempotent cleanup | `4b762c58` | 24 focused cases, 2,754 managed unit cases, build, lint, scoped types and format, Node.js PTY and pipe captures. [Details](#phase-3-evidence) | `f5a0855e..4b762c58` · Code and test review passed |
 | 4. Analyzer integration | Interactive Rename and the Data analyzers share request-scoped waits. Cleanup precedes review and recovery output. | `099b3d5a` | 2,758 managed unit and 2,816 managed application cases, Node.js PTY and pipe captures. [Details](#phase-4-evidence) | `e516c349..099b3d5a` · Code and test review passed |
+| 5. Progress presenter integration | Direct Rename and Markdown PDF Codex presenters use delayed Braille. Project shares one session and writes one aggregate TTY outcome. | `517ca9db` | 2,758 managed unit and 2,824 managed application cases, Node.js PTY and pipe captures. [Details](#phase-5-evidence) | `7128a9e2..517ca9db` · Code and test review passed |
 
 ## Phase 1 evidence
 
@@ -305,3 +306,11 @@ Controlled time verified that preparation can finish without scheduling a wait a
 On Node.js 22.23.5, the shared header-mapping workflow cleared preparation before the synthetic runner. The fast reply rendered the mapping without a frame. The delayed reply drew Braille and cleared it before the summary. The piped run preserved the plain progress and mapping summary. All three wrote the expected artifact. [Header mapping tests](../../../test/data-query/actions/header-modes.app.test.ts)
 
 Focused `bun test` runs passed 12 unit and 70 application cases. The managed `bun run test:unit` and `bun run test:integration:app` suites passed on Bun 1.4.5. Build, lint, scoped types, and changed-file formatting passed. Whole-tree checks reported the same unrelated playground type errors and iTerm2 replay formatting issue recorded in Phase 3.
+
+## Phase 5 evidence
+
+Synthetic Project requests used the real presenters and preparation. Profile resolved at 200 ms. Template entered the same session and supplied the first frame at 250 ms. Interactive header revision and consent stayed quiet past the delay. The replacement helper had no frame at 249 ms and drew at 250 ms. A third review reused the revised candidate without another request or wait. Direct deterministic and fallback results and the two plain redirected stage lines passed. [Project lifecycle tests](../../../test/markdown-pdf/interactive/codex-authoring/page-information-lifecycle.app.test.ts)
+
+Node.js 22.23.5 PTY captures showed a cursor-free fast Rename fallback and one Project completion line after clearing the Template frame, before the summary. The piped Project case preserved the two exact plain stage lines on stderr and the summary on stdout. Focused Bun tests covered Profile and Template outcomes and Rename rejection cleanup. [Rename tests](../../../test/rename/actions/file-codex-images.app.test.ts) · [Profile tests](../../../test/markdown-pdf/actions/profile-codex/progress.app.test.ts) · [Template tests](../../../test/markdown-pdf/actions/template-codex/integration.app.test.ts)
+
+Focused `bun test` runs passed 11 unit and 116 application cases. Managed `bun run test:unit` and `bun run test:integration:app` passed on Bun 1.4.5. Build, lint, scoped types, and changed-file formatting passed. Whole-tree checks reported the playground type errors and iTerm2 replay formatting issue recorded in Phase 3.
