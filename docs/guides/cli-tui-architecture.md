@@ -1,7 +1,7 @@
 ---
 title: "CLI TUI Architecture Guide"
 created-date: 2026-03-02
-modified-date: 2026-03-29
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -30,6 +30,9 @@ The current terminal UI split is:
   - cursor visibility helpers
   - `beep`
   - `dim`
+- `src/cli/tui/waiting-indicator.ts`
+  - delayed single-line waiting sessions
+  - shared Braille frames for progress presenters
 - `src/cli/prompts/path-inline.ts`
   - path-prompt controller
   - prompt-local state
@@ -40,6 +43,14 @@ Design rule:
 
 - `src/cli/tui/**` owns reusable terminal mechanics
 - `src/cli/prompts/**` owns prompt-domain behavior
+
+### Reusing the waiting indicator
+
+Use `startWaitingIndicator(stream, label)` through the workflow's presenter for an uninterrupted wait on a single status line. Start at the helper call after any setup or consent prompt. On a TTY with `TERM` other than `dumb`, the indicator owns the 250 ms first-frame delay, the 100 ms redraw timer, and width-aware redraw on resize. `updateLabel()` carries the latest label into the next redraw and preserves the original first-frame deadline. The workflow or request runner owns cancellation and timeouts. The presenter calls `stop()` when the wait ends, before writing an outcome or yielding to the next prompt. `stop()` cancels the timer, removes the resize listener, and clears any drawn line. The presenter owns plain output when the stream is redirected. [Waiting indicator](../../src/cli/tui/waiting-indicator.ts)
+
+Markdown PDF Project preparation shares one progress session across consecutive Profile and Template helper calls in direct and interactive modes. The first call starts the indicator through the Codex presenter. The next call updates its label, so Template supplies the first frame if it starts before the original 250 ms deadline. The Codex runners own request timeouts. Project preparation stops the session in `finally`, and the presenter clears the line before printing the TTY outcome. The direct summary or interactive review follows. A replacement request after an interactive revision gets a fresh delay once it reaches its helper call. [Project preparation](../../src/cli/markdown-pdf/project-codex/prepared.ts) · [Codex presenter](../../src/cli/actions/codex-progress.ts)
+
+For a display with its own layout and cadence, import `BRAILLE_WAITING_FRAMES` to reuse the glyphs. The `video frames` presenter draws its first TTY view immediately and owns the 500 ms default redraw cadence, counters, elapsed time, controls, and pause and resume display. The direct action and interactive operation own cancellation. On abort the presenter shows a static `Stopping` view while work settles. The operation stops and clears progress before printing the result or returning to the prompt, and the interactive operation releases raw input before the next prompt takes over. [Frame presenter](../../src/cli/actions/video-frames-progress.ts) · [Direct action](../../src/cli/actions/video-frames.ts) · [Interactive operation](../../src/cli/interactive/video-frames/operation.ts)
 
 ## Why This Boundary Exists
 
