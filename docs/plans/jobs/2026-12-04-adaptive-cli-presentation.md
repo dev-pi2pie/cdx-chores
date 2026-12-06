@@ -17,6 +17,7 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 | 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Ghostty, iTerm2 and Rex passed. [Rex Dark coverage](#rex-shared-styling-control) | [Reader review ranges](#phase-23-evidence) |
 | 2.4. Shared terminal theme readers | Startup and Doctor share the same reader directory. | [Reader layout](#terminal-theme-reader-layout) | Packaged ESM and CommonJS, source replays and built CLI handoff | Refactor and spike review ranges below |
 | 3. Reusable waiting indicator | Delayed Braille frames, one session deadline, width-aware redraw and idempotent cleanup | `4b762c58` | 24 focused cases, 2,754 managed unit cases, build, lint, scoped types and format, Node.js PTY and pipe captures. [Details](#phase-3-evidence) | `f5a0855e..4b762c58` · Code and test review passed |
+| 4. Analyzer integration | Interactive Rename and the Data analyzers share request-scoped waits. Cleanup precedes review and recovery output. | `099b3d5a` | 2,758 managed unit and 2,816 managed application cases, Node.js PTY and pipe captures. [Details](#phase-4-evidence) | `e516c349..099b3d5a` · Code and test review passed |
 
 ## Phase 1 evidence
 
@@ -296,3 +297,11 @@ The tracked fresh-pane spike now supports Rex. Review of `cc90470d..4ebb1f35` co
 Controlled time and captured output verified the 250 ms first frame, 100 ms cadence, the latest label at the original deadline, resize and cleanup, a fresh delay after a prompt, and silent redirected sessions. A synthetic caller running the bundled indicator on Node.js 22.23.5 under a PTY verified resize, clearing before the interruption message, exit 130, and no later writes. A pending delay let Node exit without drawing. The piped run preserved the caller's plain log bytes. [Focused tests](../../../test/cli-foundations/tui/waiting-indicator.unit.test.ts)
 
 The scoped type check passed for source, tests, and scripts. The whole-tree check reported errors in unrelated playground fixtures. Formatting passed for the changed files. The whole-tree formatter still flags `scripts/spikes/adaptive-color-research/iterm-profile-replay.ts`.
+
+## Phase 4 evidence
+
+Controlled time verified that preparation can finish without scheduling a wait and that request rejection clears a visible frame before returning control. Synthetic workflows covered grouped Rename review and manual fallback, SQL review and recovery, mapping and shape review, and Stack fallback. The Stack capture showed that the frame cleared before the failure diagnostic reached stderr. Redirected SQL drafting stayed quiet until the result, and the other presenters kept their plain progress lines. [Presenter tests](../../../test/cli-foundations/interactive/analyzer-status.unit.test.ts) · [Stack tests](../../../test/data-stack/interactive/codex-review.app.test.ts)
+
+On Node.js 22.23.5, the shared header-mapping workflow cleared preparation before the synthetic runner. The fast reply rendered the mapping without a frame. The delayed reply drew Braille and cleared it before the summary. The piped run preserved the plain progress and mapping summary. All three wrote the expected artifact. [Header mapping tests](../../../test/data-query/actions/header-modes.app.test.ts)
+
+Focused `bun test` runs passed 12 unit and 70 application cases. The managed `bun run test:unit` and `bun run test:integration:app` suites passed on Bun 1.4.5. Build, lint, scoped types, and changed-file formatting passed. Whole-tree checks reported the same unrelated playground type errors and iTerm2 replay formatting issue recorded in Phase 3.

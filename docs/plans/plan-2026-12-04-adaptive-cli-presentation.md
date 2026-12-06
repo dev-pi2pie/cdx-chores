@@ -150,8 +150,8 @@ The Codex integrations in Phases 4 and 5 open the session at the helper call, af
 
 ## Phase 4. Analyzer integration
 
-- [ ] Adopt the indicator for interactive Rename cleanup and Data Query, header mapping, source-shape suggestions, and stack review. Clear preparation status before starting the Codex wait and stop before presenting a result, fallback, error, or prompt.
-- [ ] Check Rename’s grouped review and manual fallback, plus Data’s draft and review transitions with synthetic responses. Include fast header mapping where `Inspecting shaped source` clears and the result or prompt appears without a spinner frame.
+- [x] Adopt the indicator for interactive Rename cleanup and Data Query, header mapping, source-shape suggestions, and stack review, including the direct Data paths that use the analyzer presenter. Clear preparation before the Codex helper call and clear the wait before any result, fallback, error, or prompt.
+- [x] Verify Rename’s grouped review and manual fallback and Data’s draft and review transitions with synthetic replies. Fast header mapping clears `Inspecting shaped source` and renders the result without a spinner frame. [Phase 4 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-4-evidence)
 
 ## Phase 5. Progress presenter integration
 
