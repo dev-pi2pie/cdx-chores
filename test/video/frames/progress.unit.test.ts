@@ -36,7 +36,11 @@ test("plain progress is throttled, distinguishes units and estimates, and never 
     expect(io.writes.at(-1)).not.toContain("101 inspected");
     clock = 1000;
     presenter.update({ phase: "finishing", written: 10 });
-    expect(io.writes.at(-1)).toContain("Finishing");
+    expect(io.writes).toEqual([
+      "Inspecting video | Elapsed 00:00\n",
+      "Exporting images | 7 / approximately 10 written | 2 frames extracted | Elapsed 00:00\n",
+      "Finishing | 10 / approximately 10 written | Elapsed 00:01\n",
+    ]);
     expect(io.text()).not.toMatch(/100%|completed|Done/);
     expect(io.text()).not.toContain("\x1b");
   } finally {
@@ -55,11 +59,16 @@ test("quiet terminal work has an activity cue and stops all redraws before the n
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(stripVTControlCharacters(io.text())).toContain("Sampling sequence");
   expect(stripVTControlCharacters(io.text())).toContain("Elapsed");
-  expect(io.writes.filter((line) => line.includes("\n")).length).toBeGreaterThan(1);
+  const draws = io.writes.filter((line) => line.includes("\n"));
+  expect(draws[0]).toContain("⠋ Inspecting video");
+  expect(draws[1]).toContain("⠙ Sampling sequence");
   presenter.pause();
   const paused = io.text();
+  io.stream.emit("resize");
   await new Promise((resolve) => setTimeout(resolve, 40));
   expect(io.text()).toBe(paused);
+  presenter.update({ phase: "exporting", written: 4 });
+  expect(io.text().slice(paused.length)).toMatch(/[\u2800-\u28ff] Exporting images\n4 written/u);
   presenter.stop();
   expect(io.stream.listenerCount("resize")).toBe(0);
   io.stream.write("Next prompt\n");
@@ -93,6 +102,7 @@ test("resize retains accurate counts, elapsed time and cancellation controls wit
       io.writes.filter((line) => line.includes("\n")).at(-1)!,
     );
     expect(narrow).toContain("7 written");
+    expect(narrow).toMatch(/^[\u2800-\u28ff] Exporting/u);
     expect(narrow).toContain("00:01");
     expect(narrow).toContain("Esc Cancel | Ctrl+C Exit");
     for (const row of narrow.split("\n")) expect(getDisplayWidth(row)).toBeLessThan(28);
