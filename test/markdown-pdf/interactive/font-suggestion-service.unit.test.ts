@@ -250,6 +250,7 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
       Object.assign(stderr, { isTTY: mode !== "redirected" });
       const scheduler = createDeadlineScheduler();
       const discovery = createDeferred<ReturnType<typeof discoveryResult>>();
+      const choice = createDeferred<"wait">();
       let discoveryCalls = 0;
       let slowPathCalls = 0;
       const service = createMarkdownPdfInteractiveFontHintSuggestionService(runtime, {
@@ -266,15 +267,22 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
         }) as typeof search,
         selectPrompt: (async () => {
           slowPathCalls += 1;
-          return "wait";
+          return await choice.promise;
         }) as typeof select,
       });
 
       const pending = service.promptPreference();
       await reachSoftThreshold(scheduler);
+      const discoveryDeadline = scheduler.scheduled.find((task) => task.timeoutMs === 10_000);
+      expect(discoveryDeadline?.active).toBe(true);
+      expect(scheduler.active(250)).toBe(0);
+      expect(stderr.text).toBe("");
+      choice.resolve("wait");
+      await promptTick();
       expect(stderr.text).toBe("");
       expect(scheduler.active(250)).toBe(mode === "redirected" ? 0 : 1);
       expect(scheduler.scheduled.filter((task) => task.timeoutMs === 10_000)).toHaveLength(1);
+      expect(discoveryDeadline?.active).toBe(true);
       if (mode === "slow TTY") {
         scheduler.run(250);
         expect(stderr.text).toBe(waitFrame);
