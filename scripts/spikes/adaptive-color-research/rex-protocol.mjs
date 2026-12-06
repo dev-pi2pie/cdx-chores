@@ -22,7 +22,7 @@ let scenario;
 const methods = [];
 const closes = [];
 ws.on("connection", (socket, req) => {
-  closes.push(once(socket, "close"));
+  closes.push(once(socket, "close", { signal: AbortSignal.timeout(5000) }));
   if (req.url === "/api/control") {
     assert.equal(socket.protocol, "rex.control.v1");
     socket.on("message", (frame) => {
@@ -129,6 +129,7 @@ try {
     await Promise.all(closes);
     assert.equal(ws.clients.size, 0);
   }
+  console.log("Rex block identity, protocol, cancellation and channel cleanup passed.");
 } finally {
   for (const client of ws.clients) client.terminate();
   ws.close();

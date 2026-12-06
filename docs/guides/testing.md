@@ -36,8 +36,10 @@ bun scripts/spikes/adaptive-color-research/palette-selection.ts
 bun scripts/spikes/adaptive-color-research/ghostty-config-replay.ts
 bun scripts/spikes/adaptive-color-research/iterm-profile-replay.ts
 bun scripts/spikes/adaptive-color-research/rex-stream-replay.ts
+node scripts/spikes/adaptive-color-research/rex-protocol.mjs
 bun run build
 node scripts/spikes/adaptive-color-research/ghostty-packaged-palette.ts
+bun scripts/spikes/adaptive-color-research.mjs startup
 ```
 
 ## Platform requirements and verification coverage

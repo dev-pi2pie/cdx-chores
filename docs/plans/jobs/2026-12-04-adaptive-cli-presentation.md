@@ -20,6 +20,8 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 
 Command startup and Doctor now use the shared collector. The four source replays and four Doctor formatting cases passed before and after the move from `433aeff3`. Both module formats built with the relocated Ghostty helper.
 
+Review of `433aeff3..03bb4314` confirmed reader order, the synchronous Ghostty hint and lazy Rex transport loading. The standalone package spike saw both ESM and CommonJS launch the shipped helper. Fixture runs checked eligibility, palette precedence and timeout cleanup. The Rex protocol replay and PTY startup checks passed for cancellation, channel cleanup and queued menu input. Terminal-specific replays run from `scripts/spikes/`. [Spike commands](../../guides/testing.md#terminal-appearance-checks)
+
 ## Phase 1 evidence
 
 - Standard commands and the menu selected the same palette. PTY and live checks confirmed the Light badge styling and the Dark fallback for `--version`. [CLI color guide](../../guides/cli-output-and-color.md)
