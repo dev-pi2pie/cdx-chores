@@ -142,9 +142,11 @@ Doctor and styled commands already share the Ghostty, iTerm2 and Rex readers. Mo
 
 ## Phase 3. Reusable waiting indicator
 
-- [ ] Add the indicator under `src/cli/tui`. On an eligible TTY, begin Braille animation after a 250 ms wait and draw about every 100 ms. Reuse the terminal block and width helpers for resize and cleanup. Use the terminal foreground or an eligible palette accent. Callers retain labels, streams, cancellation, and outcomes.
-- [ ] Start the delay at the Codex helper call after preparation, input, and consent. Keep one first-frame deadline for an uninterrupted session and draw its latest label. Make stop idempotent. If the wait ends before the first frame, cancel the pending draw without cursor writes. Keep existing plain logs for redirected streams.
-- [ ] Verify short and long waits, label changes during the delay, resize, cleanup, interruption, and redirected output with controlled timing and a captured TTY stream.
+- [x] Add the indicator under `src/cli/tui`. On an eligible TTY, begin Braille animation after a 250 ms wait and draw about every 100 ms. Reuse the terminal block and width helpers for resize and cleanup. Use the terminal foreground or an eligible palette accent. Callers retain labels, streams, cancellation, and outcomes.
+- [x] Keep one first-frame deadline per uninterrupted session and draw its latest label. Make stop idempotent. A stop before the first frame leaves the cursor alone. Redirected sessions leave plain logging to the caller.
+- [x] Verify timing, label changes, resize, cleanup, interruption, and redirection with controlled tests and a Node.js PTY capture. [Phase 3 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-3-evidence)
+
+The Codex integrations in Phases 4 and 5 open the session at the helper call, after preparation, input, and consent.
 
 ## Phase 4. Analyzer integration
 

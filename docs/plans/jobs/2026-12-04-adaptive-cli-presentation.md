@@ -16,6 +16,7 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
 | 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Ghostty, iTerm2 and Rex passed. [Rex Dark coverage](#rex-shared-styling-control) | [Reader review ranges](#phase-23-evidence) |
 | 2.4. Shared terminal theme readers | Startup and Doctor share the same reader directory. | [Reader layout](#terminal-theme-reader-layout) | Packaged ESM and CommonJS, source replays and built CLI handoff | Refactor and spike review ranges below |
+| 3. Reusable waiting indicator | Delayed Braille frames, one session deadline, width-aware redraw and idempotent cleanup | `4b762c58` | 24 focused cases, 2,754 managed unit cases, build, lint, scoped types and format, Node.js PTY and pipe captures. [Details](#phase-3-evidence) | `f5a0855e..4b762c58` · Code and test review passed |
 
 ## Phase 1 evidence
 
@@ -289,3 +290,9 @@ Review of `03bb4314..cc90470d` confirmed the package spike distinguishes the shi
 On Node.js 22.23.5 the built CLI passed in fresh Light and Dark panes in Ghostty and iTerm2 and a Light pane in Rex.app. With the flag omitted and with explicit `auto`, Doctor text and JSON, palette-sensitive styling, queued menu selection and shell handoff passed. [Earlier Rex Dark control](#rex-shared-styling-control)
 
 The tracked fresh-pane spike now supports Rex. Review of `cc90470d..4ebb1f35` confirmed the expected source, palette and shell handoff in the spike and its guide. All three implementation and verification ranges closed without remaining findings. The managed suites passed 2,747 unit and 2,815 application cases.
+
+## Phase 3 evidence
+
+Controlled time and captured output verified the 250 ms first frame, 100 ms cadence, the latest label at the original deadline, resize and cleanup, a fresh delay after a prompt, and silent redirected sessions. A synthetic caller running the bundled indicator on Node.js 22.23.5 under a PTY verified resize, clearing before the interruption message, exit 130, and no later writes. A pending delay let Node exit without drawing. The piped run preserved the caller's plain log bytes. [Focused tests](../../../test/cli-foundations/tui/waiting-indicator.unit.test.ts)
+
+The scoped type check passed for source, tests, and scripts. The whole-tree check reported errors in unrelated playground fixtures. Formatting passed for the changed files. The whole-tree formatter still flags `scripts/spikes/adaptive-color-research/iterm-profile-replay.ts`.
