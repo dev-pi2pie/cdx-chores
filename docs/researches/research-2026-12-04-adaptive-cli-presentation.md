@@ -16,13 +16,13 @@ Keep CLI text legible on light and dark terminals, let users inspect the theme o
 
 Plain text is canonical. Stdout and stderr are evaluated independently. `--no-color` or any `NO_COLOR` value, including empty, disables styling. Redirected streams and machine-readable output stay plain. [^color-contract]
 
-Rename and Data analyzers animate dots during Codex waits. Direct Rename and Markdown PDF authoring use an ASCII spinner with a completion status. [^analyzer-status] [^codex-progress]
+Before this rollout, Rename and Data analyzers animated dots during Codex waits. Direct Rename and Markdown PDF authoring used an ASCII spinner and a completion status. The [shared waiting indicator](#shared-waiting-indicator) section describes the replacement.
 
 ## Settled Decisions
 
 - Keep `picocolors` for named ANSI colors and emphasis on the supported Node.js baseline.
-- With `--color-theme` omitted or set to `auto`, prefer the qualified calling-session scheme for all theme-aware CLI styling. In Ghostty, a fixed configuration can supply the palette, and an optional launch hint can override it. Resolve one palette per invocation and apply it only on eligible streams.
-- For fresh-pane support, Doctor should report Light or Dark with the source that supplied it. Check launch settings in separate Light and Dark panes. For a live scheme, record which pane supplied each built result. With no usable source, show `Not reported` in text and use Dark fallback for automatic styling.
+- Resolve one palette per invocation and apply it on eligible streams. Automatic selection can use Rex’s calling-block declaration, a fixed iTerm2 launch profile, or a Ghostty launch hint or fixed configuration.
+- Keep the reported terminal theme and the invocation palette distinct. With neither a theme reading nor supplied background evidence, Doctor shows `Not reported`. An automatic palette without evidence falls back to Dark.
 - Give `--version` a Light and Dark badge, each with its own foreground and background.
 - Share a Braille indicator across Codex helpers. The indicator draws and clears the animation. The caller owns its label, stream, cancellation, and outcome.
 
@@ -30,7 +30,7 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 
 Theme inspection gathers evidence about the invoking terminal session. Palette selection remains a separate decision for this invocation.
 
-`OSC 11` can return the terminal’s background RGB. Node’s `isTTY` identifies terminal streams, and `getColorDepth()` estimates available colors on either background. [^osc] [^node-tty]
+The `OSC 11` probes explored terminal background RGB. The foreground transport failed shell handoff and remains disabled in the CLI. Node’s `isTTY` identifies terminal streams, and `getColorDepth()` estimates available colors on either background. [^osc] [^node-tty]
 
 Classify the background as Light at an sRGB relative luminance of `sqrt(0.0525) - 0.05` (about 0.17913) or higher, and Dark below it. At this cutoff, pure black and white text have equal contrast. Classify at source precision before rounding for display. `#757575` is Dark and `#767676` is Light. [^contrast]
 
@@ -38,7 +38,7 @@ Node.js `22.23.5` is the minimum. Use its TTY streams and `picocolors` ANSI slot
 
 ### Signals for Light or Dark
 
-The proposed `theme` field describes the best supported value for the invoking pane. Its `source` tells the reader whether that value came from a live scheme, a safely measured pane background, an inherited launch hint or a fixed configuration. A verified session declaration of Light still wins with a measured black background. With no measured RGB, JSON uses `backgroundColor: null`.
+The early design distinguished a declared appearance from measured background brightness. A Light declaration can remain valid over a black background. The table records candidate evidence and its qualification criteria. The shipped collector surfaces the sources in the [collector matrix](#terminal-theme-collector-matrix).
 
 | Source | What an ordinary Node.js reader could access | Evidence needed for this invocation | Role |
 | --- | --- | --- | --- |
@@ -52,40 +52,39 @@ An ordinary Node.js CLI must be able to read the source without a terminal-speci
 
 ### How Doctor resolves the theme
 
-A live declaration takes priority, including Light over a black background. Otherwise an independently measured background can qualify if the reader identifies the calling pane, classifies its RGB with the existing luminance rule and passes shell handoff. Credit that measurement as the source. A launch hint carries the value inherited by the shell. A fixed configuration reports the saved setting at inspection time. In iTerm2 the shell’s launch profile name and settings suite select the saved profile. Its current tab colors can change independently.
+The shipped inspector uses a supplied background when the programmatic caller provides one. Otherwise it calls the shared collector. The collector tries Rex first and returns the calling block's declared scheme when eligible. The macOS iTerm2 branch attempts the saved launch profile, then returns that outcome. The Ghostty path prefers an eligible launch hint and otherwise tries the calling instance's fixed configuration. A live Rex declaration can report Light over black. A fixed source can describe an unapplied change or an earlier launch setting. [Shared collector](../../src/cli/terminal-theme/collect.ts) · [Doctor action](../../src/cli/actions/doctor.ts)
 
 ```mermaid
 flowchart TD
-    A["Inspect the calling pane"] --> B{"Verified live scheme?"}
-    B -->|Yes| L["Report Light or Dark with its live source"]
-    B -->|No| M{"Verified live background and safe input handoff?"}
-    M -->|Yes| L
-    M -->|No| C{"Valid launch hint for this pane?"}
-    C -->|Yes| T["Credit Ghostty launch hint"]
-    C -->|No| D{"Verified fixed theme for this pane?"}
-    D -->|Yes| S["Credit Ghostty config or iTerm2 profile"]
-    D -->|No| U["Report: Not reported"]
-    L --> P["Auto uses the live result"]
-    T --> Q["Auto uses the reported theme unless the caller supplied a palette preference"]
-    S --> Q
-    U --> F["Auto uses the supplied palette preference or Dark (fallback)"]
-    P --> O["Apply any explicit Light or Dark flag to the palette only"]
-    Q --> O
-    F --> O
+    A{"Programmatic background supplied?"}
+    A -->|Yes| B["Use supplied evidence if valid"]
+    A -->|No| C{"Rex block declares a usable scheme?"}
+    C -->|Yes| R["Use Rex block"]
+    C -->|No| I{"macOS iTerm2 session?"}
+    I -->|Yes| P["Try iTerm2 launch profile"]
+    I -->|No| H{"Eligible Ghostty launch hint?"}
+    H -->|Yes| G["Use Ghostty launch hint"]
+    H -->|No| F["Try Ghostty fixed configuration if eligible"]
+    B --> T["Report theme and source, or Not reported"]
+    R --> T
+    P --> T
+    G --> T
+    F --> T
+    T --> S["Resolve the palette separately, keeping any explicit choice"]
 ```
 
 ### Terminal theme collector matrix
 
-Doctor uses sources it can read without consuming shell input. When none supplies a theme, automatic styling uses the Dark fallback.
+The shipped collector reads the following sources without consuming shell input. The automatic palette falls back to Dark in the absence of usable evidence.
 
-| Terminal and scope | Theme source | Limits |
-| --- | --- | --- |
-| iTerm2 · launch profile | `iTerm2 profile` uses the saved background of the fixed profile that launched the shell. | The profile must match uniquely in the instance’s settings. Paired profiles supply no theme. A session-only color change can leave the saved reading stale. [Profile checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-iterm2-profiles) |
-| Ghostty · calling instance | `Ghostty config` uses the saved background of a single fixed theme. | Saved changes can reach Doctor before the pane reloads. Paired themes leave the active variant unclear. [Config checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-fixed-configuration) |
-| Ghostty · shell at launch | An optional `Ghostty launch hint` supplies Light or Dark and takes priority over the saved config. | A paired theme can supply the wrong hint at launch. An existing shell keeps its hint after reload. [Hint checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint) |
-| Rex · calling block | `Rex block` reads the block’s declared `theme.scheme` from its data stream. | The pane background can differ from the declared scheme. If the block omits the declaration, this source supplies no theme. [Block stream](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream) |
-| Foot · standalone window (exploratory) | An experimental query can report the window’s scheme. | Doctor leaves the query disabled because reading its reply can consume queued keys. Process ancestry identifies the window, but its metadata has no scheme field. [Window checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
-| Foot · server window (exploratory) | No usable per-window source found. | Windows share a server process. The checked protocol can switch a client window’s theme but has no request to read it. [Server checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
+| Terminal and scope         | Theme source                                                                                       | Limits                                                                                                                                                                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iTerm2 · launch profile    | `iTerm2 profile` uses the saved background of the fixed profile that launched the shell.           | The profile must match uniquely in the instance’s settings. Paired profiles supply no theme. A session-only color change can leave the saved reading stale. [Profile checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-iterm2-profiles) |
+| Ghostty · calling instance | `Ghostty config` uses the saved background of a single fixed theme.                                | Saved changes can reach Doctor before the pane reloads. Paired themes leave the active variant unclear. [Config checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-fixed-configuration)                                                |
+| Ghostty · shell at launch  | An optional `Ghostty launch hint` supplies Light or Dark and takes priority over the saved config. | A paired theme can supply the wrong hint at launch. An existing shell keeps its hint after reload. [Hint checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint)                                                               |
+| Rex · calling block        | `Rex block` reads the block’s declared `theme.scheme` from its data stream.                        | The pane background can differ from the declared scheme. If the block omits the declaration, this source supplies no theme. [Block stream](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)                                   |
+
+Foot remained exploratory. The standalone query probe consumed queued keys, and process metadata could identify a window without reporting its scheme. The checked server protocol could switch a client window’s theme without exposing a way to read it. Neither mode supplied a reader for the built CLI. [Foot results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input)
 
 For the reader layout under `src/cli/terminal-theme/`, see [Terminal theme readers and file layout](research-2026-12-06-terminal-theme-readers.md).
 
@@ -156,25 +155,25 @@ Use this procedure to qualify a reader that claims to measure pane RGB. The refe
 
 #### Interactive menu experiment
 
-In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. The existing menu opens without a terminal query. Any reader used for shared styling must preserve the first prompt’s input. [^neovim-probe] [^codex-late-reply] [^raw-session]
+In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. The baseline menu opened without a foreground query. Preserving the first prompt's input remained a requirement for any theme reader. [^neovim-probe] [^codex-late-reply] [^raw-session]
 
-## Implementation Direction
+## Shipped Implementation
 
 ### Shared Palette Resolution
 
-Use one invocation palette for every theme-aware formatter. An explicit `light` or `dark` wins. In `auto`, use the live result first (declared scheme, then qualified measurement), followed by a programmatically supplied preference, the valid launch hint, the verified fixed configuration and finally Dark fallback. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point] [Ghostty opt-in](../guides/cli-output-and-color.md#ghostty-launch-hint)
+The CLI shares one invocation palette across theme-aware formatters. An explicit `light` or `dark` wins. In `auto`, a usable Rex declaration takes precedence over a programmatically supplied runtime theme. The supplied runtime theme takes precedence over launch sources for styling. Without either, the eligible launch sources can select the palette, with Dark as the final fallback. Stdout and stderr retain independent color eligibility. [^color-contract] [^entry-point] [Palette resolver](../../src/cli/palette.ts)
 
 The Ghostty fallback classifies the saved background of a fixed theme, including a background override. Saving a Dark override selected Dark before the pane reloaded. Doctor credits `Ghostty config` in the terminal-theme row. An automatic palette keeps `ghostty-configuration` as its JSON origin. A paired configuration names both variants and on its own cannot identify which one the pane displays. [Ghostty theme options](https://ghostty.org/docs/config/reference#theme) · [Acceptance checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md#choose-the-auto-palette-from-a-fixed-ghostty-configuration-without-user-setup)
 
 ### Interactive Palette Behavior
 
-Give the first prompt and subsequent menu actions the invocation palette. A qualified reader must leave queued keys for the prompt and close its handles on timeout or interruption. Verify navigation, selection and immediate Escape in the real menu. [^raw-session]
+The first prompt and later menu actions use the invocation palette. Startup collects at most once for styling when it needs an automatic palette and has an eligible stream. Explicit palettes and plain output skip that styling lookup. Standalone Doctor inspects independently, including with explicit palettes and redirected JSON. The built checks exercised queued navigation and shell handoff with the eligible readers. [^raw-session] [Built checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
 
 ### Standalone Doctor Inspector
 
 `doctor --terminal-theme` prints one report on stdout and exits before dependency discovery. Use `--json` for the same evidence in structured form. Combining `--terminal-theme` with `--details` gives a usage error before either view runs. [^doctor]
 
-The inspector accepts supplied luminance and optional RGB, a live Rex declaration, a supported Ghostty hint or fixed configuration, or a fixed iTerm2 launch profile. A fresh Ghostty pane with a fixed Light theme produces the following report. [Current color guide](../guides/cli-output-and-color.md#inspect-a-terminal-theme)
+The inspector accepts a programmatically supplied luminance and optional color string. Ordinary invocations use the [shared collector](#how-doctor-resolves-the-theme). A fresh Ghostty pane with a supported fixed Light theme produces the following report. [Current color guide](../guides/cli-output-and-color.md#inspect-a-terminal-theme)
 
 ```text
 Terminal theme  Light (Ghostty config)
@@ -191,7 +190,9 @@ Palette         Dark (fallback)
 
 #### Collector result
 
-The CLI reads the block declaration once before automatic styling. Standalone Doctor performs that read itself so its report and palette share the evidence even when color is disabled. Preserve the supplied `terminalBackground` path, which skips live readers even on invalid luminance. The resolver gives both renderers the same report. The types below sketch the evidence a reader can return. [Doctor action](../../src/cli/actions/doctor.ts) · [Runtime](../../src/cli/types.ts) · [Palette](../../src/cli/palette.ts)
+The collector returns an optional `TerminalThemeReading` with `theme`, `source`, and an optional `paletteOrigin` for the launch sources. It tries the readers in order and returns a single reading. Reader-specific logic handles access, deadlines, and cleanup. Doctor's supplied `terminalBackground` bypasses collection even if its luminance is invalid. [Collector](../../src/cli/terminal-theme/collect.ts) · [Reading type](../../src/cli/terminal-theme/reading.ts) · [Doctor action](../../src/cli/actions/doctor.ts)
+
+The earlier multi-source design explored a common API for concurrent readers, one shared deadline, and a resolver that could compare multiple observations by scope and provenance. The sketch was tested separately from the shipped collector. [Design verification](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#multi-source-design-verification)
 
 ```ts
 type SchemeScope = "session" | "profile" | "app" | "desktop"
@@ -211,27 +212,17 @@ interface Observation {
 type ReadTheme = (runtime: CliRuntime, signal: AbortSignal) => Promise<Observation>
 ```
 
-A live reader binds its scheme to the invoking session and display host. An inherited live scheme needs a verified inheritance path. A launch reader must tie its hint or fixed configuration to the calling pane and identify that source in the report. Normalize measured sRGB channels to [0, 1] at source precision. Populate `rgb` only from verified pane color. Use `source` for the reader label and `origin` for the underlying setting or measurement.
-
-Run independent, qualified readers under one bounded invocation deadline. Keep valid readings received before expiry, even if another reader fails. Convert an individual error, invalid result, or timeout to unavailable for that reader. At expiry abort outstanding reads and close their handles and listeners before returning. A user interrupt cancels the inspection and cleans up before control returns to the shell. Admit only readers whose cancellation and cleanup are bounded. Never run competing readers against the same TTY input queue.
-
-Redirected stdout changes the report destination. Explicit inspection can use an eligible reader even for plain JSON. Styling alone skips collection for explicit palettes, disabled color, or output with no eligible styled stream. A TTY query would require the foreground terminal, matching stdin and terminal stderr, and a way to isolate replies through cancellation and exit. The failed foreground reader stays disabled.
-
 #### Resolve and render
 
-Use a background as a theme source only after the reader passes the [pane RGB checks](#qualifying-a-pane-rgb-source), including input handoff. Credit the source as a background measurement. A scheme reply derived from the same RGB adds no independent evidence. Rex’s configured default RGB can differ from the displayed pane and cannot qualify on its own. Preserve the existing supplied-luminance path.
+Both renderers use the same report. For supplied background evidence, Doctor accepts luminance in [0, 1], classifies it at the cutoff above, and preserves any color string supplied with it. The collector's terminal readings leave `backgroundColor` null, including when a saved fixed background determined the scheme. A candidate live transport must pass the [pane RGB checks](#qualifying-a-pane-rgb-source) before it can qualify. [^contrast]
 
-For background classification, convert sRGB to linear light and compute relative luminance at source precision. Accept finite luminance in [0, 1]. Light begins at the cutoff above (`#757575` is Dark, `#767676` is Light). A declared scheme already carries a Light or Dark value. Its qualification concerns what it describes and where it applies. [^contrast]
-
-Both renderers use the same result. A known theme has a source and a null reason. With no supported theme, text shows `Not reported` and JSON keeps `theme: "unknown"` and `source: null`. Preserve the JSON reason (`Background unavailable` without RGB, `Scheme unavailable` with RGB alone). Show verified RGB separately. A saved background or launch hint alone leaves `backgroundColor` null.
-
-Select the invocation palette independently. A sourced automatic theme displays as `Light (auto)` or `Dark (auto)` in text. JSON retains the specific palette origin, including `ghostty-configuration`, `ghostty-launch-hint` and `iterm2-profile`. A flag changes only the palette. [Current report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
+A known theme has a source and a null reason. When the supplied value or terminal reading is unavailable, text shows `Not reported` and `Background unavailable`. JSON keeps `theme: "unknown"`, `source: null`, and `reason: "Background unavailable"`. The palette is resolved independently. Its text origin is `auto`, `explicit`, or `fallback`. JSON preserves origins such as `detected`, `ghostty-configuration`, `ghostty-launch-hint`, and `iterm2-profile`. A flag changes only the palette. [Report formatter](../../src/cli/doctor/terminal-theme.ts) · [Palette resolver](../../src/cli/palette.ts)
 
 #### Resolver decision table
 
-For live declarations, prefer the most specific verified scope, from session to active profile, app and desktop. Treat observations of one origin as a single claim. At the winning scope, use a stable source label for agreeing readers. Disagreement at that scope or conflicting reports of the same underlying setting invalidate that declaration. Use the next independently qualified source in the flow. Reader completion order does not affect the result.
+The earlier multi-source design tested precedence from session through profile, app, and desktop. It grouped observations by origin, invalidated conflicting declarations, and compared independently qualified sources without relying on reader completion order. The shipped inspector uses the ordered collector. [Collector behavior](#how-doctor-resolves-the-theme) · [Synthetic model verification](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#multi-source-design-verification)
 
-Resolve optional RGB independently. Round each verified channel to the nearest 8-bit value for the display string. Publish a color when all available valid RGB readings agree at that display precision. Omit it on conflict. Keep source precision for the separate supplied-luminance classification. The report’s `source` always credits the theme determination.
+The model compared independent RGB readings at 8-bit display precision and omitted the color on disagreement. The report's `source` credited the theme determination.
 
 The source names below are fixture labels. Scheme observations are current and bound to the session unless a row says otherwise. A dash denotes a null JSON field and an omitted text row. `Unknown` in the Theme column is the JSON value `unknown`, displayed as `Not reported` in text. The last two columns describe the palette decision. Text labels ordinary automatic selections `auto`. JSON keeps the specific palette origin.
 
@@ -257,7 +248,7 @@ The source names below are fixture labels. Scheme observations are current and b
 | Session Dark with a Ghostty Light launch hint | Dark | Session | — | Dark (detected) | Dark (explicit) |
 | Other discovery hints alone, wrong-host preference, or no observations | Unknown | — | — | Dark (fallback) | Dark (explicit) |
 
-For an explicit Light palette the final column becomes Light (explicit) throughout. A programmatically supplied palette preference retains its existing styling priority ahead of launch hints and configuration. Doctor still reports the terminal evidence independently.
+For an explicit Light palette the final column becomes Light (explicit) throughout. The last few rows show how the design carried forward the existing separation of reported evidence and palette selection.
 
 #### Fresh-pane acceptance procedure
 
@@ -276,15 +267,15 @@ Use a disposable calling session on the supported Node.js baseline with a second
 | Inherited desktop appearance | Verify the display host’s current preference and the session’s full inheritance path independently. Toggle the desktop, then pin a terminal override and toggle the desktop again. A CLI-host-only reading over SSH is unavailable. |
 | Optional RGB | Use the independent [pane RGB reference](#qualifying-a-pane-rgb-source). With appearance pinned to Light, apply a black background then reset it. Expect Light throughout with the measured color at each step. A qualified scheme without an eligible RGB source must still yield Light, null JSON color and no text color row. |
 
-For each live-reader candidate, capture the calling-session identity and source reference before and after each reading while an opposite-colored peer has focus. Run both text and JSON with stdout on the terminal and redirected. Compare theme, credited source, measured color, reason and palette with the [resolver table](#resolver-decision-table). A missing independent reference leaves that case unverified. Record unavailable capabilities and keep the relevant live check open. Run synthesized missing-source cases in the resolver suite and label them separately from live observations.
+For each live-reader candidate, capture the calling-session identity and source reference before and after each reading while an opposite-colored peer has focus. Run both text and JSON with stdout on the terminal and redirected. Compare the theme, credited source, measured color, reason, and palette with the claim tested by that candidate. A missing independent reference leaves the capability unverified. Keep synthetic cases distinct from live observations. The [historical resolver table](#resolver-decision-table) records the additional cases tested in the multi-source model.
 
 For handoff, first run a no-reader control in the same PTY. Record the original terminal settings and inject known key bytes before, during, and after inspection. On success, timeout, and interruption, start a fresh reader after Doctor exits. Require the same bytes, in order and exactly once, original terminal settings, and zero leaked reply bytes. Deliver late replies after exit under a bounded observation window. Exercise stale and competing replies against distinct callers. A control with altered settings invalidates the trial. In the live shell, queue a known line without executing it as a command, verify the successor reads it verbatim, and compare settings before and after. Record terminal version, OS, runtime, revision, reference, result and any failed handoff separately for each terminal.
 
 ### Version Badge
 
-Keep the early `--version` route. Resolve the global option and invocation palette before formatting the badge. On an eligible terminal, plain `--version` should use the same resolved `auto` palette as Doctor and the menu, including Dark fallback. An explicit palette or plain output skips styling lookup. [^entry-point]
+The early `--version` route resolves global options and prepares the palette for eligible stdout before formatting the badge. Automatic selection uses the shared reader order and Dark fallback. An explicit palette or plain output skips the styling lookup. [^entry-point]
 
-For Dark, use `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. For Light, use a near-white fill, a bold dark name, and a darker blue version in bold italic. Use fixed RGB when available, 256-color equivalents on indexed terminals, and inverse video on lower-color terminals. A live light profile rendered the standard bright-white slot gray, so the Light badge uses fixed colors where supported. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
+The Dark badge uses `bgBlack`, a `whiteBright` product name, and a `cyanBright` version. The Light badge uses a near-white fill, a bold dark name, and a darker blue version in bold italic, with fixed RGB, 256-color equivalents, or inverse video according to color depth. The fixed colors avoid relying on the profile's bright-white slot, which rendered gray in a Light trial. [^renderers] [^picocolors] [^terminal-palettes] [^contrast]
 
 ### Diagnostic Palette
 
@@ -296,7 +287,7 @@ Target 4.5:1 for ordinary-size labels. The samples use Windows Terminal’s Camp
 | Warning         | Underlined regular `yellow`          | Underlined `black`                    | Underlined terminal foreground              |
 | Notice          | Regular `cyan`                       | Regular `black`                       | Terminal foreground                         |
 
-The proposed slots reach at least 4.68:1 on the four sampled Dark profiles and 5.74:1 on the four Light profiles, including bold-as-bright Light errors. The `auto` fallback uses the terminal foreground for labels on an unmeasured background. Paired styles such as the version badge use their full Dark pairing. Label text always identifies the role. [^color-contract] [^picocolors] [^terminal-palettes]
+The selected slots reached at least 4.68:1 on the four sampled Dark profiles and 5.74:1 on the four Light profiles, including bold-as-bright Light errors. The `auto` fallback uses the terminal foreground for diagnostic labels when the palette origin is `fallback`. Paired styles such as the version badge use their full Dark pairing. Label text always identifies the role. [^color-contract] [^picocolors] [^terminal-palettes]
 
 ### Doctor Report Palette
 
@@ -312,38 +303,32 @@ Compact and detailed Doctor reports use the terminal foreground for values. The 
 
 ### Shared Waiting Indicator
 
-Add a waiting indicator under `src/cli/tui` that takes a stream and label. On eligible TTYs, draw Braille frames about every 100 ms once a wait reaches 250 ms. Reuse the terminal block renderer and width helpers to fit and clear the line after resize. Default to the terminal foreground and use a palette accent only when styling is eligible and an accent is available. Existing presenters handle plain status messages on redirected streams. [^terminal-block] [^color-contract] [^research-runner]
+`startWaitingIndicator()` takes a stream and label. It uses the Braille sequence from the research runner, starting at 250 ms on an eligible TTY and advancing every 100 ms. The shared terminal block and width helpers fit and clear the line after resize. An optional presenter-supplied accent styles the line when color is eligible. An unstyled TTY can still animate. The caller's presenter controls plain output on redirected streams. [Waiting indicator](../../src/cli/tui/waiting-indicator.ts) · [^terminal-block] [^color-contract] [^research-runner]
 
-Start the 250 ms delay at the Codex helper call. An uninterrupted wait uses one session and one first-frame deadline. Label updates preserve that deadline, and the first frame uses the latest label. The caller stops the indicator through idempotent cleanup before showing a result, fallback, error, or prompt. [^analyzer-status] [^codex-progress]
+The Codex presenters start the delay at the helper call after local preparation, input, and consent. An uninterrupted wait has one first-frame deadline. Label changes preserve the deadline, and the first frame uses the latest label while that session remains active. The caller owns cancellation and stops the indicator before a result, fallback, error, or prompt. `stop()` is idempotent and removes the timer and resize listener. [^analyzer-status] [^codex-progress]
 
-Complete input, consent, and local preparation before starting the wait. When another prompt intervenes, clear the indicator before opening it and start a fresh 250 ms delay at the next helper call. Markdown PDF Project’s uninterrupted Profile and Template calls share a session and update its label. [^pdf-waits] [^pdf-project-wait]
+The analyzer presenter clears visible preparation at the handoff, including header mapping’s `Inspecting shaped source`. Interactive Rename clears sampling status and prints grouped findings before calling Codex. A wait that stops before its first frame issues no cursor controls. A fast direct presenter can still print its normal TTY outcome, such as Rename’s `fallback` line. [^analyzer-status] [^data-waits] [^rename-wait] [^rename-progress-test]
 
-Clear any visible preparation line before starting the delay, including Data header mapping’s `Inspecting shaped source`. Interactive Rename already clears sampling status and prints grouped findings before calling Codex. [^analyzer-status] [^data-waits] [^rename-wait]
-
-If the wait ends during the delay, cancel the pending frame and leave the cursor alone. Indicator cleanup writes cursor controls only after drawing a frame. A short wait still gets the direct presenter’s usual newline-terminated TTY outcome, such as Rename’s `fallback` line. [^codex-progress] [^rename-progress-test]
-
-| Proposed adoption order        | Caller                                                                 | When to animate                                                | What follows the wait                                      |
-| ------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| Analyzer integration           | Interactive Rename cleanup                                             | Codex suggests cleanup after filename grouping.                | Suggestions or manual settings. [^rename-wait]             |
-| Analyzer integration           | Data Query, header mapping, source-shape suggestions, and stack review | Codex drafts SQL or recommendations.                           | Draft, review prompt, or failure diagnostic. [^data-waits] |
-| Progress presenter integration | Direct Rename Codex analyzer                                           | Codex analyzes rename evidence.                                | `done` or `fallback`. [^rename-direct] [^codex-progress]   |
-| Progress presenter integration | Markdown PDF Profile and Template helpers, direct and interactive      | Codex prepares a candidate.                                    | Outcome before review or artifact output. [^pdf-waits]     |
-| Progress presenter integration | Markdown PDF Project helper, direct and interactive                    | Profile and Template requests update the label in one session. | Outcome before review or export. [^pdf-project-wait]       |
+| Presenter       | Caller                                                                 | When the wait starts or changes                              | What follows the wait                                                                                          |
+| --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Analyzer status | Interactive Rename cleanup                                             | Codex suggests cleanup after filename grouping.              | Suggestions or manual settings. [^rename-wait]                                                                 |
+| Analyzer status | Data Query, header mapping, source-shape suggestions, and stack review | Codex drafts SQL or recommendations.                         | Draft, review prompt, or failure diagnostic. [^data-waits]                                                     |
+| Codex progress  | Direct Rename Codex analyzer                                           | Codex analyzes rename evidence.                              | `done`, `fallback`, or `error` on a TTY. [^rename-direct] [^codex-progress]                                    |
+| Codex progress  | Markdown PDF Profile and Template helpers, direct and interactive      | Codex prepares a candidate.                                  | Outcome before review or artifact output. [^pdf-waits]                                                         |
+| Codex progress  | Markdown PDF Project helper, direct and interactive                    | Consecutive Profile and Template requests share one session. | Outcome before summary or review. A replacement request after revision gets a fresh delay. [^pdf-project-wait] |
 
 Ordinary `md to-pdf` uses Pandoc and WeasyPrint. Progress there can describe document rendering. [^pdf-render]
 
 ### Existing Waiting and Progress Displays
 
-After the Codex helper rollout, adopt the shared animation in `codex-bench` first. [^benchmark-progress]
+| Surface                                 | Shipped behavior                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `codex-bench`                           | The existing presenter reuses the glyphs. Stderr shows trial position and elapsed time immediately. Braille appears after 250 ms when the row has room. First matching text ends the animation and sets `Streaming`. Progress clears before the report, including JSON. [^benchmark-progress] |
+| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` uses the shared session. It preserves the original discovery deadline and clears before search or custom input. The continued wait stays quiet when redirected. [^font-discovery-wait]                                                                     |
+| Interactive Markdown PDF font search    | Inquirer continues to own its loading prefix and uses its own Braille frames. [^font-search-wait]                                                                                                                                                                                             |
+| `video frames`, direct and interactive  | The presenter reuses the glyphs at its own cadence. It retains counters, elapsed time, pause, controls, and plain redirected logs. It clears before the next prompt or result. [^frame-progress]                                                                                              |
 
-| Surface                                 | Current feedback                                                                                                          | Adoption direction                                                                                                                                          |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `codex-bench`                           | Stderr shows trial position, elapsed time, and the switch from `Waiting for text` to `Streaming`.                         | Animate until first text. The presenter owns counts, streaming state, and redirected output. Clear before the report, including JSON. [^benchmark-progress] |
-| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` shows a temporary stderr message.                                                      | Use the indicator until font search or custom input opens. The workflow owns the deadline and fallback. [^font-discovery-wait]                              |
-| Interactive Markdown PDF font search    | Inquirer already uses the same Braille frames during longer searches or validation.                                       | Let the prompt draw its own loading prefix. [^font-search-wait]                                                                                             |
-| `video frames`, direct and interactive  | An ASCII spinner shows the current operation, elapsed time, and frame counts, with interactive pause and cancel controls. | Reuse frames in the existing presenter, which owns counters, controls, and logs. [^frame-progress]                                                          |
-| `video gif`                             | Static messages mark palette generation and rendering.                                                                    | Consider a transient label for palette generation and another for rendering. The command owns both messages and the output path. [^gif-progress]            |
-| Markdown PDF Profile signal collection  | `Collecting Markdown PDF profile signals...` marks local preparation.                                                     | If useful, label that local wait and hand off to the Codex indicator at the helper call. [^pdf-profile-preparation]                                         |
+GIF keeps the static palette-generation and rendering messages. Local Markdown PDF Profile signal collection keeps its preparation status. Both remain outside the animation rollout. [^gif-progress] [^pdf-profile-preparation]
 
 ## Reproducing the Research Checks
 
@@ -375,11 +360,11 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 | 22.23.5 | 179 ms     | 180 ms         | 287 ms      |
 | 26.13.1 | 183 ms     | 185 ms         | 294 ms      |
 
-## Evidence To Collect
+## Verification Record
 
-- **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
-- **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
-- **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.
+- Palette and Doctor evidence covers stream eligibility, overrides, Dark fallback, plain JSON, and terminal-specific appearance and handoff checks. [Palette and Doctor evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-1-evidence) · [Terminal checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+- Waiting-indicator evidence covers the deadline, resize, cleanup, fast waits, redirection, and shared Project sessions across helper calls. [Indicator evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-3-evidence) · [Analyzer evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-4-evidence) · [Codex presenter evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-5-evidence)
+- Follow-on progress and guide validation cover benchmark first-text handoff, font discovery, frame export, and the built CLI examples. [Progress evidence](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-6-evidence) · [Guide verification](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#phase-7-evidence)
 
 ## Related Plans
 
@@ -449,8 +434,6 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 [^pdf-waits]: [Profile orchestration](../../src/cli/markdown-pdf/profile-codex/orchestration.ts), [Template preparation](../../src/cli/markdown-pdf/template-codex/prepare.ts), and [Interactive page information and request planning](../../src/cli/interactive/markdown/codex-page-information-preparation.ts).
 
 [^pdf-project-wait]: [Project Profile and Template orchestration](../../src/cli/markdown-pdf/project-codex/prepared.ts) and [Interactive Codex progress presenter](../../src/cli/interactive/markdown/codex-progress.ts).
-
-[^pdf-project-revision-test]: [Interactive Markdown PDF page-information revision tests](../../test/markdown-pdf/interactive/codex-authoring/page-information-lifecycle.app.test.ts).
 
 [^pdf-render]: [Markdown PDF rendering and the Codex helper choice](../guides/markdown-pdf-usage.md).
 

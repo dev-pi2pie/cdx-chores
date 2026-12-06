@@ -117,10 +117,12 @@ before introducing any new generic TUI abstraction.
 
 ## Historical Plans
 
+- `docs/plans/plan-2026-12-04-adaptive-cli-presentation.md`
 - `docs/plans/archive/plan-2026-03-02-cli-tui-foundation-and-path-inline-refactor.md`
 - `docs/plans/archive/plan-2026-03-02-interactive-path-sibling-navigation-and-ghost-preview.md`
 
 ## Historical Research
 
+- `docs/researches/research-2026-12-04-adaptive-cli-presentation.md`
 - `docs/researches/archive/research-2026-03-02-tabular-data-preview-and-query-scope.md`
 - `docs/researches/archive/research-2026-02-28-interactive-large-rename-preview-ux-research.md`

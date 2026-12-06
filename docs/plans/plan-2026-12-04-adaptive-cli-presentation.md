@@ -43,7 +43,7 @@ These checks established the palette and entry-point behavior before live detect
 ## Phase 2. Doctor inspection and report styling
 
 - [x] Add `doctor --terminal-theme` with matching text and `--json` evidence. Return the report and exit before dependency discovery. Combining the option with `--details` gives a usage error before either report runs.
-- [x] Report the theme and source when given a measurement, alongside the invocation’s palette and origin. With no measurement, report `Unknown` with a reason. An explicit palette still wins and `auto` falls back to Dark.
+- [x] Report the theme and source when given a measurement, alongside the invocation’s palette and origin. With no usable evidence, report `Not reported` in text and `unknown` in JSON, with a reason. An explicit palette still wins and `auto` falls back to Dark.
 - [x] Apply the research’s compact and detailed Doctor roles to headings, values, states, and actions. Keep JSON plain and reserve stdout for the requested report.
 - [x] Check the luminance cutoff and neighboring grays with supplied evidence. Verify fallback output, flag conflicts, plain JSON, and styling on a captured TTY.
 - [x] Check Light Doctor report legibility in Rex with bold-as-bright emulated in the compact and detailed reports.
@@ -77,15 +77,15 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 
 ## Phase 2.3. Apply the detected terminal theme across the CLI
 
-Support fresh panes first. Verify Light and Dark in the built CLI using the checks for each terminal below. Doctor should identify the theme and its source, and all styled output should use the corresponding automatic palette. A live scheme, a safely measured pane background, a valid launch hint or a verified fixed configuration can qualify. With no usable source, the automatic palette is Dark (fallback). Record same-pane switching as an additional capability. Both Foot modes remain exploratory. [Collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+Fresh-pane acceptance checked the reported theme and source, automatic styling, and shell handoff. Rex’s block scheme, a supported Ghostty launch hint or fixed configuration, and a fixed iTerm2 launch profile qualified within their tested scope. With no usable source, the automatic palette is Dark (fallback). Same-pane switching was a separate check, and both Foot modes remained exploratory. [Collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
 
 ### Resolve the shared invocation palette
 
 - [x] **Collect once for automatic styling.** When a command will style an eligible stream and the global choice is omitted or `auto`, read the calling session’s scheme once before the first theme-aware output. Reuse the qualified reader, palette resolver and invocation runtime. All theme-aware formatters, including the version badge, shared diagnostics, command output, Doctor text and interactive prompts, consume that palette. [Palette resolver](../../src/cli/palette.ts) · [Rex collection](../../src/cli/terminal-theme/collect.ts)
-- [x] **Keep inspection independent of color output.** Standalone `doctor --terminal-theme` still reports the actual theme and source with an explicit palette, `--no-color`, or redirected JSON. Use the same evidence for the report and palette. Preserve the supplied-luminance path, its cutoff and optional display RGB, and the existing unavailable report. [Report formatting](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
+- [x] **Keep inspection independent of color output.** Standalone `doctor --terminal-theme` reports the available theme and source with an explicit palette, `--no-color`, or redirected JSON. Use the same evidence for the report and automatic palette when applicable. Preserve the supplied-luminance path, its cutoff and optional display RGB, and the existing unavailable report. [Report formatting](../../test/doctor/actions/terminal-theme.unit.test.ts) · [Doctor routing tests](../../test/doctor/commands/routing.app.test.ts)
 - [x] **Verify overrides, fallback and stream eligibility.** For styling alone, explicit Light or Dark, `--no-color`, any `NO_COLOR` value, or wholly plain output must make zero reader calls. Plain stdout can coexist with styled diagnostics on terminal stderr. Verify that missing or timed-out evidence preserves the existing fallback policy and that interruption cleans up and preserves normal exit behavior.
 - [x] **Exercise the built entry points.** Check omitted and explicit `auto`, global flag validation and one collection per eligible invocation. Capture the actual badge colors, a palette-sensitive command diagnostic and menu selection accent. Exercise the menu’s first key, selection and Escape against its existing input behavior. Check version startup and the first menu prompt with an unavailable reader under the bounded collection deadline. [CLI flags and badge formatting](../../test/cli-foundations/color/palette-routing.app.test.ts) · [Fresh-pane spike](../../scripts/spikes/adaptive-color-research/fresh-pane.ts)
-- [x] **Use a user-supplied Ghostty launch hint.** When the shell inherits `CDX_CHORES_GHOSTTY_LAUNCH_HINT=light` or `dark`, Doctor labels the selected palette `Ghostty launch hint`. Without the variable, a supported fixed configuration can select the palette. [CLI color guide](../guides/cli-output-and-color.md#ghostty-launch-hint) · [Verification](jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint)
+- [x] **Use a user-supplied Ghostty launch hint.** When an eligible shell inherits `CDX_CHORES_GHOSTTY_LAUNCH_HINT=light` or `dark`, Doctor labels the theme source `Ghostty launch hint`. The hint can select the automatic palette. Without the variable, a supported fixed configuration can select it. [CLI color guide](../guides/cli-output-and-color.md#ghostty-launch-hint) · [Verification](jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint)
 
 ### Choose the auto palette from a fixed Ghostty configuration without user setup
 
@@ -156,12 +156,12 @@ The Codex integrations in Phases 4 and 5 open the session at the helper call, af
 ## Phase 5. Progress presenter integration
 
 - [x] Adopt the indicator for direct Rename and for direct and interactive Markdown PDF Profile, Template, and Project helpers. Share one session across Project’s consecutive calls in both modes. Preserve plain logs and the presenter’s outcome labels. A fast direct Rename fallback prints its outcome without cursor controls.
-- [x] Complete Profile and start Template before the first deadline in direct and interactive Project. Template supplies the first frame at the original deadline. Cleanup precedes the summary or review.
+- [x] Complete Profile and start Template before the first deadline in direct and interactive Project. The first frame uses the Template label if the session is still active at the original deadline. Cleanup precedes the summary or review.
 - [x] Exercise header-text revision with nonempty intent and the real presenter. Hold revision and consent past 250 ms without animation. The replacement helper starts a fresh delay, with no frame at 249 ms and its first frame at 250 ms. Reusing that candidate opens no wait. [Phase 5 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-5-evidence)
 
 ## Phase 6. Follow-on progress displays
 
-- [x] Adopt shared frames in `codex-bench` first. Show trial counts and elapsed time immediately and delay the Braille glyph by 250 ms. First matching text switches the row to `Streaming`. Clear before writing the report, including JSON.
+- [x] Adopt shared frames in `codex-bench` first. Show trial counts and elapsed time immediately and delay the Braille glyph by 250 ms. First matching text ends the animation and switches the status to `Streaming` where space allows. Clear before writing the report, including JSON.
 - [x] Use the delayed indicator in `waitWithStatus` after `Keep waiting for installed fonts`. Preserve the discovery deadline and fallback, and clear the indicator before search or custom input. Reuse the frames in `video frames` with its existing counters, controls, pause behavior, and plain logs.
 - [x] Verify benchmark, font prompt, and frame progress transitions. [Phase 6 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-6-evidence)
 
