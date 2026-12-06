@@ -146,7 +146,7 @@ cdx-chores md pdf-profile codex ./report.md \
 
 Dry-run still validates the recommendation path. It does not write the profile or diagnostic report.
 
-When this path makes a Codex request, stderr shows a delayed Braille wait on an eligible TTY, then the request outcome. A deterministic decision that skips Codex opens no wait. Redirected stderr keeps the plain request stage line.
+On an eligible stderr TTY, a Codex request still active at 250 ms shows a Braille wait before the request outcome. A fast request can show only the outcome. A deterministic decision that skips Codex opens no wait. Redirected stderr keeps the plain request stage line.
 
 When `--output` is omitted, the helper generates a profile path with a stable profile UID. With an input file, the generated profile is written next to the input. Without an input file, it is written in the current working directory.
 

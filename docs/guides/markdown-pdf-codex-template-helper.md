@@ -131,7 +131,7 @@ When a Markdown sample is available, the helper uses the same [bounded source su
 
 ## Preview Then Decide
 
-On an eligible stderr TTY, a pending Codex request shows a delayed Braille wait. It clears before the outcome line. Redirected stderr keeps the plain request stage line, and the preview summary remains on stdout.
+On an eligible stderr TTY, a Codex request still active at 250 ms shows a Braille wait. It clears before the outcome line. Redirected stderr keeps the plain request stage line, and the preview summary remains on stdout.
 
 Use `--dry-run` to preview the decision without writing bundle files:
 
