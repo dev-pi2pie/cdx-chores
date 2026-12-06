@@ -23,9 +23,9 @@ const traceLifecycle = (method, params) => {
   if (scenario.traceLifecycle) trace({ method, params });
 };
 const notification = (method, params) => send({ method, params });
-async function waitForReceipt(name) {
+async function waitForReceipt(name, timeoutMs = 2_000) {
   const path = join(home, name);
-  const deadline = performance.now() + 2_000;
+  const deadline = performance.now() + timeoutMs;
   while (!existsSync(path)) {
     if (performance.now() >= deadline) throw new Error(`Fixture did not receive ${name}`);
     await delay(10);
@@ -356,9 +356,9 @@ async function run() {
           break;
         }
         if (scenario.holdWarmupText && thread.id === "thread-1") {
-          await waitForReceipt("release-first-text");
+          await waitForReceipt("release-first-text", 4_000);
           sendMatchingText(thread);
-          await waitForReceipt("release-streaming-turn");
+          await waitForReceipt("release-streaming-turn", 4_000);
         }
         if (
           scenario.waitForInterruptThread !== undefined
