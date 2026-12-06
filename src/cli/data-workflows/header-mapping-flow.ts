@@ -145,6 +145,7 @@ export async function runCodexHeaderSuggestionFlow(options: {
   const artifactPath = options.writeHeaderMapping?.trim()
     ? resolveFromCwd(options.runtime, options.writeHeaderMapping.trim())
     : join(options.runtime.cwd, generateDataHeaderMappingFileName());
+  await options.runtime.preparePalette?.(options.runtime.stdout);
   const status = createInteractiveAnalyzerStatus(options.runtime);
   let suggestionResult;
   try {

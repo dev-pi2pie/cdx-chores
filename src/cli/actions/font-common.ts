@@ -1,4 +1,5 @@
 import type { DiscoverFontsResult } from "../../fonts";
+import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { getCliColors } from "../colors";
 import type { CliRuntime } from "../types";
 import { printLine } from "./shared";
@@ -29,4 +30,18 @@ export function fontDiscoveryInfo(discovery: DiscoverFontsResult): string[] {
     return ["fontconfig was unavailable, so macOS native discovery was used."];
   }
   return [];
+}
+
+export async function printDiscoveryWarnings(
+  runtime: CliRuntime,
+  warnings: string[],
+): Promise<void> {
+  if (!warnings.length) return;
+  await runtime.preparePalette?.(runtime.stderr);
+  for (const warning of warnings) {
+    printLine(
+      runtime.stderr,
+      `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} ${warning}`,
+    );
+  }
 }

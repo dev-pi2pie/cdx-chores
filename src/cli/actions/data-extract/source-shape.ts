@@ -53,6 +53,7 @@ export async function runCodexSourceShapeSuggestionFlow(
   const artifactPath = options.writeSourceShape?.trim()
     ? resolveFromCwd(runtime, options.writeSourceShape.trim())
     : join(runtime.cwd, generateDataSourceShapeFileName());
+  await runtime.preparePalette?.(runtime.stdout);
   const status = createInteractiveAnalyzerStatus(runtime);
 
   let connection;

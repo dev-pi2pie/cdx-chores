@@ -68,12 +68,15 @@ function resolveRenameCodexTimeouts(options: RenameCodexCommandOptions): {
   };
 }
 
-export function prepareRenameCodexTimeouts(
+export async function prepareRenameCodexTimeouts(
   runtime: CliRuntime,
   options: RenameCodexCommandOptions,
-): Pick<RenameFileOptions, "codexTimeoutMs" | "codexImagesTimeoutMs" | "codexDocsTimeoutMs"> {
+): Promise<
+  Pick<RenameFileOptions, "codexTimeoutMs" | "codexImagesTimeoutMs" | "codexDocsTimeoutMs">
+> {
   const resolved = resolveRenameCodexTimeouts(options);
   if (resolved.notice) {
+    await runtime.preparePalette?.(runtime.stderr);
     const warningLabel = "Warning:";
     const notice = resolved.notice.startsWith(warningLabel)
       ? `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", warningLabel)}${resolved.notice.slice(warningLabel.length)}`

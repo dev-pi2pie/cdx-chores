@@ -109,6 +109,7 @@ export async function actionDataQueryCodex(
   const relations = options.relations ?? [];
   const mode = options.mode ?? (relations.length > 0 ? "workspace" : "single-source");
   const source = options.source?.trim() || undefined;
+  await runtime.preparePalette?.(runtime.stdout);
   const status = createInteractiveAnalyzerStatus(runtime, { logWhenRedirected: false });
 
   let connection;

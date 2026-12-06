@@ -150,13 +150,6 @@ export async function runCli(
   program.on("option:version", () => {
     throw new CommanderError(0, "commander.version", "version");
   });
-  program.hook("preAction", async (_root, command) => {
-    const options = command.opts();
-    // The inspector collects once itself, including for plain output and overrides.
-    if (options.terminalTheme || options.json) return;
-    await preparePalette(stdout, stderr);
-  });
-
   registerCliCommands(program, cliRuntime);
   const normalized = normalizeCliArgv(argv, program);
   cliRuntime.colorTheme = normalized.colorTheme;
@@ -181,7 +174,6 @@ export async function runCli(
     try {
       if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
       if (opensMenu) {
-        await preparePalette(stdout, stderr);
         await runInteractiveMode(cliRuntime);
       } else await program.parseAsync(normalized.argv);
     } catch (error) {

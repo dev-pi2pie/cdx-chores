@@ -56,9 +56,6 @@ function printRenderBundleSummary(input: {
 }
 
 function printIgnoredRenderBundleFiles(runtime: CliRuntime, ignoredProfileFiles: string[]): void {
-  if (ignoredProfileFiles.length === 0) {
-    return;
-  }
   printLine(
     runtime.stderr,
     `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} ignored unclassified YAML or JSON bundle files:`,
@@ -73,7 +70,10 @@ export async function actionMdToPdf(runtime: CliRuntime, options: MdToPdfOptions
   const plan = await planMarkdownPdfRender(runtime, prepared, options);
 
   if (prepared.bundleDirectory && prepared.resolvedBundle) {
-    printIgnoredRenderBundleFiles(runtime, prepared.ignoredBundleProfileFiles);
+    if (prepared.ignoredBundleProfileFiles.length) {
+      await runtime.preparePalette?.(runtime.stderr);
+      printIgnoredRenderBundleFiles(runtime, prepared.ignoredBundleProfileFiles);
+    }
     printRenderBundleSummary({
       bundleDirectory: prepared.bundleDirectory,
       resolved: prepared.resolvedBundle,
@@ -82,6 +82,7 @@ export async function actionMdToPdf(runtime: CliRuntime, options: MdToPdfOptions
   }
 
   if (prepared.options.allowRemoteAssets) {
+    await runtime.preparePalette?.(runtime.stderr);
     printLine(
       runtime.stderr,
       `${styleCliDiagnosticLabel(runtime, runtime.stderr, "notice", "Info:")} Remote asset loading is enabled for this render.`,
@@ -93,7 +94,10 @@ export async function actionMdToPdf(runtime: CliRuntime, options: MdToPdfOptions
     codeHighlighter: options.codeHighlighter,
   });
 
-  printMarkdownPdfRenderWarnings(runtime, result.warnings);
+  if (result.warnings.length) {
+    await runtime.preparePalette?.(runtime.stderr);
+    printMarkdownPdfRenderWarnings(runtime, result.warnings);
+  }
 
   printLine(runtime.stdout, `Wrote PDF: ${displayPath(runtime, plan.outputPath)}`);
 }

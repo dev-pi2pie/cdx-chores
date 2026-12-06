@@ -21,6 +21,7 @@ export async function runInteractiveMode(
   impls: RunInteractiveModeImpls = {},
   sessionOptions: InteractiveSessionOptions = {},
 ): Promise<void> {
+  await runtime.preparePalette?.(runtime.stdout, runtime.stderr);
   const session = createInteractiveSession(sessionOptions);
   const pathPromptContext: InteractivePathPromptContext = {
     runtimeConfig: resolvePathPromptRuntimeConfig(),

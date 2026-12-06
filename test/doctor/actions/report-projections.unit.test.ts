@@ -330,8 +330,8 @@ Run \`cdx-chores doctor --details\` for versions and capability evidence.
   });
 
   test("uses Light and unknown-background styles while keeping Doctor values in the terminal foreground", async () => {
-    for (const colorTheme of ["light", "auto"] as const) {
-      const light = colorTheme === "light";
+    for (const source of ["explicit", "detected", "fallback"] as const) {
+      const light = source !== "fallback";
       const fixture = createDoctorFixture({
         commands: {
           pandoc: { ...DOCTOR_FIXTURE_COMMANDS.pandoc, available: false, version: null },
@@ -342,7 +342,13 @@ Run \`cdx-chores doctor --details\` for versions and capability evidence.
         },
       });
       const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
-      runtime.colorTheme = colorTheme;
+      runtime.colorTheme = source === "explicit" ? "light" : "auto";
+      if (source === "detected") {
+        runtime.preparePalette = async (stream) => {
+          expect(stream).toBe(runtime.stdout);
+          runtime.palette = { theme: "light", origin: "detected" };
+        };
+      }
       Object.assign(runtime.stdout, { isTTY: true });
       await actionDoctor(runtime, { details: true, inspectors: fixture.inspectors });
 

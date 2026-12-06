@@ -39,6 +39,7 @@ export async function actionDoctor(
     return;
   }
 
+  await runtime.preparePalette?.(runtime.stdout);
   if (options.details) {
     renderDetailedDoctorReport(runtime, report);
     return;
