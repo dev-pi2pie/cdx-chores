@@ -82,49 +82,51 @@ describe("cli action modules: data extract source-shape review", () => {
     });
   });
 
-  test("actionDataExtract shows tty Codex thinking status while reviewing a source shape", async () => {
-    await requireNativePrerequisites("excel");
+  test("actionDataExtract clears worksheet preparation and shows Braille while the suggestion is pending", () =>
+    withAnsiTerminal(async () => {
+      await requireNativePrerequisites("excel");
 
-    await withTempFixtureDir("data-extract", async (fixtureDir) => {
-      seedDataExtractFixtures(fixtureDir);
-      const inputPath = join(fixtureDir, "messy.xlsx");
-      const artifactPath = join(fixtureDir, "shape.json");
-      const stdout = new TtyCaptureStream();
-      const stderr = new TtyCaptureStream();
-      const runtime = {
-        colorEnabled: true,
-        cwd: REPO_ROOT,
-        displayPathStyle: "relative" as const,
-        now: () => new Date("2026-02-25T00:00:00.000Z"),
-        platform: process.platform,
-        stderr: stderr as unknown as NodeJS.WritableStream,
-        stdin: process.stdin,
-        stdout: stdout as unknown as NodeJS.WritableStream,
-      };
+      await withTempFixtureDir("data-extract", async (fixtureDir) => {
+        seedDataExtractFixtures(fixtureDir);
+        const inputPath = join(fixtureDir, "messy.xlsx");
+        const artifactPath = join(fixtureDir, "shape.json");
+        const stdout = new TtyCaptureStream();
+        const stderr = new TtyCaptureStream();
+        const runtime = {
+          colorEnabled: true,
+          cwd: REPO_ROOT,
+          displayPathStyle: "relative" as const,
+          now: () => new Date("2026-02-25T00:00:00.000Z"),
+          platform: process.platform,
+          stderr: stderr as unknown as NodeJS.WritableStream,
+          stdin: process.stdin,
+          stdout: stdout as unknown as NodeJS.WritableStream,
+        };
 
-      await actionDataExtract(runtime, {
-        codexSuggestShape: true,
-        input: toRepoRelativePath(inputPath),
-        overwrite: true,
-        source: "Summary",
-        sourceShapeSuggestionRunner: async () => {
-          await Bun.sleep(420);
-          return JSON.stringify({
-            header_row: 7,
-            range: "B2:E11",
-            reasoning_summary: "The clean table starts at worksheet row 7 and spans columns B:E.",
-          });
-        },
-        writeSourceShape: toRepoRelativePath(artifactPath),
+        await actionDataExtract(runtime, {
+          codexSuggestShape: true,
+          input: toRepoRelativePath(inputPath),
+          overwrite: true,
+          source: "Summary",
+          sourceShapeSuggestionRunner: async () => {
+            expect(stdout.text).toContain("Inspecting worksheet structure");
+            expect(stdout.text.endsWith("\r\x1b[2K\r")).toBe(true);
+            expect(stdout.text).not.toContain("Waiting for Codex source-shape suggestions");
+            await Bun.sleep(420);
+            return JSON.stringify({
+              header_row: 7,
+              range: "B2:E11",
+              reasoning_summary: "The clean table starts at worksheet row 7 and spans columns B:E.",
+            });
+          },
+          writeSourceShape: toRepoRelativePath(artifactPath),
+        });
+
+        expect(stdout.text).toContain("⠋ Waiting for Codex source-shape suggestions");
+        expect(stdout.text).toContain("\r\x1b[2K\r\nSuggested source shape");
+        expect(stdout.listenerCount("resize")).toBe(0);
       });
-
-      expect(stdout.text).toContain("Thinking");
-      expect(stdout.text).toContain("Inspecting worksheet structure");
-      expect(stdout.text).toContain("Waiting for Codex source-shape suggestions");
-      expect(stdout.text).toContain("Suggested source shape");
-      expect(stdout.text).toContain("\r\x1b[2K");
-    });
-  });
+    }));
 
   test("actionDataExtract writes a reviewed source-shape artifact that includes bodyStartRow", async () => {
     await requireNativePrerequisites("excel");
@@ -215,3 +217,4 @@ describe("cli action modules: data extract source-shape review", () => {
     });
   });
 });
+import { withAnsiTerminal } from "../../helpers/cli-test-utils";

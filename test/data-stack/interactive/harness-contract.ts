@@ -3,6 +3,7 @@ export interface DataStackInteractiveHarnessScenario {
   dataStackActionErrorCode?: string;
   dataStackActionStderr?: string;
   dataStackActionStdout?: string;
+  dataStackCodexDelayMs?: number;
   dataStackCodexErrorMessage?: string;
   dataStackCodexErrorName?: string;
   dataStackCodexRecommendations?: Array<Record<string, unknown>>;

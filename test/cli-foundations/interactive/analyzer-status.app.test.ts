@@ -1,31 +1,23 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import { createInteractiveAnalyzerStatus } from "../../../src/cli/interactive/analyzer-status";
+import { createCapturedRuntime, withAnsiTerminal } from "../../helpers/cli-test-utils";
 
-class CaptureStream {
-  public text = "";
-  public isTTY = false;
-
-  write(chunk: string | Uint8Array): boolean {
-    this.text += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
-    return true;
-  }
-}
-
-describe("interactive analyzer status", () => {
-  test("uses a mutable tty status line and clears it on stop", async () => {
-    const stream = new CaptureStream();
-    stream.isTTY = true;
-    const status = createInteractiveAnalyzerStatus(stream as unknown as NodeJS.WritableStream);
-
+test("hands the TTY from preparation to Braille waiting and back to the caller", () =>
+  withAnsiTerminal(async () => {
+    const { runtime, stdout } = createCapturedRuntime({ colorEnabled: false });
+    Object.assign(stdout, { isTTY: true, columns: 80 });
+    const status = createInteractiveAnalyzerStatus(runtime);
     status.start("Sampling filenames for cleanup analysis...");
-    status.wait("Waiting for Codex cleanup suggestions...");
-    await Bun.sleep(420);
-    status.stop();
+    const result = await status.wait("Waiting for Codex cleanup suggestions...", async () => {
+      await Bun.sleep(420);
+      return "Codex cleanup suggestion";
+    });
+    stdout.write(result);
 
-    expect(stream.text).toContain("\r\x1b[2K");
-    expect(stream.text).toContain("Thinking");
-    expect(stream.text).toContain("sampling");
-    expect(stream.text).toContain("waiting");
-  });
-});
+    expect(stdout.text).toContain(
+      " Codex Thinking... sampling \r\x1b[2K\r⠋ Waiting for Codex cleanup suggestions...",
+    );
+    expect(stdout.text.endsWith("\r\x1b[2K\rCodex cleanup suggestion")).toBe(true);
+    expect(stdout.listenerCount("resize")).toBe(0);
+  }));

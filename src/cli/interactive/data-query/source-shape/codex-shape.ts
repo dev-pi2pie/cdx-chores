@@ -37,29 +37,27 @@ export async function collectCodexSourceShapeReview(options: {
     return { kind: "return-current" };
   }
 
-  const status = createInteractiveAnalyzerStatus(
-    options.runtime.stdout,
-    options.runtime.colorEnabled,
-  );
+  const status = createInteractiveAnalyzerStatus(options.runtime);
   let suggestionResult;
   try {
     status.start("Inspecting worksheet structure");
     const sheetSnapshot =
       (await options.getSheetSnapshot()) ??
       (await collectXlsxSheetSnapshot(options.inputPath, selectedSource));
-    status.wait("Waiting for Codex source-shape suggestions");
-    suggestionResult = await suggestDataSourceShapeWithCodex({
-      context: {
-        currentIntrospection: options.introspection,
-        sheetSnapshot,
-      },
-      currentHeaderRow: options.sourceShape.selectedHeaderRow,
-      currentBodyStartRow: options.sourceShape.selectedBodyStartRow,
-      currentRange: options.sourceShape.selectedRange,
-      codexExecution: options.codexExecution,
-      timeoutMs: options.timeoutMs,
-      workingDirectory: options.runtime.cwd,
-    });
+    suggestionResult = await status.wait("Waiting for Codex source-shape suggestions", () =>
+      suggestDataSourceShapeWithCodex({
+        context: {
+          currentIntrospection: options.introspection,
+          sheetSnapshot,
+        },
+        currentHeaderRow: options.sourceShape.selectedHeaderRow,
+        currentBodyStartRow: options.sourceShape.selectedBodyStartRow,
+        currentRange: options.sourceShape.selectedRange,
+        codexExecution: options.codexExecution,
+        timeoutMs: options.timeoutMs,
+        workingDirectory: options.runtime.cwd,
+      }),
+    );
   } finally {
     status.stop();
   }

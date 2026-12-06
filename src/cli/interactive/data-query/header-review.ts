@@ -91,23 +91,16 @@ export async function reviewInteractiveHeaderMappings(options: {
     };
   }
 
-  const status = createInteractiveAnalyzerStatus(
-    options.runtime.stdout,
-    options.runtime.colorEnabled,
-  );
-  let suggestionResult;
-  try {
-    status.wait("Waiting for Codex header suggestions");
-    suggestionResult = await suggestDataHeaderMappingsWithCodex({
+  const status = createInteractiveAnalyzerStatus(options.runtime);
+  const suggestionResult = await status.wait("Waiting for Codex header suggestions", () =>
+    suggestDataHeaderMappingsWithCodex({
       format: options.format,
       introspection: options.introspection,
       codexExecution: options.codexExecution,
       timeoutMs: options.timeoutMs,
       workingDirectory: options.runtime.cwd,
-    });
-  } finally {
-    status.stop();
-  }
+    }),
+  );
 
   if (suggestionResult.errorMessage) {
     printLine(

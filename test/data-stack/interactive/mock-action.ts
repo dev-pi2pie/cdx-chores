@@ -293,6 +293,9 @@ export function createStackActionMocks(context: HarnessRunnerContext) {
             : {}),
         });
       }
+      if (context.scenario.dataStackCodexDelayMs !== undefined) {
+        await Bun.sleep(context.scenario.dataStackCodexDelayMs);
+      }
       if (context.scenario.dataStackCodexErrorMessage) {
         const error = new Error(context.scenario.dataStackCodexErrorMessage);
         if (context.scenario.dataStackCodexErrorName) {

@@ -57,6 +57,7 @@ describe("interactive mode routing: data query Codex single source", () => {
   test("supports checkpoint regenerate from codex sql review", () => {
     const result = runInteractiveHarness({
       mode: "run",
+      stdoutIsTTY: true,
       codexExecution: {
         model: "example-model",
         provider: "example-provider",
@@ -75,6 +76,8 @@ describe("interactive mode routing: data query Codex single source", () => {
       },
     });
 
+    expect(result.stdout).not.toContain("Drafting SQL with Codex");
+    expect(result.stdout).not.toMatch(/[\u2800-\u28ff]/u);
     expect(result.actionCalls.filter((call) => call.name === "data:query:codex-draft")).toEqual([
       {
         name: "data:query:codex-draft",
