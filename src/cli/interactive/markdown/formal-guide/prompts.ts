@@ -202,6 +202,7 @@ export function createMarkdownPdfFormalGuidePrompts(
         stdin: pathPromptContext?.stdin,
         stdout: pathPromptContext?.stdout,
         colorEnabled: pathPromptContext?.colorEnabled,
+        palette: pathPromptContext?.palette,
         validate: (value) => {
           const validLabel = validatePageNumberLabel(value);
           return validLabel === true ? validatePageTextLength(value) : validLabel;
@@ -264,6 +265,7 @@ export function createMarkdownPdfFormalGuidePrompts(
         stdin: pathPromptContext?.stdin,
         stdout: pathPromptContext?.stdout,
         colorEnabled: pathPromptContext?.colorEnabled,
+        palette: pathPromptContext?.palette,
         validate: (value) =>
           value.trim() ? validatePageTextLength(value) : "Repeating content is required",
       });

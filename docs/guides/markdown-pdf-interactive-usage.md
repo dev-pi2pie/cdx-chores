@@ -1,7 +1,7 @@
 ---
 title: "Interactive Markdown PDF Usage"
 created-date: 2026-07-22
-modified-date: 2026-11-23
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -195,7 +195,7 @@ Setup, consent, and candidate review escape terminal control characters in enter
 
 For Project covers, a selected image signals an image cover even without cover prose in the intent. Cover intent without an image produces a managed text cover whose content comes from the final Profile. See [Markdown PDF Usage](markdown-pdf-usage.md#cover-and-page-roles) for cover results and [Layout Options](markdown-pdf-usage.md#layout-options) for page shape.
 
-The setup review shows the signals before consent. During the request, Interactive mode presents one artifact-specific waiting status and clears it before the next prompt.
+The setup review shows the signals before consent. Once a Codex helper starts, an eligible terminal shows an artifact-specific Braille indicator on stderr if the wait reaches 250 ms. Project changes the label from Profile to Template within the same wait. The display clears before review or another prompt. Revising the setup starts a fresh delay only if a replacement request runs.
 
 The session timeout is passed to Profile, Template, and Project preparation. Each Profile, Template, or validation-driven application-repair request receives an independent per-attempt window using the same session value; a Project does not share one total timeout budget across its phases. Backtracking, revising the setup, and returning to an accepted candidate preserve the session value. User-triggered regeneration creates a new request with the same per-attempt window, but Interactive mode does not retry a failed request automatically. The timeout remains session state and is not written into saved recipe identity or generated artifacts.
 
@@ -214,7 +214,7 @@ Choosing a language-specific intended use records a preference for that Profile 
 
 Interactive searches a local fontconfig inventory only. It groups each primary family with its reported aliases and full names, ranks exact, prefix, token-prefix, substring, and ordered-subsequence matches deterministically, and returns at most six installed suggestions. An alias or styled full-name match still selects the primary family reported by fontconfig. Custom text remains the first choice and preserves what the user entered.
 
-Interactive waits automatically for up to three seconds. If discovery is still running, it offers one choice between continuing with custom input and waiting for installed fonts. Continued waiting reuses the same discovery attempt under one ten-second total safety ceiling measured from the original start. The result is cached for the Interactive session. Missing, empty, failed, cancelled, or timed-out discovery falls back to ordinary custom input.
+Interactive waits automatically for up to three seconds. If discovery is still running, it offers one choice between custom input and `Keep waiting for installed fonts`. Continued waiting reuses the same discovery attempt under a ten-second ceiling measured from the original start. Once you choose to keep waiting, an eligible TTY can show a delayed Braille indicator. It clears before font search or custom input takes over, and the continued wait stays quiet when redirected. The result is cached for the Interactive session. Missing, empty, failed, cancelled, or timed-out discovery falls back to ordinary custom input.
 
 There is no network catalogue, native platform fallback, or discovery-source prompt in this flow. Fonts visible only through Font Book or a third-party font manager—including some Adobe Fonts configurations—may therefore be absent when fontconfig cannot report them. The local inventory is never sent to Codex; only accepted hint text is included after the user reviews the setup and confirms the request.
 

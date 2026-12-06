@@ -1,6 +1,7 @@
 ---
 title: "Environment Variables"
 created-date: 2026-09-05
+modified-date: 2026-12-05
 status: completed
 agent: codex
 ---
@@ -65,6 +66,7 @@ Other inherited Codex variables, including additional authentication and network
 | ------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `NO_COLOR`    | Any value, including an empty string       | When present, disables shared CLI color styling. When absent, styling is eligible only on the target TTY with runtime color enabled. |
 | `FORCE_COLOR` | Not interpreted by the shared color policy | Does not override `NO_COLOR`, global `--no-color`, disabled runtime color, or a redirected target stream.                            |
+| `CDX_CHORES_GHOSTTY_LAUNCH_HINT` | `light` or `dark` | Optional Ghostty palette fallback for `--color-theme=auto`. See [setup and limitations](./cli-output-and-color.md#ghostty-launch-hint). |
 
 The global `--no-color` option also disables styling. Stdout and stderr are evaluated independently; JSON and saved artifacts stay unstyled. For example, both commands below produce plain human output:
 

@@ -349,7 +349,7 @@ describe("interactive data stack codex review", () => {
 
     expect(result.codexReportWrites).toHaveLength(0);
     expect(result.actionCalls).toHaveLength(1);
-    expect(result.stdout.endsWith("\r\u001b[2K")).toBe(true);
+    expect(result.stdout).toBe("");
     expect(stripAnsi(result.stderr)).toContain(
       "Codex stack recommendations unavailable: Codex rejected the structured recommendation schema.",
     );
@@ -361,10 +361,12 @@ describe("interactive data stack codex review", () => {
 
   test("keeps interactive data stack setup when Codex recommendations fail with plain text", () => {
     const result = runDataStackInteractiveHarness({
+      captureOutputOrder: true,
       codexTimeoutMs: 150_000,
       selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "codex", "write"],
       optionalPathQueue: [undefined],
       confirmQueue: [false, true],
+      dataStackCodexDelayMs: 420,
       dataStackCodexErrorMessage: "mocked Codex outage",
       stdoutIsTTY: true,
     });
@@ -375,7 +377,12 @@ describe("interactive data stack codex review", () => {
       options: { timeoutMs: 150_000 },
     });
     expect(result.actionCalls).toHaveLength(2);
-    expect(result.stdout.endsWith("\r\u001b[2K")).toBe(true);
+    const transcript = result.outputTranscript ?? "";
+    const frame = transcript.indexOf("⠋ Waiting for Codex stack recommendations");
+    const diagnostic = transcript.indexOf("Codex stack recommendations unavailable.");
+    expect(frame).toBeGreaterThanOrEqual(0);
+    expect(diagnostic).toBeGreaterThan(frame);
+    expect(transcript.slice(frame, diagnostic).endsWith("\r\x1b[2K\r")).toBe(true);
     expect(stripAnsi(result.stderr)).toContain(
       "Codex stack recommendations unavailable. Review failed before recommendations were returned.",
     );

@@ -21,6 +21,7 @@ export async function runInteractiveMode(
   impls: RunInteractiveModeImpls = {},
   sessionOptions: InteractiveSessionOptions = {},
 ): Promise<void> {
+  await runtime.preparePalette?.(runtime.stdout, runtime.stderr);
   const session = createInteractiveSession(sessionOptions);
   const pathPromptContext: InteractivePathPromptContext = {
     runtimeConfig: resolvePathPromptRuntimeConfig(),
@@ -28,6 +29,7 @@ export async function runInteractiveMode(
     stdin: runtime.stdin,
     stdout: runtime.stdout,
     colorEnabled: runtime.colorEnabled,
+    palette: runtime.palette,
   };
   const selectInteractiveActionImpl = impls.selectInteractiveActionImpl ?? selectInteractiveAction;
   const selectInteractiveDoctorOutputImpl =
@@ -38,6 +40,7 @@ export async function runInteractiveMode(
     const action = await selectInteractiveActionImpl({
       stdin: runtime.stdin,
       stdout: runtime.stdout,
+      presentation: runtime,
       initialGroup,
     });
     initialGroup = undefined;

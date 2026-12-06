@@ -1,9 +1,6 @@
 import type { CliRuntime } from "../../../types";
-import { startDirectCodexProgress } from "../../codex-progress";
+import { startDirectCodexProgress, type DirectCodexProgress } from "../../codex-progress";
 
-export function startAnalyzerProgress(
-  runtime: CliRuntime,
-  label: string,
-): { stop: (status: "done" | "fallback") => void } {
-  return startDirectCodexProgress(runtime.stdout, label, { clearLine: false });
+export function startAnalyzerProgress(runtime: CliRuntime, label: string): DirectCodexProgress {
+  return startDirectCodexProgress(runtime.stdout, label);
 }

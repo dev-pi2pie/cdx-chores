@@ -10,20 +10,19 @@ import {
 } from "../../data-sources/fixtures/duckdb";
 import { seedStackedMergedBandFixture } from "../../data-sources/fixtures/stacked-merged-band";
 import { seedDataExtractFixtures } from "../../data-sources/fixtures/tabular";
-import { REPO_ROOT, toRepoRelativePath, withTempFixtureDir } from "../../helpers/cli-test-utils";
+import {
+  CaptureStream,
+  REPO_ROOT,
+  toRepoRelativePath,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
 
 export function dataQueryFixturePath(name: string): string {
   return join(REPO_ROOT, "test", "data-sources", "fixtures", name);
 }
 
-export class TtyCaptureStream {
-  public text = "";
+export class TtyCaptureStream extends CaptureStream {
   public isTTY = true;
-
-  write(chunk: string | Uint8Array): boolean {
-    this.text += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
-    return true;
-  }
 }
 
 export {

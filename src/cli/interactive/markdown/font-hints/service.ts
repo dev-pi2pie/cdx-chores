@@ -5,6 +5,7 @@ import { discoverSystemFonts } from "../../../../fonts/discovery";
 import { collectSearchableFontFamilies } from "../../../../fonts/search-records";
 import type { SearchableFontFamily } from "../../../../fonts/types";
 import { printLine } from "../../../actions/shared";
+import { startWaitingIndicator } from "../../../tui/waiting-indicator";
 import type { CliRuntime } from "../../../types";
 import { buildMarkdownPdfInteractiveFontHintPreferenceChoices } from "./suggestions";
 import {
@@ -49,13 +50,6 @@ const scheduleDeadlineWithTimer: ScheduleDeadline = (callback, timeoutMs) => {
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
-}
-
-function clearTransientStatus(stream: NodeJS.WritableStream, statusShown: boolean): void {
-  if (!statusShown || !("isTTY" in stream) || stream.isTTY !== true) {
-    return;
-  }
-  stream.write("\u001B[1A\u001B[2K\u001B[G");
 }
 
 function startInstalledFamilyDiscovery(
@@ -138,6 +132,7 @@ export function createMarkdownPdfInteractiveFontHintSuggestionService(
     scheduleDeadline?: ScheduleDeadline;
     searchPrompt?: typeof search;
     selectPrompt?: typeof select;
+    startIndicator?: typeof startWaitingIndicator;
   } = {},
 ): MarkdownPdfInteractiveFontHintSuggestionService {
   const discover = options.discover ?? discoverSystemFonts;
@@ -148,23 +143,10 @@ export function createMarkdownPdfInteractiveFontHintSuggestionService(
   const scheduleDeadline = options.scheduleDeadline ?? scheduleDeadlineWithTimer;
   const searchPrompt = options.searchPrompt ?? search;
   const selectPrompt = options.selectPrompt ?? select;
+  const startIndicator = options.startIndicator ?? startWaitingIndicator;
   const controller = new AbortController();
   let discoveryState: DiscoveryLifecycleState = { kind: "idle" };
   let unavailableNoticeShown = false;
-  let statusShown = false;
-
-  function showWaitingStatus(): void {
-    if (!("isTTY" in runtime.stderr) || runtime.stderr.isTTY !== true) {
-      return;
-    }
-    statusShown = true;
-    printLine(runtime.stderr, FONT_HINT_WAITING_STATUS);
-  }
-
-  function clearWaitingStatus(): void {
-    clearTransientStatus(runtime.stderr, statusShown);
-    statusShown = false;
-  }
 
   function ensureDiscovery(): Extract<DiscoveryLifecycleState, { kind: "pending" }> {
     if (discoveryState.kind === "idle") {
@@ -193,18 +175,11 @@ export function createMarkdownPdfInteractiveFontHintSuggestionService(
   }
 
   async function waitWithStatus(discovery: ActiveDiscovery): Promise<DiscoveryResolution> {
-    let settled = false;
-    const monitoredDiscovery = discovery.promise.finally(() => {
-      settled = true;
-    });
-    await Promise.resolve();
-    if (!settled) {
-      showWaitingStatus();
-    }
+    const indicator = startIndicator(runtime.stderr, FONT_HINT_WAITING_STATUS);
     try {
-      return await monitoredDiscovery;
+      return await discovery.promise;
     } finally {
-      clearWaitingStatus();
+      indicator.stop();
     }
   }
 

@@ -1,7 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 
+import { startFixtureProcess } from "../../../../scripts/testing/fixtures/fixture-process";
 import { runInteractiveHarness } from "../../../cli-foundations/interactive-harness";
-import { RECIPES_ENTRY, TO_PDF_ENTRY } from "../codex-authoring-fixtures";
+import { withTempFixtureDir } from "../../../helpers/cli-test-utils";
+import {
+  PROJECT_HEADER_REVISION_CHOICES,
+  RECIPES_ENTRY,
+  TO_PDF_ENTRY,
+} from "../codex-authoring-fixtures";
+
+const projectProgressFixture = fileURLToPath(
+  new URL("../fixtures/project-progress.ts", import.meta.url),
+);
 
 function entry(artifact: "profile" | "project-bundle") {
   return [
@@ -375,19 +386,7 @@ describe("Interactive Codex page-information candidate lifecycle", () => {
     const result = runInteractiveHarness({
       mode: "run",
       markdownPdfMocks: true,
-      selectQueue: [
-        ...entry("project-bundle"),
-        "edit",
-        "repeating",
-        "continue",
-        "continue",
-        "change-setup",
-        "page-information",
-        "repeating",
-        "continue",
-        "continue",
-        "cancel",
-      ],
+      selectQueue: [...RECIPES_ENTRY, "project-bundle", ...PROJECT_HEADER_REVISION_CHOICES],
       inputQueue: ["First title", "", "Revised title"],
       checkboxQueue: [["top-left"], ["top-left"]],
       confirmQueue: [true, false, true],
@@ -405,6 +404,31 @@ describe("Interactive Codex page-information candidate lifecycle", () => {
     });
     expect(result.markdownPdfCodexBindCalls).toEqual([]);
   });
+
+  test.each(["direct", "piped", "deterministic", "fallback", "revision"] as const)(
+    "checks real Project presenter boundaries with synthetic replies (%s)",
+    async (mode) => {
+      await withTempFixtureDir(`md-pdf-project-progress-${mode}`, async (cwd) => {
+        const child = startFixtureProcess({
+          executable: process.execPath,
+          args: [projectProgressFixture, mode, cwd],
+          env: { ...process.env, TERM: "xterm-256color" },
+          cwd,
+          timeoutMs: 10_000,
+          graceMs: 250,
+          cleanupMs: 1_500,
+        });
+        child.child.stdin.end();
+        const result = await child.completion;
+        expect(result.stopped).toBe(true);
+        expect(result.stderr).toBe("");
+        expect(result.ok).toBe(true);
+        const count = mode === "revision" ? 2 : mode === "deterministic" ? 0 : 1;
+        expect(JSON.parse(result.stdout)).toEqual({ profileCalls: count, templateCalls: count });
+      });
+    },
+    15_000,
+  );
 
   test("changing the page-number position prepares a replacement candidate", () => {
     const result = runInteractiveHarness({

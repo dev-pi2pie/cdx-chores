@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Profile Helper"
 created-date: 2026-06-16
-modified-date: 2026-11-23
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -145,6 +145,8 @@ cdx-chores md pdf-profile codex ./report.md \
 ```
 
 Dry-run still validates the recommendation path. It does not write the profile or diagnostic report.
+
+On an eligible stderr TTY, a Codex request still active at 250 ms shows a Braille wait before the request outcome. A fast request can show only the outcome. A deterministic decision that skips Codex opens no wait. Redirected stderr keeps the plain request stage line.
 
 When `--output` is omitted, the helper generates a profile path with a stable profile UID. With an input file, the generated profile is written next to the input. Without an input file, it is written in the current working directory.
 

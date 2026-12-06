@@ -230,7 +230,7 @@ describe("rename legacy Codex timeout compatibility", () => {
     await harness.parse(["rename", "file", "sample.md", "--codex-docs-timeout-ms", "30000"]);
 
     expect(harness.stderr.text).toStartWith(
-      "\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m legacy Codex timeout option is deprecated.\n",
+      "\u001b[4mWarning:\u001b[24m legacy Codex timeout option is deprecated.\n",
     );
     expect(harness.stderr.text.replace(ANSI_PATTERN, "")).toBe(
       [

@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-12-02
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -107,7 +107,7 @@ cdx-chores codex-bench --prompt-file ./task.txt --runs 1 \
 
 If the prompt file is unreadable or invalid, the CLI exits with status 2 before the benchmark starts. It writes an error to stderr and leaves stdout empty.
 
-Terminal stderr shows a temporary status that clears as the run finishes. Redirected stderr carries diagnostics only in JSON mode. In human mode, stderr also carries the startup workload and, in detailed mode with usage enabled, per-request token totals. Use the global `--no-color` option or set `NO_COLOR` for plain terminal output.
+Terminal stderr shows trial position and elapsed time as soon as a trial starts. While waiting for output, Braille appears after 250 ms where the row fits. The first matching text removes the glyph and changes the status to `Streaming` where there is room. Narrow terminals prioritize the count and elapsed time. The row clears before the report, including JSON. Redirected stderr carries diagnostics only in JSON mode. In human mode, stderr also carries the startup workload and, in detailed mode with usage enabled, per-request token totals. `--no-color` and `NO_COLOR` disable color styling and keep terminal progress active.
 
 JSON request fields use `null` for inherited selections.
 

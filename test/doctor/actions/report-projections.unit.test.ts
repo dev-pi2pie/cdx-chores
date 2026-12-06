@@ -326,6 +326,44 @@ Run \`cdx-chores doctor --details\` for versions and capability evidence.
     tty.expectNoStderr();
     expect(stripAnsi(tty.stdout.text)).toBe(redirected.stdout.text);
     expect(tty.stdout.text).not.toBe(redirected.stdout.text);
+    expect(tty.stdout.text).toContain("\u001b[1mAffects:\u001b[22m");
+  });
+
+  test("uses Light and unknown-background styles while keeping Doctor values in the terminal foreground", async () => {
+    for (const source of ["explicit", "detected", "fallback"] as const) {
+      const light = source !== "fallback";
+      const fixture = createDoctorFixture({
+        commands: {
+          pandoc: { ...DOCTOR_FIXTURE_COMMANDS.pandoc, available: false, version: null },
+        },
+        query: {
+          ...DOCTOR_FIXTURE_QUERY,
+          sqlite: { installed: false, loaded: false, loadable: false, installable: null },
+        },
+      });
+      const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+      runtime.colorTheme = source === "explicit" ? "light" : "auto";
+      if (source === "detected") {
+        runtime.preparePalette = async (stream) => {
+          expect(stream).toBe(runtime.stdout);
+          runtime.palette = { theme: "light", origin: "detected" };
+        };
+      }
+      Object.assign(runtime.stdout, { isTTY: true });
+      await actionDoctor(runtime, { details: true, inspectors: fixture.inspectors });
+
+      expect(stdout.text).toContain("\u001b[1mNode.js:\u001b[22m v");
+      expect(stdout.text).toContain("available (8.0.1)");
+      expect(stdout.text).toContain(
+        light ? "\u001b[1m\u001b[30mmissing\u001b[39m\u001b[22m" : "\u001b[1mmissing\u001b[22m",
+      );
+      expect(stdout.text).toContain(
+        light
+          ? "installability=\u001b[4m\u001b[30munknown\u001b[39m\u001b[24m"
+          : "installability=\u001b[4munknown\u001b[24m",
+      );
+      expect(stdout.text).not.toContain("\u001b[37m");
+    }
   });
 
   test.each([

@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Project Helper"
 created-date: 2026-07-05
-modified-date: 2026-11-23
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -166,6 +166,8 @@ Language-specific hints do not annotate or classify the input Markdown. See [Pro
 Recipe flags such as `--preset`, `--page-size`, `--orientation`, `--margin*`, `--toc`, `--toc-depth`, and `--toc-page-break` are not part of the project Codex helper surface. Use direct profile/init flows or the final `md to-pdf` render command for exact recipe controls. The saved Project `style.css` also declares its prepared `@page` size and margins after Profile-derived CSS. A later render flag alone does not change that final page shape; edit or regenerate the stylesheet for a different layout and inspect the PDF.
 
 ## Preview And Diagnostics
+
+When Project runs consecutive Profile and Template requests, the TTY wait on stderr keeps the first request's 250 ms deadline as the label changes to Template. The presenter clears the wait before one overall outcome line and the summary follows on stdout. Redirected stderr keeps the plain stage line for each request that runs.
 
 Use `--dry-run` to preview project signal collection, phase decisions, synthesis, validation, and planned paths without writing project bundle files:
 

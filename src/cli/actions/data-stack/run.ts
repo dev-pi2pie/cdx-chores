@@ -71,6 +71,7 @@ export async function actionDataStack(
     sources: sourcePaths,
   });
   if (options.unionByName === true) {
+    await runtime.preparePalette?.(runtime.stderr);
     renderDataStackUnionByNameAliasWarning(runtime);
   }
 

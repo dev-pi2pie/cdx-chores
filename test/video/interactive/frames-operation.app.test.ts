@@ -86,6 +86,48 @@ test("Escape holds ownership through a late successful acknowledgement and suppr
   expect(streams.output.listenerCount("resize")).toBe(0);
 });
 
+test("Ctrl+C shows static stopping and releases input only after work settles", async () => {
+  const streams = io();
+  let output = "";
+  streams.output.on("data", (chunk) => (output += String(chunk)));
+  const aborted = Promise.withResolvers<void>();
+  const settle = Promise.withResolvers<string>();
+  const task = runFrameWork(
+    { ...streams, colorEnabled: false },
+    "Scanning",
+    (signal, presenter) => {
+      signal.addEventListener(
+        "abort",
+        () => {
+          presenter.update({ phase: "scanning", inspected: 999 });
+          aborted.resolve();
+        },
+        { once: true },
+      );
+      return settle.promise;
+    },
+  );
+  expect(output).toContain("⠋ Scanning");
+  expect(output).toContain("Esc Cancel | Ctrl+C Exit");
+  streams.actualInput.write("\x03");
+  await aborted.promise;
+  expect(streams.actualInput.isRaw).toBe(true);
+  expect(output).not.toContain("999");
+  const stopped = output.slice(output.indexOf("Stopping"));
+  expect(stopped).toContain("Stopping\n");
+  expect(stopped).not.toMatch(/[\u2800-\u28ff]/u);
+
+  settle.resolve("late result");
+  await expect(task).rejects.toMatchObject({ code: "PROCESS_CANCELLED", exitCode: 130 });
+  expect(streams.actualInput.isRaw).toBe(false);
+  expect(streams.actualInput.listenerCount("keypress")).toBe(0);
+  expect(streams.output.listenerCount("resize")).toBe(0);
+  streams.output.write("Next prompt\n");
+  const handoff = output;
+  streams.output.emit("resize");
+  expect(output).toBe(handoff);
+});
+
 test("redirected Interactive progress uses plain stderr while the prompt keeps stdout", async () => {
   const streams = io();
   const progressOutput = new PassThrough();
@@ -96,8 +138,7 @@ test("redirected Interactive progress uses plain stderr while the prompt keeps s
   expect(
     await runFrameWork({ ...streams, progressOutput }, "Inspecting video", async () => "ready"),
   ).toBe("ready");
-  expect(progress).toContain("Inspecting video | Elapsed");
-  expect(progress).not.toContain("\x1b");
+  expect(progress).toBe("Inspecting video | Elapsed 00:00\n");
   expect(prompts).not.toContain("Inspecting video");
   expect(streams.actualInput.isRaw).toBe(false);
   expect(streams.actualInput.listenerCount("keypress")).toBe(0);

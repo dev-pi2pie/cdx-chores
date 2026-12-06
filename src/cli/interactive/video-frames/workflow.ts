@@ -66,6 +66,7 @@ export async function handleVideoFramesInteractive(
       signal,
       simple: pathContext.runtimeConfig.mode === "simple",
       colorEnabled: runtime.colorEnabled,
+      palette: runtime.palette,
     };
     try {
       sourceLoop: for (;;) {

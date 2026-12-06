@@ -8,9 +8,13 @@ import { getCliColors } from "../colors";
 import { safeTerminalText } from "../terminal-text";
 import { getDisplayWidth, truncateToDisplayWidth } from "../text-display-width";
 import { createReflowingTerminalBlock } from "../tui/reflowing-block";
+import { BRAILLE_WAITING_FRAMES } from "../tui/waiting-indicator";
 import type { CliRuntime } from "../types";
 import { benchmarkSpeedLabel, benchmarkTrialLabel, formatBenchmarkTokenCount } from "./render";
 import { benchmarkTrialTokenUsage, createTokenUsageAccumulator } from "./usage";
+
+const DRAW_INTERVAL_MS = 100;
+const BRAILLE_DELAY_MS = 250;
 
 function formatReportedTotal(count: number | null | undefined, partial: boolean): string {
   const value = formatBenchmarkTokenCount(count);
@@ -56,20 +60,31 @@ export function createBenchmarkProgress(
         ? "Inherited speed"
         : `${benchmarkSpeedLabel(selection.requestedSpeed)} requested`;
     const trial = benchmarkTrialLabel(selection, workload.runs);
+    const elapsed = Math.max(0, now() - since);
+    const waitingFrame =
+      !streaming && elapsed >= BRAILLE_DELAY_MS
+        ? BRAILLE_WAITING_FRAMES[
+            Math.floor((elapsed - BRAILLE_DELAY_MS) / DRAW_INTERVAL_MS) %
+              BRAILLE_WAITING_FRAMES.length
+          ]
+        : undefined;
     const phase = streaming ? "Streaming" : "Waiting for text";
-    const seconds = `${(Math.max(0, now() - since) / 1_000).toFixed(1)} s`;
-    const essential = `${prefix} ${phase} · ${seconds}`;
+    const animatedPhase = waitingFrame ? `${phase} ${waitingFrame}` : phase;
+    const seconds = `${(elapsed / 1_000).toFixed(1)} s`;
     const compact = `${prefix} ${streaming ? "Streaming" : "Waiting"} ${seconds}`;
+    const countAndTime = `${prefix} ${seconds}`;
     const choices = [
-      `${prefix} ${model} · ${speed} · ${trial} · ${phase} · ${seconds} elapsed`,
-      `${prefix} ${model} · ${speed} · ${phase} · ${seconds}`,
-      `${prefix} ${model} · ${phase} · ${seconds}`,
-      essential,
+      `${prefix} ${model} · ${speed} · ${trial} · ${animatedPhase} · ${seconds} elapsed`,
+      `${prefix} ${model} · ${speed} · ${animatedPhase} · ${seconds}`,
+      `${prefix} ${model} · ${animatedPhase} · ${seconds}`,
+      `${prefix} ${animatedPhase} · ${seconds}`,
+      ...(waitingFrame ? [`${prefix} Waiting ${waitingFrame} ${seconds}`] : []),
       compact,
+      countAndTime,
     ];
     const line =
       choices.find((choice) => getDisplayWidth(choice) <= width) ??
-      truncateToDisplayWidth(compact, width);
+      truncateToDisplayWidth(countAndTime, width);
     if (force || line !== previousLine) frame.render([line], colors.cyan(line));
     previousLine = line;
   }
@@ -81,7 +96,7 @@ export function createBenchmarkProgress(
   }
 
   const resize = () => draw(true);
-  const timer = tty ? setInterval(draw, 100) : undefined;
+  const timer = tty ? setInterval(draw, DRAW_INTERVAL_MS) : undefined;
   timer?.unref();
   if (tty) stream.on("resize", resize);
 

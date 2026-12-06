@@ -1,8 +1,12 @@
 import { emitKeypressEvents } from "node:readline";
+import figures from "@inquirer/figures";
 import { select } from "@inquirer/prompts";
 import type { Context as InquirerPromptContext } from "@inquirer/type";
 
+import { getCliColors, getCliPalette, getCliPaletteAccent } from "../colors";
+import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { createKeypressParser } from "../tui";
+import type { CliRuntime } from "../types";
 
 type MenuChoice<Value extends string> = {
   name: string;
@@ -13,12 +17,16 @@ type MenuChoice<Value extends string> = {
 type SelectPromptContext = InquirerPromptContext;
 const keypressEventReadyInputs = new WeakSet<NodeJS.ReadStream>();
 
+export type MenuPresentation = Pick<CliRuntime, "colorEnabled" | "colorTheme" | "palette">;
+
 export interface SelectInteractiveMenuChoiceOptions<Value extends string> {
   message: string;
   choices: readonly MenuChoice<Value>[];
   exitValue: Value;
   input: NodeJS.ReadStream;
   output: NodeJS.WritableStream;
+  presentation?: MenuPresentation;
+  preserveQueuedInput?: boolean;
   selectImpl?: (
     options: {
       message: string;
@@ -26,6 +34,26 @@ export interface SelectInteractiveMenuChoiceOptions<Value extends string> {
     },
     context?: SelectPromptContext,
   ) => Promise<Value>;
+}
+
+function getMenuTheme(runtime: MenuPresentation, output: NodeJS.WritableStream) {
+  const colors = getCliColors(runtime, output);
+  const accent = getCliPaletteAccent(getCliPalette(runtime), colors);
+  return {
+    prefix: { idle: accent("?"), done: accent(figures.tick) },
+    style: {
+      answer: accent,
+      description: accent,
+      disabled: colors.dim,
+      error: (text: string) => styleCliDiagnosticLabel(runtime, output, "error", `> ${text}`),
+      highlight: accent,
+      keysHelpTip: (keys: [string, string][]) =>
+        keys
+          .map(([key, action]) => `${colors.bold(key)} ${colors.dim(action)}`)
+          .join(colors.dim(" • ")),
+      message: colors.bold,
+    },
+  };
 }
 
 function isAbortPromptError(error: unknown): boolean {
@@ -51,8 +79,10 @@ export async function selectInteractiveMenuChoice<Value extends string>(
       controller.abort();
     },
   });
+  const theme = options.presentation && getMenuTheme(options.presentation, options.output);
   const selectImpl =
-    options.selectImpl ?? ((promptOptions, context) => select<Value>(promptOptions, context));
+    options.selectImpl ??
+    ((promptOptions, context) => select<Value>({ ...promptOptions, theme }, context));
   const input = options.input;
   let abortedByExitKey = false;
 
@@ -70,8 +100,9 @@ export async function selectInteractiveMenuChoice<Value extends string>(
 
   input.on("keypress", keypressHandler);
 
+  let resumeInput: NodeJS.Immediate | undefined;
   try {
-    return await selectImpl(
+    const answer = selectImpl(
       {
         message: options.message,
         choices: options.choices,
@@ -82,12 +113,20 @@ export async function selectInteractiveMenuChoice<Value extends string>(
         signal: controller.signal,
       },
     );
+    if (options.preserveQueuedInput && !options.selectImpl && input.isTTY) {
+      // Inquirer installs the first TTY prompt's navigation handlers on the next
+      // immediate. Leave invocation typeahead queued until those handlers exist.
+      input.pause();
+      resumeInput = setImmediate(() => input.resume());
+    }
+    return await answer;
   } catch (error) {
     if (abortedByExitKey && isAbortPromptError(error)) {
       return options.exitValue;
     }
     throw error;
   } finally {
+    if (resumeInput) clearImmediate(resumeInput);
     input.off("keypress", keypressHandler);
     keyParser.dispose();
   }

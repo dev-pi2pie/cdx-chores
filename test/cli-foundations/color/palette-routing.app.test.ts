@@ -1,0 +1,200 @@
+import { expect, spyOn, test } from "bun:test";
+import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+
+import { runCli as runCliInProcess } from "../../../src/command";
+import * as collector from "../../../src/cli/terminal-theme/collect";
+import {
+  createCapturedRuntime,
+  REPO_ROOT,
+  runCli,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
+
+async function runWithLightReader(
+  args: string[],
+  options: { cwd?: string; stdoutTty?: boolean; stderrTty?: boolean } = {},
+) {
+  const lookup = spyOn(collector, "collectTerminalTheme").mockResolvedValue({
+    theme: "light",
+    source: "test reader",
+  });
+  const noColor = process.env.NO_COLOR;
+  const exitCode = process.exitCode;
+  try {
+    delete process.env.NO_COLOR;
+    const { runtime, stdout, stderr } = createCapturedRuntime({ cwd: options.cwd });
+    Object.assign(stdout, { isTTY: options.stdoutTty ?? true, getColorDepth: () => 24 });
+    Object.assign(stderr, { isTTY: options.stderrTty ?? true });
+    await runCliInProcess(["node", "cdx-chores", ...args], runtime);
+    return { calls: lookup.mock.calls.length, stdout: stdout.text, stderr: stderr.text };
+  } finally {
+    lookup.mockRestore();
+    process.exitCode = exitCode ?? 0;
+    if (noColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = noColor;
+  }
+}
+
+test("plain conversion on a terminal skips the reader", async () => {
+  await withTempFixtureDir("palette-routing", async (cwd) => {
+    await Bun.write(join(cwd, "sample.csv"), "name\nhello\n");
+    const result = await runWithLightReader(["data", "csv-to-json", "-i", "sample.csv"], { cwd });
+    expect(result).toEqual({ calls: 0, stdout: "Wrote JSON: sample.json\nRows: 1\n", stderr: "" });
+    expect(await Bun.file(join(cwd, "sample.json")).json()).toEqual([{ name: "hello" }]);
+  });
+});
+
+test("plain stdout can coexist with a palette-sensitive stderr diagnostic", async () => {
+  const invalid = await runWithLightReader(["data", "csv-to-json"], { stdoutTty: false });
+  expect(invalid.calls).toBe(1);
+  expect(invalid.stdout).toBe("");
+  expect(invalid.stderr).toContain("\u001b[30merror:");
+  await withTempFixtureDir("palette-rename", async (cwd) => {
+    await Bun.write(join(cwd, "sample.csv"), "name\nhello\n");
+    const rename = ["rename", "file", "sample.csv", "--dry-run"];
+    const options = { cwd, stdoutTty: false };
+    expect((await runWithLightReader(rename, options)).calls).toBe(0);
+    const warning = await runWithLightReader(
+      [...rename, "--codex-images-timeout-ms", "15000"],
+      options,
+    );
+    expect(warning.calls).toBe(1);
+    expect(warning.stderr).toContain("\u001b[30mWarning:");
+    expect(warning.stdout).toContain("Dry run only.");
+    expect(warning.stdout).toBe(stripVTControlCharacters(warning.stdout));
+  });
+});
+
+test("only an automatic styled version badge needs a reader", async () => {
+  const badge = await runWithLightReader(["--version"]);
+  expect(badge.calls).toBe(1);
+  expect(badge.stdout).toContain("\u001b[48;2;244;248;252m");
+  expect((await runWithLightReader(["--version"], { stdoutTty: false })).calls).toBe(0);
+  expect((await runWithLightReader(["--version", "--no-color"])).calls).toBe(0);
+  expect((await runWithLightReader(["--version", "--color-theme=dark"])).calls).toBe(0);
+});
+
+test("redirected Doctor inspection still uses the reader with an explicit palette", async () => {
+  const doctor = await runWithLightReader(
+    ["--color-theme=dark", "doctor", "--terminal-theme", "--json"],
+    { stdoutTty: false, stderrTty: false },
+  );
+  expect(doctor.calls).toBe(1);
+  expect(JSON.parse(doctor.stdout)).toMatchObject({
+    theme: "light",
+    source: "test reader",
+    palette: { theme: "dark", origin: "explicit" },
+  });
+});
+
+test("global theme validation applies before the menu and version fast path", () => {
+  for (const args of [["--color-theme=sepia"], ["--version", "--color-theme"]]) {
+    const result = runCli(args);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toStartWith("error: option '--color-theme <theme>'");
+    expect(result.stderr).toContain("Usage:");
+  }
+  expect(runCli(["--help"]).stdout).toContain("--color-theme <theme>");
+});
+
+function runRenameWithRecorder(args: string[]) {
+  return Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "-e",
+      `
+      import { mock } from "bun:test";
+      const actions = await import("./src/cli/actions/index.ts");
+      mock.module("./src/cli/actions/index.ts", () => ({
+        ...actions,
+        actionRenameFile: async (_runtime, options) => console.log(JSON.stringify(options)),
+      }));
+      const { runCli } = await import("./src/command.ts");
+      await runCli(["node", "cdx-chores", "rename", "file", "sample.txt", "--prefix",
+        ...${JSON.stringify(args)}]);
+      `,
+    ],
+    cwd: REPO_ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+}
+
+test("preserves a flag-shaped rename prefix and still passes dry-run to the action", () => {
+  const result = runRenameWithRecorder(["--color-theme=light", "--dry-run"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr.toString()).toBe("");
+  expect(JSON.parse(result.stdout.toString())).toMatchObject({
+    prefix: "--color-theme=light",
+    dryRun: true,
+  });
+});
+
+test("a version request in the rename prefix position still exits without invoking the action", () => {
+  const result = runRenameWithRecorder(["--version"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr.toString()).toBe("");
+  expect(result.stdout.toString()).toMatch(/^ cdx-chores ver\./u);
+});
+
+test("an existing global flag still leaves a missing required rename prefix invalid", () => {
+  const result = runRenameWithRecorder(["--no-color"]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.toString()).toBe("");
+  expect(result.stderr.toString()).toContain("option '--prefix <value>' argument missing");
+});
+
+test("an empty injected argv still follows the no-argument non-TTY route", () => {
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, "-e", 'import { runCli } from "./src/command.ts"; await runCli([]);'],
+    cwd: REPO_ROOT,
+    stdin: "ignore",
+    stderr: "pipe",
+  });
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.toString()).toContain("interactive mode requires a TTY");
+});
+
+test("both version badges preserve plain text and honor per-stream eligibility", async () => {
+  const original = process.env.NO_COLOR;
+  try {
+    delete process.env.NO_COLOR;
+    const render = async (args: string[], tty = true, depth = 24) => {
+      const { runtime, stdout, stderr } = createCapturedRuntime();
+      Object.assign(runtime.stdout, { isTTY: tty, getColorDepth: () => depth });
+      Object.assign(runtime.stderr, { isTTY: true });
+      await runCliInProcess(["node", "cdx-chores", ...args], runtime);
+      expect(stderr.text).toBe("");
+      return stdout.text;
+    };
+    const light = await render(["--version", "--color-theme", "light"]);
+    const dark = await render(["--version", "--color-theme=dark"]);
+    const plain = await render(["--version", "--color-theme=light"], false);
+    expect(light).toContain("\u001b[48;2;244;248;252m");
+    expect(light).toContain("\u001b[1mcdx-chores");
+    expect(light).toContain("\u001b[38;2;0;90;156m");
+    expect(light).toContain("\u001b[1m\u001b[3mver.");
+    expect(light).not.toContain("\u001b[30m");
+    expect(light).not.toContain("\u001b[107m");
+    const indexed = await render(["--version", "--color-theme=light"], true, 8);
+    expect(indexed).toContain("\u001b[48;5;255m");
+    expect(indexed).toContain("\u001b[38;5;25m");
+    const limited = await render(["--version", "--color-theme=light"], true, 4);
+    expect(limited).toContain("\u001b[7m");
+    expect(stripVTControlCharacters(indexed)).toBe(plain);
+    expect(stripVTControlCharacters(limited)).toBe(plain);
+    expect(dark).toContain("\u001b[40m");
+    expect(dark).toContain("\u001b[97mcdx-chores");
+    expect(dark).toContain("\u001b[96mver.");
+    expect(stripVTControlCharacters(light)).toBe(plain);
+    expect(stripVTControlCharacters(dark)).toBe(plain);
+    expect(await render(["--version", "--color-theme=light", "--no-color"])).toBe(plain);
+    process.env.NO_COLOR = "";
+    expect(await render(["--version", "--color-theme=light"])).toBe(plain);
+  } finally {
+    if (original === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = original;
+  }
+});

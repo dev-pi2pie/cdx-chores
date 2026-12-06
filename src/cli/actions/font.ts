@@ -6,10 +6,9 @@ import {
 } from "../../fonts";
 import { inspectFontFaces, matchesFontFamily, uniqueFontFaces } from "../../fonts/matching";
 import { getCliColors } from "../colors";
-import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { CliError } from "../errors";
 import type { CliRuntime } from "../types";
-import { fontDiscoveryInfo, printFontDebugAttempts } from "./font-common";
+import { fontDiscoveryInfo, printDiscoveryWarnings, printFontDebugAttempts } from "./font-common";
 import { printLine } from "./shared";
 
 export interface FontListOptions {
@@ -179,14 +178,7 @@ export async function actionFontList(
   if (options.debug) {
     printFontDebugAttempts(runtime, discovery);
   }
-  if (discovery.warnings.length > 0) {
-    for (const warning of discovery.warnings) {
-      printLine(
-        runtime.stderr,
-        `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} ${warning}`,
-      );
-    }
-  }
+  await printDiscoveryWarnings(runtime, discovery.warnings);
   if (faces.length === 0) {
     printLine(runtime.stdout, "No fonts matched.");
     return;
@@ -276,14 +268,7 @@ export async function actionFontInspect(
   if (options.debug) {
     printFontDebugAttempts(runtime, discovery);
   }
-  if (discovery.warnings.length > 0) {
-    for (const warning of discovery.warnings) {
-      printLine(
-        runtime.stderr,
-        `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} ${warning}`,
-      );
-    }
-  }
+  await printDiscoveryWarnings(runtime, discovery.warnings);
 
   printLine(runtime.stdout, "");
   if (matches.length === 0) {

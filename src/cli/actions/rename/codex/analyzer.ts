@@ -203,14 +203,20 @@ async function runRenameTitleAnalyzer(
       runtime,
       analyzer.progressLabelForCount(selection.eligiblePaths.length),
     );
-    const result = await analyzer.suggestTitles({
-      paths: selection.eligiblePaths,
-      workingDirectory: runtime.cwd,
-      codexExecution: options.codexExecution,
-      timeoutMs: options.timeoutMs,
-      retries: options.retries,
-      batchSize: options.batchSize,
-    });
+    let result;
+    try {
+      result = await analyzer.suggestTitles({
+        paths: selection.eligiblePaths,
+        workingDirectory: runtime.cwd,
+        codexExecution: options.codexExecution,
+        timeoutMs: options.timeoutMs,
+        retries: options.retries,
+        batchSize: options.batchSize,
+      });
+    } catch (error) {
+      progress.stop("error");
+      throw error;
+    }
     progress.stop(result.errorMessage ? "fallback" : "done");
     errorMessage = result.errorMessage ?? null;
 

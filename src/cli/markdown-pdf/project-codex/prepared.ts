@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { assertNonEmpty } from "../../actions/shared";
 import {
   createCodexProgressSession,
+  createDirectCodexProgressPresenter,
   type DirectCodexProgressStatus,
 } from "../../actions/codex-progress";
 import { CliError } from "../../errors";
@@ -317,9 +318,9 @@ export async function prepareMdPdfProjectCodex(
     signalMode: signals.modes.project,
     writeMode: initialWriteMode({ signals, state }),
   });
-  const progressSession = options.codexProgressPresenter
-    ? createCodexProgressSession(options.codexProgressPresenter)
-    : undefined;
+  const progressSession = createCodexProgressSession(
+    options.codexProgressPresenter ?? createDirectCodexProgressPresenter(runtime.stderr),
+  );
   let progressStatus: DirectCodexProgressStatus = "error";
   let modelCallAttempted = false;
   try {
@@ -397,7 +398,7 @@ export async function prepareMdPdfProjectCodex(
       slotResolution: options.internalPageInformationSlotResolution,
     };
   } finally {
-    progressSession?.stop(progressStatus);
+    progressSession.stop(progressStatus);
   }
 }
 

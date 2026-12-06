@@ -145,21 +145,20 @@ export async function runCodexHeaderSuggestionFlow(options: {
   const artifactPath = options.writeHeaderMapping?.trim()
     ? resolveFromCwd(options.runtime, options.writeHeaderMapping.trim())
     : join(options.runtime.cwd, generateDataHeaderMappingFileName());
-  const status = createInteractiveAnalyzerStatus(
-    options.runtime.stdout,
-    options.runtime.colorEnabled,
-  );
+  await options.runtime.preparePalette?.(options.runtime.stdout);
+  const status = createInteractiveAnalyzerStatus(options.runtime);
   let suggestionResult;
   try {
     status.start("Inspecting shaped source");
     const introspection = await options.collectIntrospection();
-    status.wait("Waiting for Codex header suggestions");
-    suggestionResult = await suggestDataHeaderMappingsWithCodex({
-      format: options.format,
-      introspection,
-      runner: options.headerSuggestionRunner,
-      workingDirectory: options.runtime.cwd,
-    });
+    suggestionResult = await status.wait("Waiting for Codex header suggestions", () =>
+      suggestDataHeaderMappingsWithCodex({
+        format: options.format,
+        introspection,
+        runner: options.headerSuggestionRunner,
+        workingDirectory: options.runtime.cwd,
+      }),
+    );
   } finally {
     status.stop();
   }

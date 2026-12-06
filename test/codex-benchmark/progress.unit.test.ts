@@ -7,7 +7,7 @@ import { createReflowingTerminalBlock } from "../../src/cli/tui/reflowing-block"
 import { createCapturedRuntime } from "../helpers/cli-test-utils";
 
 test.each([false, true])(
-  "resize during a streaming pause reflows the line (transient=%s)",
+  "keeps trial counts and time through waiting, streaming, and resize (transient=%s)",
   (transient) => {
     const { runtime, stdout } = createCapturedRuntime({ colorEnabled: false });
     const chunks: string[] = [];
@@ -24,24 +24,41 @@ test.each([false, true])(
     let elapsed = 0;
     const progress = createBenchmarkProgress(
       runtime,
-      { models: ["fixture-模型"], speeds: ["fast"], runs: 3 },
+      { models: ["fixture-model"], speeds: ["fast"], runs: 3 },
       { transient, now: () => elapsed },
     );
     try {
       expect(chunks.join("")).toBe(
         transient ? "" : "1 combination · 3 measured trials + 1 warm-up\n",
       );
-      progress.start({
-        model: "fixture-模型",
-        requestedSpeed: "fast",
+      const selection = {
+        model: "fixture-model",
+        requestedSpeed: "fast" as const,
         provider: null,
         reasoningEffort: null,
         warmup: true,
         round: 0,
-      });
+      };
+      progress.start(selection);
+      expect(chunks.at(-1)).toContain("[1/4]");
       expect(chunks.at(-1)).toContain("Fast requested · Warm-up · Waiting for text");
+      expect(chunks.at(-1)).toContain("0.0 s");
+      elapsed = 249;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
+      elapsed = 250;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toContain("Waiting for text ⠋");
+      elapsed = 360;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toContain("Waiting for text ⠙");
+      stderr.columns = 14;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toBe("[1/4] 0.4 s");
+      stderr.columns = 110;
       progress.firstText();
       expect(chunks.at(-1)).toContain("Streaming");
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
 
       const beforeResize = chunks.length;
       elapsed = 2_500;
@@ -55,8 +72,13 @@ test.each([false, true])(
       stderr.columns = 110;
       stderr.emit("resize");
       expect(chunks.at(-1)).toBe(
-        "[1/4] fixture-模型 · Fast requested · Warm-up · Streaming · 2.5 s elapsed",
+        "\r[1/4] fixture-model · Fast requested · Warm-up · Streaming · 2.5 s elapsed\x1b[K",
       );
+      progress.start({ ...selection, warmup: false, round: 1 });
+      expect(chunks.at(-1)).toBe(
+        "\r[2/4] fixture-model · Fast requested · Trial 1/3 · Waiting for text · 0.0 s elapsed\x1b[K",
+      );
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
       expect(stdout.text).toBe("");
     } finally {
       progress.stop();
@@ -73,8 +95,9 @@ test("clears each row when wide characters move to the next row after a shrink",
   const { stdout } = createCapturedRuntime();
   const terminal = Object.assign(stdout, { columns: 12 }) as unknown as NodeJS.WriteStream;
   const frame = createReflowingTerminalBlock(terminal);
-  frame.render(["aa模型"], "aa模型");
+  frame.render(["aaＡＢ"], "aaＡＢ");
+  // At three columns, aa leaves one cell, so each two-cell letter wraps to its own row.
   terminal.columns = 3;
   frame.clear();
-  expect(stdout.text).toBe("aa模型\r\x1b[2A\x1b[2K\x1b[1B\r\x1b[2K\x1b[1B\r\x1b[2K\r\x1b[2A");
+  expect(stdout.text).toBe("aaＡＢ\r\x1b[2A\x1b[2K\x1b[1B\r\x1b[2K\x1b[1B\r\x1b[2K\r\x1b[2A");
 });

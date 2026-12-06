@@ -71,6 +71,8 @@ export async function promptRenamePatternConfig(options: {
           runtimeConfig: options.pathPromptContext.runtimeConfig,
           stdin: options.pathPromptContext.stdin,
           stdout: options.pathPromptContext.stdout,
+          colorEnabled: options.pathPromptContext.colorEnabled,
+          palette: options.pathPromptContext.palette,
           validate: (value) => (value.trim() ? true : "Required"),
         })
       : undefined;

@@ -63,7 +63,7 @@ export async function promptCleanupSettingsFromSuggestion(
   analysisReportPath?: string;
 }> {
   const codexExecution = resolveCodexExecution(options.codexExecution);
-  const status = createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled);
+  const status = createInteractiveAnalyzerStatus(runtime);
 
   try {
     printLine(runtime.stdout, `Analyzer families selected: ${options.analyzerFamilies.join(", ")}`);
@@ -102,14 +102,14 @@ export async function promptCleanupSettingsFromSuggestion(
       return {};
     }
 
-    status.wait("Waiting for Codex cleanup suggestions...");
-    const result = await suggestRenameCleanupWithCodex({
-      evidence,
-      timeoutMs: options.timeoutMs,
-      codexExecution,
-      workingDirectory: runtime.cwd,
-    });
-    status.stop();
+    const result = await status.wait("Waiting for Codex cleanup suggestions...", () =>
+      suggestRenameCleanupWithCodex({
+        evidence,
+        timeoutMs: options.timeoutMs,
+        codexExecution,
+        workingDirectory: runtime.cwd,
+      }),
+    );
 
     if (!result.suggestion) {
       if (result.errorMessage) {

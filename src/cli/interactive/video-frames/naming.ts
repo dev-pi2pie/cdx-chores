@@ -189,6 +189,7 @@ export async function promptFrameNaming(
           stdin: io.input,
           stdout: io.output,
           colorEnabled: io.colorEnabled,
+          palette: io.palette,
           signal: io.signal,
           runtimeConfig: {
             ...resolvePathPromptRuntimeConfig(),

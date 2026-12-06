@@ -14,6 +14,7 @@ function createProgram(
   } = {},
 ): {
   parse: (args: string[]) => Promise<unknown>;
+  stdout: { text: string };
   stderr: { text: string };
 } {
   const { runtime, stdout, stderr } = createActionTestRuntime({ colorEnabled: false });
@@ -29,6 +30,7 @@ function createProgram(
   registerCliCommands(program, runtime, options);
   return {
     parse: (args) => program.parseAsync(["node", "test", ...args]),
+    stdout,
     stderr,
   };
 }
@@ -55,6 +57,8 @@ describe("doctor command routing", () => {
   test.each([
     ["--details", "--json"],
     ["--json", "--details"],
+    ["--details", "--terminal-theme"],
+    ["--terminal-theme", "--details"],
   ] as const)("rejects conflicting view flags in order %s then %s", async (first, second) => {
     const fixture = createDoctorFixture();
     let actionCalls = 0;
@@ -73,9 +77,11 @@ describe("doctor command routing", () => {
     }
 
     expect(exitCode).toBe(1);
-    expect(program.stderr.text).toContain(
-      "error: option '--details' cannot be used with option '--json'",
-    );
+    const conflicting =
+      first === "--terminal-theme" || second === "--terminal-theme" ? "--terminal-theme" : "--json";
+    expect(program.stderr.text).toContain("cannot be used with option");
+    expect(program.stderr.text).toContain("--details");
+    expect(program.stderr.text).toContain(conflicting);
     expect(program.stderr.text).toContain("Usage: cdx-chores doctor [options]");
     expect(actionCalls).toBe(0);
     expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });

@@ -9,6 +9,7 @@ import { runInlinePromptSession } from "./inline-session";
 import type { PathPromptRuntimeConfig } from "./path-config";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { resolveCliColorEnabled } from "../colors";
+import type { CliPalette } from "../palette";
 import {
   advanceSiblingPreview,
   acceptSiblingPreview,
@@ -49,6 +50,7 @@ export interface InlinePathPromptOptions {
   initialValue?: string;
   onChange?: (value: string) => void;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   validate: ValidationFn;
   suggestionFilter: SuggestionFilter;
   resolveSuggestions?: (options: ResolvePathSuggestionsOptions) => Promise<PathSuggestion[]>;
@@ -387,7 +389,10 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
         }
         inlineRenderer.clear();
         const label = styleCliDiagnosticLabel(
-          { colorEnabled: options.colorEnabled ?? resolveCliColorEnabled() },
+          {
+            colorEnabled: options.colorEnabled ?? resolveCliColorEnabled(),
+            palette: options.palette,
+          },
           stdout,
           "error",
           "Error:",

@@ -147,6 +147,8 @@ async function suggestProjectTemplateWithCodexProgress(input: {
   codexExecution?: CodexExecutionOptions;
   onModelRequestAttempt?: () => void;
 }): Promise<MarkdownPdfTemplateCodexResult> {
+  const { suggestMarkdownPdfTemplateWithCodex } =
+    await import("../../../adapters/codex/markdown-pdf-template");
   const ownsProgressSession = !input.progressSession;
   const codexProgress =
     input.progressSession ??
@@ -154,8 +156,6 @@ async function suggestProjectTemplateWithCodexProgress(input: {
   codexProgress.begin("Requesting Codex Markdown PDF project template recommendation");
   let codexProgressStatus: DirectCodexProgressStatus = "error";
   try {
-    const { suggestMarkdownPdfTemplateWithCodex } =
-      await import("../../../adapters/codex/markdown-pdf-template");
     const result = input.templateCodexRunner
       ? await suggestMarkdownPdfTemplateWithCodex({
           intent: input.intent,
