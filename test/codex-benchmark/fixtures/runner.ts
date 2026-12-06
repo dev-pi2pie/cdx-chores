@@ -62,6 +62,7 @@ interface Scenario {
   resistantWorker?: boolean;
   resistantLeader?: boolean;
   streamText?: "matching" | "unrelated";
+  holdWarmupText?: boolean;
   threadSettings?: Array<{ serviceTier?: string | null; reasoningEffort?: string | null }>;
 }
 

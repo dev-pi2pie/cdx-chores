@@ -7,7 +7,7 @@ import { createReflowingTerminalBlock } from "../../src/cli/tui/reflowing-block"
 import { createCapturedRuntime } from "../helpers/cli-test-utils";
 
 test.each([false, true])(
-  "resize during a streaming pause reflows the line (transient=%s)",
+  "keeps trial counts and time through waiting, streaming, and resize (transient=%s)",
   (transient) => {
     const { runtime, stdout } = createCapturedRuntime({ colorEnabled: false });
     const chunks: string[] = [];
@@ -31,17 +31,34 @@ test.each([false, true])(
       expect(chunks.join("")).toBe(
         transient ? "" : "1 combination · 3 measured trials + 1 warm-up\n",
       );
-      progress.start({
+      const selection = {
         model: "fixture-模型",
-        requestedSpeed: "fast",
+        requestedSpeed: "fast" as const,
         provider: null,
         reasoningEffort: null,
         warmup: true,
         round: 0,
-      });
+      };
+      progress.start(selection);
+      expect(chunks.at(-1)).toContain("[1/4]");
       expect(chunks.at(-1)).toContain("Fast requested · Warm-up · Waiting for text");
+      expect(chunks.at(-1)).toContain("0.0 s");
+      elapsed = 249;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
+      elapsed = 250;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toContain("Waiting for text ⠋");
+      elapsed = 360;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toContain("Waiting for text ⠙");
+      stderr.columns = 14;
+      stderr.emit("resize");
+      expect(chunks.at(-1)).toBe("[1/4] 0.4 s");
+      stderr.columns = 110;
       progress.firstText();
       expect(chunks.at(-1)).toContain("Streaming");
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
 
       const beforeResize = chunks.length;
       elapsed = 2_500;
@@ -57,6 +74,9 @@ test.each([false, true])(
       expect(chunks.at(-1)).toBe(
         "[1/4] fixture-模型 · Fast requested · Warm-up · Streaming · 2.5 s elapsed",
       );
+      progress.start({ ...selection, warmup: false, round: 1 });
+      expect(chunks.at(-1)).toMatch(/^\[2\/4\].*Waiting for text · 0\.0 s elapsed$/);
+      expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
       expect(stdout.text).toBe("");
     } finally {
       progress.stop();

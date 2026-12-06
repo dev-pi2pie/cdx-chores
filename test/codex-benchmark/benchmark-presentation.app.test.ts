@@ -366,40 +366,93 @@ test("compact keeps partial totals in the report and emits only startup on redir
 });
 
 test("clears transient JSON progress before writing the report with prompt and usage", async () => {
-  await withRunnerFixture({ streamText: "matching" }, async ({ options }) => {
-    const writesPath = join(options.cwd, "cli-writes.jsonl");
-    const preload = await withStderrTtyPreload(options.cwd, writesPath);
-    await writeFile(join(options.cwd, "task.txt"), "Fixture prompt\n");
-    const run = await startCliBenchmark(
-      options,
-      ["--json", "--compact", "--show-token-usage", "--prompt-file", "./task.txt", "--show-prompt"],
-      preload,
-    ).completion;
-    expect(run.ok).toBe(true);
-    const report = JSON.parse(run.stdout);
-    expect(report.run.completedMeasuredTrials).toBe(1);
-    expect(report.tokenUsage).toMatchObject({ totals: { totalTokens: 460 } });
-    expect(report.prompt).toEqual({ source: "file", path: "./task.txt", text: "Fixture prompt\n" });
-    expect(run.stderr).toContain("Waiting for text");
-    expect(run.stderr).toContain("Streaming");
-    expect(run.stderr).not.toContain("private fixture chunk");
-    expect(run.stderr).not.toContain(startup.trim());
-    expect(run.stderr).not.toContain("reported 230 tokens");
+  await withRunnerFixture(
+    { streamText: "matching", holdWarmupText: true },
+    async ({ options, home }) => {
+      const writesPath = join(options.cwd, "cli-writes.jsonl");
+      const preload = await withStderrTtyPreload(options.cwd, writesPath);
+      await writeFile(join(options.cwd, "task.txt"), "Fixture prompt\n");
+      const child = startCliBenchmark(
+        options,
+        [
+          "--json",
+          "--compact",
+          "--show-token-usage",
+          "--prompt-file",
+          "./task.txt",
+          "--show-prompt",
+        ],
+        preload,
+      );
+      async function readWrites() {
+        const text = await readFile(writesPath, "utf8").catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        });
+        return text
+          .split("\n")
+          .slice(0, -1)
+          .map((line) => JSON.parse(line) as { name: string; text: string });
+      }
+      async function waitForWarmup(match: (lines: string[]) => boolean) {
+        const deadline = performance.now() + 2_500;
+        while (performance.now() < deadline) {
+          const lines = (await readWrites())
+            .filter(({ name, text }) => name === "stderr" && text.includes("[1/2]"))
+            .map(({ text }) => text);
+          if (match(lines)) return lines;
+          await Bun.sleep(10);
+        }
+        throw new Error("Timed out observing the expected warm-up progress.");
+      }
 
-    const writes = (await readFile(writesPath, "utf8"))
-      .trimEnd()
-      .split("\n")
-      .map((line) => JSON.parse(line) as { name: string; text: string });
-    const reportWrite = writes.findIndex(({ name }) => name === "stdout");
-    expect(reportWrite).toBeGreaterThan(0);
-    expect(
-      writes
-        .slice(0, reportWrite)
-        .map(({ text }) => text)
-        .join(""),
-    ).toBe(run.stderr);
-    expect(run.stderr.endsWith("\r\x1b[2K\r")).toBe(true);
-  });
+      const braille = /[\u2800-\u28ff]/gu;
+      try {
+        const waiting = await waitForWarmup(
+          (lines) => new Set(lines.flatMap((line) => line.match(braille) ?? [])).size >= 2,
+        );
+        expect(waiting.every((line) => line.includes("Waiting for text"))).toBe(true);
+        await writeFile(join(home, "release-first-text"), "");
+        const streamed = await waitForWarmup(
+          (lines) => lines.filter((line) => line.includes("Streaming")).length >= 2,
+        );
+        const firstText = streamed.findIndex((line) => line.includes("Streaming"));
+        expect(streamed.slice(firstText).join("")).not.toMatch(braille);
+        await writeFile(join(home, "release-streaming-turn"), "");
+      } catch (error) {
+        child.shutdown();
+        await child.completion;
+        throw error;
+      }
+      const run = await child.completion;
+      expect(run.ok).toBe(true);
+      const report = JSON.parse(run.stdout);
+      expect(report.run.completedMeasuredTrials).toBe(1);
+      expect(report.tokenUsage).toMatchObject({ totals: { totalTokens: 460 } });
+      expect(report.prompt).toEqual({
+        source: "file",
+        path: "./task.txt",
+        text: "Fixture prompt\n",
+      });
+      expect(run.stderr).toContain("Waiting for text");
+      expect(run.stderr).toContain("Streaming");
+      expect(run.stderr).not.toContain("private fixture chunk");
+      expect(run.stderr).not.toContain(startup.trim());
+      expect(run.stderr).not.toContain("reported 230 tokens");
+
+      const writes = await readWrites();
+      const reportWrite = writes.findIndex(({ name }) => name === "stdout");
+      expect(reportWrite).toBeGreaterThan(0);
+      expect(
+        writes
+          .slice(0, reportWrite)
+          .map(({ text }) => text)
+          .join(""),
+      ).toBe(run.stderr);
+      expect(writes.slice(reportWrite).every(({ name }) => name === "stdout")).toBe(true);
+      expect(run.stderr.endsWith("\r\x1b[2K\r")).toBe(true);
+    },
+  );
 });
 
 test.each(["TTY", "redirected", "--no-color", "NO_COLOR"] as const)(
