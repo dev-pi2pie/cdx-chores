@@ -161,9 +161,11 @@ The Codex integrations in Phases 4 and 5 open the session at the helper call, af
 
 ## Phase 6. Follow-on progress displays
 
-- [ ] Adopt shared frames in `codex-bench` first. Keep trial counts and elapsed time visible, switch from waiting animation to `Streaming` at first text, and clear progress before the report, including JSON.
-- [ ] Replace the temporary status in `waitWithStatus` for `Keep waiting for installed fonts`. Preserve the discovery deadline and fallback, and clear the indicator before font search or custom input takes over. Reuse the frames in `video frames` while preserving counters, controls, pause behavior, and plain logs.
-- [ ] Verify benchmark, font prompt, and frame progress transitions. Leave optional `video gif` and local Profile signal-collection indicators for separate adoption decisions.
+- [x] Adopt shared frames in `codex-bench` first. Show trial counts and elapsed time immediately and delay the Braille glyph by 250 ms. First matching text switches the row to `Streaming`. Clear before writing the report, including JSON.
+- [x] Use the delayed indicator in `waitWithStatus` after `Keep waiting for installed fonts`. Preserve the discovery deadline and fallback, and clear the indicator before search or custom input. Reuse the frames in `video frames` with its existing counters, controls, pause behavior, and plain logs.
+- [x] Verify benchmark, font prompt, and frame progress transitions. [Phase 6 evidence](jobs/2026-12-04-adaptive-cli-presentation.md#phase-6-evidence)
+
+Optional `video gif` and local Profile signal-collection indicators remain separate adoption decisions.
 
 ## Phase 7. Docs Validation
 
