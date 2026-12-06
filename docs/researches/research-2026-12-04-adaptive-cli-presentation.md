@@ -157,6 +157,8 @@ Use this procedure to qualify a reader that claims to measure pane RGB. The refe
 
 In synthetic PTY trials, a retained reader handled a split reply and passed through the next key. A reply that arrived after the reader exited reached its successor. The baseline menu opened without a foreground query. Preserving the first prompt's input remained a requirement for any theme reader. [^neovim-probe] [^codex-late-reply] [^raw-session]
 
+<a name="implementation-direction"></a>
+
 ## Shipped Implementation
 
 ### Shared Palette Resolution
@@ -321,12 +323,12 @@ Ordinary `md to-pdf` uses Pandoc and WeasyPrint. Progress there can describe doc
 
 ### Existing Waiting and Progress Displays
 
-| Surface                                 | Shipped behavior                                                                                                                                                                                                                                                                              |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `codex-bench`                           | The existing presenter reuses the glyphs. Stderr shows trial position and elapsed time immediately. Braille appears after 250 ms when the row has room. First matching text ends the animation and sets `Streaming`. Progress clears before the report, including JSON. [^benchmark-progress] |
-| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` uses the shared session. It preserves the original discovery deadline and clears before search or custom input. The continued wait stays quiet when redirected. [^font-discovery-wait]                                                                     |
-| Interactive Markdown PDF font search    | Inquirer continues to own its loading prefix and uses its own Braille frames. [^font-search-wait]                                                                                                                                                                                             |
-| `video frames`, direct and interactive  | The presenter reuses the glyphs at its own cadence. It retains counters, elapsed time, pause, controls, and plain redirected logs. It clears before the next prompt or result. [^frame-progress]                                                                                              |
+| Surface                                 | Shipped behavior                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `codex-bench`                           | On a stderr TTY, trial position and elapsed time appear immediately. A pending wait can show Braille after 250 ms. First matching text ends the animation and shows `Streaming` where space permits. Progress clears before the report, including JSON. [^benchmark-progress] |
+| Interactive Markdown PDF font discovery | `Keep waiting for installed fonts` uses the shared session. It preserves the original discovery deadline and clears before search or custom input. The continued wait stays quiet when redirected. [^font-discovery-wait]                                                     |
+| Interactive Markdown PDF font search    | Inquirer continues to own its loading prefix and uses its own Braille frames. [^font-search-wait]                                                                                                                                                                             |
+| `video frames`, direct and interactive  | The presenter reuses the glyphs at its own cadence. It retains counters, elapsed time, pause, controls, and plain redirected logs. It clears before the next prompt or result. [^frame-progress]                                                                              |
 
 GIF keeps the static palette-generation and rendering messages. Local Markdown PDF Profile signal collection keeps its preparation status. Both remain outside the animation rollout. [^gif-progress] [^pdf-profile-preparation]
 
@@ -359,6 +361,8 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 | ------- | ---------- | -------------- | ----------- |
 | 22.23.5 | 179 ms     | 180 ms         | 287 ms      |
 | 26.13.1 | 183 ms     | 185 ms         | 294 ms      |
+
+<a name="evidence-to-collect"></a>
 
 ## Verification Record
 
