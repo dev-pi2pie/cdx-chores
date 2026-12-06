@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
 import { isDeepStrictEqual } from "node:util";
-import { fixedProfileTheme, readItermProfile } from "../../../src/cli/terminal-theme/iterm2-profile";
+import {
+  fixedProfileTheme,
+  readItermProfile,
+} from "../../../src/cli/terminal-theme/iterm2-profile";
 
 function profile(name: string, value: number, options = "", colorSpace = "sRGB") {
   return `<dict>
