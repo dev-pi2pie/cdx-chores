@@ -4,6 +4,7 @@ import search from "@inquirer/search";
 import { PassThrough } from "node:stream";
 
 import { createMarkdownPdfInteractiveFontHintSuggestionService } from "../../../src/cli/interactive/markdown/font-hints";
+import { startWaitingIndicator } from "../../../src/cli/tui/waiting-indicator";
 import { createCapturedRuntime } from "../../helpers/cli-test-utils";
 
 import { face, discoveryResult, promptTick } from "./font-suggestion-support";
@@ -48,6 +49,16 @@ function createDeadlineScheduler() {
     },
   };
 }
+
+function startIndicatorWithClock(
+  scheduler: ReturnType<typeof createDeadlineScheduler>,
+): typeof startWaitingIndicator {
+  return (stream, label, options) =>
+    startWaitingIndicator(stream, label, { ...options, env: {}, schedule: scheduler.schedule });
+}
+
+const waitFrame = "⠋ Waiting for installed font families...";
+const clearedWaitFrame = `${waitFrame}\r\x1b[2K\r`;
 
 async function reachSoftThreshold(
   scheduler: ReturnType<typeof createDeadlineScheduler>,
@@ -185,6 +196,7 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
 
   test("offers custom input once at the soft threshold and caches that choice silently", async () => {
     const { runtime, stderr } = createCapturedRuntime();
+    Object.assign(stderr, { isTTY: true });
     const scheduler = createDeadlineScheduler();
     let discoveryCalls = 0;
     let discoverySignal: AbortSignal | undefined;
@@ -203,6 +215,7 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
       },
       inputPrompt: (async () => "Brand Sans") as typeof input,
       scheduleDeadline: scheduler.schedule,
+      startIndicator: startIndicatorWithClock(scheduler),
       selectPrompt: (async (options, context) => {
         slowPathCalls += 1;
         const slowPathOptions = options as unknown as {
@@ -212,6 +225,7 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
         expect(slowPathOptions.default).toBe("custom");
         expect(slowPathOptions.choices.map((choice) => choice.value)).toEqual(["custom", "wait"]);
         expect(context?.signal).toBeInstanceOf(AbortSignal);
+        expect(scheduler.active(250)).toBe(0);
         return "custom";
       }) as typeof select,
     });
@@ -226,46 +240,108 @@ describe("Markdown PDF Interactive font hint suggestion service", () => {
     expect(discoverySignal?.aborted).toBe(true);
     expect(scheduler.active(3_000)).toBe(0);
     expect(scheduler.active(10_000)).toBe(0);
-    expect(stderr.text).not.toContain("Installed font suggestions are unavailable");
+    expect(stderr.text).toBe("");
   });
 
-  test("reuses the same promise and original hard deadline after continued waiting", async () => {
-    const { runtime, stderr } = createCapturedRuntime();
-    (runtime.stderr as NodeJS.WritableStream & { isTTY?: boolean }).isTTY = true;
-    const scheduler = createDeadlineScheduler();
-    const discovery = createDeferred<ReturnType<typeof discoveryResult>>();
-    let discoveryCalls = 0;
-    let slowPathCalls = 0;
-    const service = createMarkdownPdfInteractiveFontHintSuggestionService(runtime, {
-      discover: async () => {
-        discoveryCalls += 1;
-        return await discovery.promise;
-      },
-      scheduleDeadline: scheduler.schedule,
-      searchPrompt: (async () => "Inter") as typeof search,
-      selectPrompt: (async () => {
-        slowPathCalls += 1;
-        return "wait";
-      }) as typeof select,
-    });
+  test.each(["fast TTY", "slow TTY", "redirected"] as const)(
+    "reuses the discovery deadline and clears before search (%s)",
+    async (mode) => {
+      const { runtime, stderr } = createCapturedRuntime();
+      Object.assign(stderr, { isTTY: mode !== "redirected" });
+      const scheduler = createDeadlineScheduler();
+      const discovery = createDeferred<ReturnType<typeof discoveryResult>>();
+      let discoveryCalls = 0;
+      let slowPathCalls = 0;
+      const service = createMarkdownPdfInteractiveFontHintSuggestionService(runtime, {
+        discover: async () => {
+          discoveryCalls += 1;
+          return await discovery.promise;
+        },
+        scheduleDeadline: scheduler.schedule,
+        startIndicator: startIndicatorWithClock(scheduler),
+        searchPrompt: (async () => {
+          expect(stderr.text).toBe(mode === "slow TTY" ? clearedWaitFrame : "");
+          expect(stderr.listenerCount("resize")).toBe(0);
+          return "Inter";
+        }) as typeof search,
+        selectPrompt: (async () => {
+          slowPathCalls += 1;
+          return "wait";
+        }) as typeof select,
+      });
 
-    const pending = service.promptPreference();
-    await reachSoftThreshold(scheduler);
-    expect(stderr.text).toContain("Waiting for installed font families...");
-    expect(scheduler.scheduled.filter((task) => task.timeoutMs === 10_000)).toHaveLength(1);
-    discovery.resolve(discoveryResult(["Inter"]));
+      const pending = service.promptPreference();
+      await reachSoftThreshold(scheduler);
+      expect(stderr.text).toBe("");
+      expect(scheduler.active(250)).toBe(mode === "redirected" ? 0 : 1);
+      expect(scheduler.scheduled.filter((task) => task.timeoutMs === 10_000)).toHaveLength(1);
+      if (mode === "slow TTY") {
+        scheduler.run(250);
+        expect(stderr.text).toBe(waitFrame);
+      }
+      discovery.resolve(discoveryResult(["Inter"]));
 
-    expect(await pending).toBe("Inter");
-    expect(discoveryCalls).toBe(1);
-    expect(stderr.text).toContain("\u001b[1A\u001b[2K\u001b[G");
-    const outputAfterFirstPrompt = stderr.text;
-    expect(await service.promptPreference()).toBe("Inter");
-    expect(discoveryCalls).toBe(1);
-    expect(slowPathCalls).toBe(1);
-    expect(stderr.text).toBe(outputAfterFirstPrompt);
-    expect(scheduler.active(3_000)).toBe(0);
-    expect(scheduler.active(10_000)).toBe(0);
-  });
+      expect(await pending).toBe("Inter");
+      expect(discoveryCalls).toBe(1);
+      const outputAfterFirstPrompt = stderr.text;
+      expect(await service.promptPreference()).toBe("Inter");
+      expect(discoveryCalls).toBe(1);
+      expect(slowPathCalls).toBe(1);
+      expect(stderr.text).toBe(outputAfterFirstPrompt);
+      expect(scheduler.active(3_000)).toBe(0);
+      expect(scheduler.active(10_000)).toBe(0);
+      expect(scheduler.active(250)).toBe(0);
+      expect(scheduler.active(100)).toBe(0);
+    },
+  );
+
+  test.each(["timeout", "cancel"] as const)(
+    "clears a visible font wait before the next owner on %s",
+    async (outcome) => {
+      const { runtime, stderr } = createCapturedRuntime();
+      Object.assign(stderr, { isTTY: true });
+      const scheduler = createDeadlineScheduler();
+      let discoverySignal: AbortSignal | undefined;
+      let inputCalls = 0;
+      const service = createMarkdownPdfInteractiveFontHintSuggestionService(runtime, {
+        discover: (options) => {
+          discoverySignal = options?.signal;
+          return new Promise(() => {});
+        },
+        inputPrompt: (async () => {
+          inputCalls++;
+          expect(stderr.text).toBe(
+            `${clearedWaitFrame}Installed font suggestions are unavailable; continuing with custom input.\n`,
+          );
+          expect(stderr.listenerCount("resize")).toBe(0);
+          return "Brand Sans";
+        }) as typeof input,
+        scheduleDeadline: scheduler.schedule,
+        selectPrompt: (async () => "wait") as typeof select,
+        startIndicator: startIndicatorWithClock(scheduler),
+      });
+      const pending = service.promptPreference();
+      await reachSoftThreshold(scheduler);
+      expect(scheduler.scheduled.filter((task) => task.timeoutMs === 10_000)).toHaveLength(1);
+      scheduler.run(250);
+      expect(stderr.text).toBe(waitFrame);
+
+      if (outcome === "timeout") {
+        scheduler.run(10_000);
+        expect(await pending).toBe("Brand Sans");
+        expect(inputCalls).toBe(1);
+      } else {
+        service.cancel();
+        await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+        expect(inputCalls).toBe(0);
+        expect(stderr.text).toBe(clearedWaitFrame);
+      }
+      expect(discoverySignal?.aborted).toBe(true);
+      expect(stderr.listenerCount("resize")).toBe(0);
+      expect(scheduler.active(100)).toBe(0);
+      expect(scheduler.active(10_000)).toBe(0);
+    },
+  );
 
   test("keeps explicit custom input authoritative when discovery completes during the choice", async () => {
     const { runtime, stderr } = createCapturedRuntime();
