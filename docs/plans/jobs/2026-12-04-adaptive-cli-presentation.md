@@ -15,12 +15,7 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
 | 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Ghostty, iTerm2 and Rex passed. [Rex Dark coverage](#rex-shared-styling-control) | [Reader review ranges](#phase-23-evidence) |
-
-## Phase 2.4 evidence
-
-Command startup and Doctor now use the shared collector. The four source replays and four Doctor formatting cases passed before and after the move from `433aeff3`. Both module formats built with the relocated Ghostty helper.
-
-Review of `433aeff3..03bb4314` confirmed reader order, the synchronous Ghostty hint and lazy Rex transport loading. The standalone package spike saw both ESM and CommonJS launch the shipped helper. Fixture runs checked eligibility, palette precedence and timeout cleanup. The Rex protocol replay and PTY startup checks passed for cancellation, channel cleanup and queued menu input. Terminal-specific replays run from `scripts/spikes/`. [Spike commands](../../guides/testing.md#terminal-appearance-checks)
+| 2.4. Shared terminal theme readers | Startup and Doctor share the same reader directory. | [Reader layout](#terminal-theme-reader-layout) | Packaged ESM and CommonJS, source replays and built CLI handoff | Refactor and spike review ranges below |
 
 ## Phase 1 evidence
 
@@ -282,3 +277,15 @@ At `09e18a64`, Node.js 22.23.5 ran the foreground scheme reader in an ordinary i
 In the same pane, the fixture applied Solarized Light → Solarized Dark → Solarized Light with the background held black and the white peer selected. The foreground color changed and returned to its initial value. Fresh Node.js children inherited the same `ITERM_PROFILE`, `ITERM_SESSION_ID` and `COLORFGBG` values throughout. The documented current-profile query uses the terminal input queue. The session API exposes session-local profile properties and requires authorization. [Profile utility](https://iterm2.com/documentation-utilities.html#it2profile) · [Session properties](https://github.com/gnachman/iTerm2/blob/v3.7.9/proto/api.proto#L1221-L1246) · [API access](https://iterm2.com/python-api-auth.html)
 
 Across the three presets, all 12 built Doctor reports (text and JSON on terminal and redirected stdout) showed `Unknown` and `Dark (fallback)`. The badge kept its black background and the diagnostic stayed bold. In each state one queued Down selected Data, Return opened its submenu, and Escape restored the terminal settings. Live appearance detection and styling remain open.
+
+## Terminal theme reader layout
+
+Command startup and Doctor now use the shared collector. The four source replays and four Doctor formatting cases passed before and after the move from `433aeff3`. Both module formats built with the relocated Ghostty helper.
+
+Review of `433aeff3..03bb4314` confirmed reader order, the synchronous Ghostty hint and lazy Rex transport loading. The standalone package spike saw both ESM and CommonJS launch the shipped helper. Fixture runs checked eligibility, palette precedence and timeout cleanup. The Rex protocol replay and PTY startup checks passed for cancellation, channel cleanup and queued menu input. Terminal-specific replays run from `scripts/spikes/`. [Spike commands](../../guides/testing.md#terminal-appearance-checks)
+
+Review of `03bb4314..cc90470d` confirmed the package spike distinguishes the shipped helper from its fixtures and the standalone Rex replay retains its protocol and cleanup checks.
+
+On Node.js 22.23.5 the built CLI passed in fresh Light and Dark panes in Ghostty and iTerm2 and a Light pane in Rex.app. With the flag omitted and with explicit `auto`, Doctor text and JSON, palette-sensitive styling, queued menu selection and shell handoff passed. [Earlier Rex Dark control](#rex-shared-styling-control)
+
+The tracked fresh-pane spike now supports Rex. Review of `cc90470d..4ebb1f35` confirmed the expected source, palette and shell handoff in the spike and its guide. All three implementation and verification ranges closed without remaining findings. The managed suites passed 2,747 unit and 2,815 application cases.
