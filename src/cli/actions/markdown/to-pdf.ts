@@ -7,6 +7,7 @@ import {
 } from "../../markdown-pdf";
 import type { CliRuntime } from "../../types";
 import { styleCliDiagnosticLabel } from "../../diagnostic-color";
+import { CliError } from "../../errors";
 import { displayPath, printLine } from "../shared";
 import {
   executePlannedMarkdownPdfRender,
@@ -95,7 +96,12 @@ export async function actionMdToPdf(runtime: CliRuntime, options: MdToPdfOptions
   });
 
   if (result.warnings.length) {
-    await runtime.preparePalette?.(runtime.stderr);
+    try {
+      await runtime.preparePalette?.(runtime.stderr);
+    } catch (error) {
+      // The PDF is already saved. Finish reporting with the current palette.
+      if (!(error instanceof CliError && error.code === "PROCESS_CANCELLED")) throw error;
+    }
     printMarkdownPdfRenderWarnings(runtime, result.warnings);
   }
 

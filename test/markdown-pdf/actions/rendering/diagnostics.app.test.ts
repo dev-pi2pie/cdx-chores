@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { actionMdToPdf, prepareMarkdownPdfRender } from "../../../../src/cli/actions";
 import { resolveCliColorEnabled } from "../../../../src/cli/colors";
+import { CliError } from "../../../../src/cli/errors";
 import {
   MARKDOWN_PDF_DIAGNOSTIC_CONDITION_IDS,
   MARKDOWN_PDF_EMPTY_COVER_WARNING,
@@ -64,7 +65,7 @@ describe("Markdown PDF structured diagnostics", () => {
     });
   });
 
-  test("prints one empty-cover warning and continues rendering without rewriting the Profile", async () => {
+  test("reports the saved PDF and empty-cover warning if palette lookup is interrupted after writing", async () => {
     await withTempFixtureDir("md-pdf-diagnostics-empty-cover-render", async (fixtureDir) => {
       const inputPath = join(fixtureDir, "report.md");
       const profilePath = join(fixtureDir, "profile.yml");
@@ -73,7 +74,14 @@ describe("Markdown PDF structured diagnostics", () => {
       await writeFile(inputPath, "# Report\n", "utf8");
       await writeFile(profilePath, originalProfile, "utf8");
       const { runner } = createPdfRunner({ html: "<html><body>Report</body></html>" });
-      const { runtime, stderr } = createActionTestRuntime();
+      const { runtime, stdout, stderr } = createActionTestRuntime();
+      let lookups = 0;
+      runtime.preparePalette = async (stream) => {
+        expect(stream).toBe(runtime.stderr);
+        expect(await readFile(outputPath, "utf8")).toContain("%PDF");
+        lookups++;
+        throw new CliError("Operation cancelled.", { code: "PROCESS_CANCELLED", exitCode: 130 });
+      };
 
       await actionMdToPdf(runtime, {
         input: toRepoRelativePath(inputPath),
@@ -83,6 +91,8 @@ describe("Markdown PDF structured diagnostics", () => {
       });
 
       expect(await readFile(outputPath, "utf8")).toContain("%PDF");
+      expect(lookups).toBe(1);
+      expect(stdout.text).toContain(`Wrote PDF: ${toRepoRelativePath(outputPath)}`);
       expect(stderr.text.match(new RegExp(MARKDOWN_PDF_EMPTY_COVER_WARNING, "g"))).toHaveLength(1);
       expect(stderr.text).not.toContain("\u001b");
       expect(await readFile(profilePath, "utf8")).toBe(originalProfile);
