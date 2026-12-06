@@ -24,7 +24,7 @@ test.each([false, true])(
     let elapsed = 0;
     const progress = createBenchmarkProgress(
       runtime,
-      { models: ["fixture-模型"], speeds: ["fast"], runs: 3 },
+      { models: ["fixture-model"], speeds: ["fast"], runs: 3 },
       { transient, now: () => elapsed },
     );
     try {
@@ -32,7 +32,7 @@ test.each([false, true])(
         transient ? "" : "1 combination · 3 measured trials + 1 warm-up\n",
       );
       const selection = {
-        model: "fixture-模型",
+        model: "fixture-model",
         requestedSpeed: "fast" as const,
         provider: null,
         reasoningEffort: null,
@@ -72,11 +72,11 @@ test.each([false, true])(
       stderr.columns = 110;
       stderr.emit("resize");
       expect(chunks.at(-1)).toBe(
-        "\r[1/4] fixture-模型 · Fast requested · Warm-up · Streaming · 2.5 s elapsed\x1b[K",
+        "\r[1/4] fixture-model · Fast requested · Warm-up · Streaming · 2.5 s elapsed\x1b[K",
       );
       progress.start({ ...selection, warmup: false, round: 1 });
       expect(chunks.at(-1)).toBe(
-        "\r[2/4] fixture-模型 · Fast requested · Trial 1/3 · Waiting for text · 0.0 s elapsed\x1b[K",
+        "\r[2/4] fixture-model · Fast requested · Trial 1/3 · Waiting for text · 0.0 s elapsed\x1b[K",
       );
       expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
       expect(stdout.text).toBe("");
@@ -95,8 +95,9 @@ test("clears each row when wide characters move to the next row after a shrink",
   const { stdout } = createCapturedRuntime();
   const terminal = Object.assign(stdout, { columns: 12 }) as unknown as NodeJS.WriteStream;
   const frame = createReflowingTerminalBlock(terminal);
-  frame.render(["aa模型"], "aa模型");
+  frame.render(["aaＡＢ"], "aaＡＢ");
+  // At three columns, aa leaves one cell, so each two-cell letter wraps to its own row.
   terminal.columns = 3;
   frame.clear();
-  expect(stdout.text).toBe("aa模型\r\x1b[2A\x1b[2K\x1b[1B\r\x1b[2K\x1b[1B\r\x1b[2K\r\x1b[2A");
+  expect(stdout.text).toBe("aaＡＢ\r\x1b[2A\x1b[2K\x1b[1B\r\x1b[2K\x1b[1B\r\x1b[2K\r\x1b[2A");
 });
