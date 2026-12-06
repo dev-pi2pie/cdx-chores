@@ -1,3 +1,4 @@
+import { withAnsiTerminal } from "../../helpers/cli-test-utils";
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
 import {
   describe,
@@ -217,4 +218,3 @@ describe("cli action modules: data extract source-shape review", () => {
     });
   });
 });
-import { withAnsiTerminal } from "../../helpers/cli-test-utils";
