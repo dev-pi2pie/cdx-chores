@@ -87,6 +87,8 @@ Doctor uses sources it can read without consuming shell input. When none supplie
 | Foot · standalone window (exploratory) | An experimental query can report the window’s scheme. | Doctor leaves the query disabled because reading its reply can consume queued keys. Process ancestry identifies the window, but its metadata has no scheme field. [Window checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
 | Foot · server window (exploratory) | No usable per-window source found. | Windows share a server process. The checked protocol can switch a client window’s theme but has no request to read it. [Server checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
 
+For the proposed reader layout under `src/cli/terminal-theme/`, see [Terminal theme readers and file layout](research-2026-12-06-terminal-theme-readers.md).
+
 ### Terminal experiment results
 
 #### Early background and environment probes

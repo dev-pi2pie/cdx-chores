@@ -15,6 +15,7 @@ Keep `picocolors` and the Node.js 22.23.5 runtime baseline. In `auto`, prefer th
 ## Related Research
 
 - [Adaptive CLI Color and Codex Waiting Indicators](../researches/research-2026-12-04-adaptive-cli-presentation.md)
+- [Terminal theme readers and file layout](../researches/research-2026-12-06-terminal-theme-readers.md)
 
 ## Unified job record
 
@@ -128,6 +129,16 @@ Queue `ab` before a noninteractive command and send `c\n` after exit. The next r
   - [x] In a separate CLI-owned control, verified Doctor, version, a diagnostic and the menu through Light → Dark → Light. The successor received the exact queued line and menu navigation arrived once per state. [Control results](jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control)
 
 List verified theme sources in the guide. Record fallback-only results and section reviews in the job record. [Job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+
+## Phase 2.4. Consolidate terminal theme readers
+
+Doctor and styled commands already share the Ghostty, iTerm2 and Rex readers. Move those readers out of their current locations so both callers depend on one terminal-theme directory. Use the completed checks above as the baseline for the move. Regular terminal-theme tests cover formatting with supplied values. Terminal-specific replays and real-app checks belong in standalone scripts under `scripts/spikes/`.
+
+- [ ] Move detection into `src/cli/terminal-theme/` and route command startup and Doctor through the shared collector. Keep palette selection in `palette.ts` and report formatting under Doctor. Update imports, documentation links and the Ghostty helper build entry. [Proposed layout](../researches/research-2026-12-06-terminal-theme-readers.md#proposed-layout)
+- [ ] Review the [terminal spikes](../../scripts/spikes/adaptive-color-research/) against the new layout. Update source imports in the palette, Ghostty, iTerm2 and Rex replays. Check that the packaged-palette and fresh-pane scripts still use the built CLI or package, and that the [testing guide](../guides/testing.md#terminal-appearance-checks) gives the correct commands.
+- [ ] Check palette precedence: explicit choice, live Rex scheme, supplied theme, then the eligible terminal’s launch sources. In Ghostty, the early hint wins over config. Verify Dark fallback, Doctor’s supplied-background path, source labels and JSON origins.
+- [ ] Verify styling collects at most once per eligible invocation and skips collection for explicit palettes and plain output. Check redirected stdout with styled stderr, and Doctor inspection with color disabled or JSON redirected. Exercise timeout and interruption cleanup. Check that the ESM and CommonJS builds can both run the Ghostty helper.
+- [ ] Run the formatting tests and the existing terminal spikes for Doctor, the version badge, diagnostics, menu styling and queued shell input. Record results and the reviewed commit range in the [job record](jobs/2026-12-04-adaptive-cli-presentation.md). Fix and recheck any findings.
 
 ## Phase 3. Reusable waiting indicator
 
