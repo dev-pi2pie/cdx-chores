@@ -1,4 +1,5 @@
-// In a disposable Ghostty or iTerm2 pane with a known fixed theme, run:
+// Use a disposable Ghostty or iTerm2 pane with a fixed theme, or a Rex block
+// with a declared scheme. Pass the independently confirmed Light/Dark value:
 // node fresh-pane.ts light|dark [--color-theme=auto]
 // An optional final control directory lets a fixture acknowledge each key queue.
 import assert from "node:assert/strict";
@@ -16,9 +17,18 @@ const flags = args[0] === "--color-theme=auto" ? [args.shift()!] : [];
 const [control] = args;
 assert.ok(args.length <= 1 && process.stdin.isTTY && process.stdout.isTTY);
 assert.equal(process.env.NO_COLOR, undefined, "Run in a shell with color enabled.");
-const ghostty = process.env.TERM_PROGRAM === "ghostty";
-assert.ok(ghostty || process.env.TERM_PROGRAM === "iTerm.app", "Use a Ghostty or iTerm2 pane.");
-if (ghostty) assert.equal(process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT, undefined);
+function expectedSource() {
+  if (process.env.TERM_PROGRAM === "ghostty") {
+    assert.equal(process.env.CDX_CHORES_GHOSTTY_LAUNCH_HINT, undefined);
+    return { source: "Ghostty config", origin: "ghostty-configuration" };
+  }
+  if (process.env.TERM_PROGRAM === "iTerm.app")
+    return { source: "iTerm2 profile", origin: "iterm2-profile" };
+  assert.ok(process.env.REX_BLOCK && process.env.REX_SERVER, "Use a Ghostty, iTerm2 or Rex pane.");
+  return { source: "Rex block", origin: "detected" };
+}
+
+const { source, origin } = expectedSource();
 const cli = fileURLToPath(new URL("../../../dist/esm/bin.mjs", import.meta.url));
 const tap = fileURLToPath(new URL("./ghostty-output-tap.cjs", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "fresh-pane-"));
@@ -30,9 +40,9 @@ const oppositeName = theme === "light" ? "Dark" : "Light";
 const expected = {
   theme,
   backgroundColor: null,
-  source: ghostty ? "Ghostty config" : "iTerm2 profile",
+  source,
   reason: null,
-  palette: { theme, origin: ghostty ? "ghostty-configuration" : "iterm2-profile" },
+  palette: { theme, origin },
 };
 
 async function queue(stage: string, instruction: string) {
@@ -82,7 +92,7 @@ try {
   assert.deepEqual(JSON.parse(styled("doctor-json", json)), expected);
   const explicit = JSON.parse(redirected([`--color-theme=${opposite}`, ...json]));
   assert.deepEqual(explicit, { ...expected, palette: { theme: opposite, origin: "explicit" } });
-  if (ghostty) {
+  if (source === "Ghostty config") {
     const hinted = JSON.parse(
       redirected([...flags, ...json], { ...process.env, CDX_CHORES_GHOSTTY_LAUNCH_HINT: opposite }),
     );

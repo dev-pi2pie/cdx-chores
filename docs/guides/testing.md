@@ -42,6 +42,8 @@ node scripts/spikes/adaptive-color-research/ghostty-packaged-palette.ts
 bun scripts/spikes/adaptive-color-research.mjs startup
 ```
 
+For a real-pane check, open a disposable Ghostty or iTerm2 pane with a fixed theme, or a Rex pane with a declared scheme. Confirm Light or Dark independently. Run `node scripts/spikes/adaptive-color-research/fresh-pane.ts light` (or `dark`) and follow the queued-input prompts. Repeat with `--color-theme=auto`.
+
 ## Platform requirements and verification coverage
 
 All suites require Bun, compatible `ps` output, and POSIX process-group access. The runner checks these capabilities before creating a run directory. Process observation uses `ps -e` with PID, parent PID, group ID, state, and accounting-name fields. It uses `/bin/ps`, or `/usr/bin/ps` if the first path is absent, independently of the caller's `PATH`.
