@@ -1,7 +1,7 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-05
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -10,7 +10,7 @@ agent: codex
 
 Explain how `cdx-chores` uses stdout, stderr, color, and diagnostic-label emphasis so terminal users and automation can rely on the same plain-text contract.
 
-Color is a presentation enhancement. Plain text is canonical: removing ANSI sequences from styled output must recover the same wording, spacing, and line breaks produced when color is disabled.
+Plain text is canonical. Removing ANSI color styling from a given view recovers the wording, spacing, and line breaks produced with color disabled. Transient terminal controls and redirected output have their own rules.
 
 ## Diagnostic Presentation
 
@@ -41,7 +41,7 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` is global and works for standard commands, the interactive menu, and `--version`. The default is `auto`. It uses the calling session’s detected scheme when available, including the calling block’s declaration in Rex. In Ghostty it can read a fixed configuration. In a local iTerm2 pane it can read the fixed background of the profile that launched the shell. The default fallback is Dark. An explicit Light or Dark palette takes precedence.
+`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
 
 ```bash
 cdx-chores --color-theme=light
@@ -77,34 +77,47 @@ The lookup needs one matching profile with a fixed background. It supports opaqu
 
 ### Terminal compatibility
 
-The CLI supports automatic theme detection in Ghostty, Rex and iTerm2. When no theme is available, `auto` uses Dark. Use `--color-theme=light` or `--color-theme=dark` to choose a palette explicitly.
+Automatic selection has been verified in the Ghostty, Rex, and iTerm2 configurations below. The evidence differs by terminal and source.
 
-| Terminal | Source available to the CLI | Setup | After launch |
-| --- | --- | --- | --- |
-| Ghostty | Fixed theme in the calling instance’s saved configuration | None for supported fixed themes | The next invocation sees a saved change, even before Ghostty reloads. |
-| Ghostty | `Ghostty launch hint` | Opt in through the theme file | An existing shell keeps its inherited value. With paired themes, even the first pane can inherit the wrong variant. |
-| Rex | `Rex block` when the calling block declares a scheme | None in a supported Rex shell | The reader followed changes in an ordinary Rex.app pane. Fresh app-owned Light passed Doctor, styling and shell handoff. Dark passed in a separate controlled shell. |
-| iTerm2 | `iTerm2 profile` from a fixed launch profile | None for supported local profiles | The shell keeps its original profile name. In-session color changes can make it stale. |
+| Terminal | Source available to the CLI                               | Setup                             | After launch                                                                                                                 |
+| -------- | --------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Ghostty  | Fixed theme in the calling instance’s saved configuration | None for supported fixed themes   | The next invocation sees a saved change, even before Ghostty reloads.                                                        |
+| Ghostty  | `Ghostty launch hint`                                     | Opt in through the theme file     | An existing shell keeps its inherited value. With paired themes, even the first pane can inherit the wrong variant.          |
+| Rex      | `Rex block` when the calling block declares a scheme      | None in a supported Rex shell     | Fresh app-owned Light passed Doctor, styling, and shell handoff. Light → Dark → Light passed in a separate controlled shell. |
+| iTerm2   | `iTerm2 profile` from a fixed launch profile              | None for supported local profiles | The shell keeps its original profile name. In-session color changes can make it stale.                                       |
 
 ## Inspect a Terminal Theme
 
 ```bash
 cdx-chores doctor --terminal-theme
 cdx-chores doctor --terminal-theme --json
+cdx-chores --color-theme=dark doctor --terminal-theme --json
 ```
 
 In a Rex shell, Doctor can read the calling block’s declared Light or Dark scheme over Rex’s local connection, including when stdout is redirected. Both formats identify the source as `Rex block`. A pane can override its background independently, so this source leaves the JSON background color null. Collection preserves queued shell input.
 
-`Terminal theme` names the source. `Palette` shows the colors the CLI uses. A fresh Ghostty pane with a fixed Light theme shows the following rows.
+`Terminal theme` shows the reported scheme and its source. `Palette` shows the scheme the CLI uses and how it selected it. A fresh Ghostty pane with a fixed Light theme shows the following rows.
 
 ```text
 Terminal theme  Light (Ghostty config)
 Palette         Light (auto)
 ```
 
-With `--color-theme=dark`, the palette changes to `Dark (explicit)` and the terminal theme stays Light. With no usable source, Doctor shows `Not reported`, the reason `Background unavailable` and the automatic palette `Dark (fallback)`. JSON keeps `theme: "unknown"` in that case. A Ghostty configuration or hint that selects the palette has the JSON origin `ghostty-configuration` or `ghostty-launch-hint`.
+With `--color-theme=dark`, the palette changes to `Dark (explicit)` and the reported terminal theme stays Light. With no usable source, Doctor shows `Not reported` and `Background unavailable`. Under `auto`, the palette is `Dark (fallback)`.
 
-The inspector exits before dependency discovery. Its JSON report includes the theme, source, background color, reason, and palette. Use `--details` separately for dependency diagnostics.
+The JSON view is unstyled, including on a TTY. Top-level `theme` and `source` describe the terminal evidence. `backgroundColor` and `reason` can be `null`. The `palette` object gives `theme` and `origin`, such as `explicit`, `fallback`, `ghostty-configuration`, or `ghostty-launch-hint`. With no usable source and the default `auto`, the report is:
+
+```json
+{
+  "theme": "unknown",
+  "backgroundColor": null,
+  "source": null,
+  "reason": "Background unavailable",
+  "palette": { "theme": "dark", "origin": "fallback" }
+}
+```
+
+`--terminal-theme` exits before dependency discovery. Use `doctor --details` separately for dependency diagnostics. `--details` conflicts with both `--terminal-theme` and `--json`. `doctor --json` on its own produces the machine-readable dependency report.
 
 ## When Color Appears
 
@@ -121,7 +134,7 @@ Stdout and stderr are evaluated independently. Redirecting stderr makes diagnost
 cdx-chores rename batch ./photos --dry-run 2>diagnostics.log
 ```
 
-The resulting `diagnostics.log` contains canonical plain text without ANSI sequences.
+The resulting `diagnostics.log` contains plain diagnostics without ANSI sequences. The dry run can write a plan CSV in the current directory.
 
 ## Disable Color Explicitly
 
@@ -141,7 +154,11 @@ The presence of `NO_COLOR` disables color; its value is not interpreted.
 
 An empty `NO_COLOR` value also disables styling. The shared picocolors wrapper sets color eligibility explicitly, so `FORCE_COLOR` does not override this policy. See [Environment Variables](environment-variables.md) for environment controls used elsewhere in the CLI.
 
-These controls remove ANSI styling only. They do not change canonical text, stream routing, warning cardinality, help content, exit behavior, or command workflow.
+An eligible TTY can still draw progress with `--no-color` or `NO_COLOR`. Cursor movement and line clearing remain active for that view without ANSI color styling.
+
+## Waiting and Progress
+
+The shared waiting indicator starts drawing after 250 ms while a request is still active. A fast request can finish before any Braille appears. The presenter clears the wait before handing the terminal to a result or review prompt. Redirected streams keep each workflow's plain-output policy. For example, redirected SQL drafting leaves stdout for its result, direct Markdown PDF Codex helpers keep their plain stage messages on stderr, and `video frames` keeps its throttled plain stderr progress. Existing progress displays can use their own timing and controls. See [Codex benchmark](codex-benchmark.md#write-a-json-report) and [Video frames](video-frames-usage.md#interactive-workflow-and-progress).
 
 ## Stdout, Stderr, And Automation
 

@@ -1,7 +1,7 @@
 ---
 title: "Interactive Data Query Usage"
 created-date: 2026-03-11
-modified-date: 2026-09-05
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -161,7 +161,8 @@ Current interactive flow:
     - per-relation schema summary
     - per-relation small sample rows summary
 - comment lines that start with `#` are ignored when the editor content is submitted
-- the cleaned intent is shown back before Codex drafting, and drafting only continues after explicit confirmation
+- the multiline editor shows the cleaned intent and asks for confirmation before drafting
+- on an eligible TTY, a request that reaches 250 ms shows `Drafting SQL with Codex` with a Braille indicator. The line clears before SQL review or the failure and recovery choices. Redirected stdout omits the drafting indicator
 - SQL review actions use:
   - `Revise intent`
   - `Regenerate SQL`

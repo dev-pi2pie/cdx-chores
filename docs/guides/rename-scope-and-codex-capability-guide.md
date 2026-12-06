@@ -1,7 +1,7 @@
 ---
 title: "Rename Scope and Codex Capability Guide"
 created-date: 2026-02-26
-modified-date: 2026-11-23
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -132,6 +132,8 @@ cdx-chores rename batch ./mixed-folder \
 Do not combine a current scoped duration with its legacy millisecond form for the same analyzer; the command rejects that ambiguous pairing. The legacy forms remain compatibility inputs and print migration guidance when used.
 
 Rename retry counts remain analyzer-specific. Each retry is an additional attempt for one batch, and every attempt receives that analyzer's effective timeout. With sequential batches, the approximate request-time multiplier is `batch count x (retries + 1) x per-attempt timeout`, plus retry delays and local processing.
+
+When direct file or batch analysis calls Codex, an eligible stdout TTY can show a delayed Braille wait. The wait clears before the analysis outcome, including a fallback, and redirected stdout keeps plain stage lines. Interactive cleanup shows grouped filename evidence before requesting suggestions. If that request is still active at 250 ms, it shows a separate wait that clears before the suggested settings or manual fallback.
 
 See [Codex Timeouts, Retries, and Recovery](codex-timeouts-retries-and-recovery.md) for the shared duration contract, legacy transition, and comparison with workflow-owned repair or user-triggered regeneration.
 

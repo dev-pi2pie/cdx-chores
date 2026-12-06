@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Template Helper"
 created-date: 2026-06-25
-modified-date: 2026-11-23
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -130,6 +130,8 @@ Low-signal runs fail before output planning; use `md pdf-template init` when you
 When a Markdown sample is available, the helper uses the same [bounded source summaries](markdown-pdf-usage.md#codex-helper-choice) as Profile and Project preparation.
 
 ## Preview Then Decide
+
+On an eligible stderr TTY, a pending Codex request shows a delayed Braille wait. It clears before the outcome line. Redirected stderr keeps the plain request stage line, and the preview summary remains on stdout.
 
 Use `--dry-run` to preview the decision without writing bundle files:
 

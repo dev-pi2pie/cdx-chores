@@ -1,7 +1,7 @@
 ---
 title: "Data Query Codex Usage"
 created-date: 2026-03-10
-modified-date: 2026-11-06
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -174,18 +174,12 @@ Single-object inputs do not need `--source`.
   - concise schema summary
   - bounded sample rows, grouped per relation in workspace mode
   - drafted SQL revealed under a dedicated `SQL:` label on its own line
-- `--print-sql` writes SQL only to stdout as one copyable line
+- `--print-sql` writes only the drafted SQL to stdout
 - diagnostics and failures stay on stderr
 
-When stdout is a TTY, the CLI shows transient progress while it is working:
+On a TTY, the command shows source introspection first. That status clears when the drafting request starts. If the request is still active at 250 ms, Braille appears beside `Drafting SQL with Codex`. It clears before the summary or SQL-only result. With `--no-color`, the terminal can still update the progress line without color. Redirected stdout carries only the requested result, and failures remain on stderr. [CLI output and color](cli-output-and-color.md#waiting-and-progress)
 
-- an explicit introspection step first
-- a mutable `Thinking` status while Codex drafting is running
-- the mutable status line is cleared before the final result is rendered
-- the human-readable summary uses CLI color styling for faster scanning
-- the `SQL` label and the revealed SQL text use different colors in TTY output
-
-When stdout is not a TTY, the command keeps stdout stable for piping and shell workflows.
+The [Interactive Codex Assistant](data-query-interactive-usage.md#mode-behavior) clears the same drafting indicator before SQL review or recovery. The direct command hands back the draft for you to review and run separately.
 
 ### Doctor
 

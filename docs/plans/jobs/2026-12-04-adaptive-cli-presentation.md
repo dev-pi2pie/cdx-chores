@@ -329,3 +329,11 @@ Code and test review closed all three ranges without remaining findings. A built
 ## Phase 7 evidence
 
 The contributor guide was checked against the indicator and both presenters. Focused `bun test` runs passed 11 unit and 25 application cases on Bun 1.4.5. The tests exercised Project's single first-frame deadline and fresh delay after revision, plus the `video frames` cadence, pause, cancellation, and cleanup before the next prompt. [TUI guide](../../guides/cli-tui-architecture.md#reusing-the-waiting-indicator) · [Indicator tests](../../../test/cli-foundations/tui/waiting-indicator.unit.test.ts) · [Project tests](../../../test/markdown-pdf/interactive/codex-authoring/page-information-lifecycle.app.test.ts) · [Frame presenter tests](../../../test/video/frames/progress.unit.test.ts) · [Frame operation tests](../../../test/video/interactive/frames-operation.app.test.ts)
+
+### Command guide verification
+
+`bun run build` passed. On Node.js 22.23.5, 14 built help routes checked documented flags. Controlled pipes and a PTY verified Doctor text and JSON, the Dark automatic fallback, a synthetic Light launch hint with an explicit Dark palette, and the version badge with and without styling. Terminal compatibility descriptions use the earlier terminal-specific evidence. [Phase 2.3 evidence](#phase-23-evidence)
+
+A synthetic built Data Query run showed the unstyled drafting indicator, skipped it on a fast reply, and cleared it before the result. Piped `--print-sql` emitted only SQL. Focused `bun test` runs passed 205 cases across 26 files, covering SQL review, header and shape review, Stack recovery, Rename, Markdown PDF helpers and font discovery, benchmark first-text handoff, and video progress and cancellation. [SQL tests](../../../test/data-query/interactive/codex-single-source.app.test.ts) · [Benchmark capture](../../../test/codex-benchmark/benchmark-presentation.app.test.ts) · [Earlier presenter evidence](#phase-4-evidence)
+
+Local links, heading anchors, and lifecycle metadata passed for the changed documents. `git diff --check` and Markdown formatting of the edits passed. Existing table formatting differences remain in several documents.

@@ -1,7 +1,7 @@
 ---
 title: "Data Schema And Mapping Usage"
 created-date: 2026-03-18
-modified-date: 2026-07-10
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -100,6 +100,8 @@ cdx-chores data extract ./examples/playground/data-query/generic.csv --header-ma
 
 If `--write-header-mapping` is omitted, the CLI generates a filename in the shared `data-header-mapping-<uid>.json` family.
 
+For a shaped source, the CLI clears inspection progress at the start of the Codex request. Slow requests on an eligible TTY show Braille beside `Waiting for Codex header suggestions`. The line clears before the mapping summary or a failure. Redirected runs keep plain progress lines.
+
 ### Interactive Review
 
 Interactive query review is smaller and in-memory:
@@ -108,7 +110,7 @@ Interactive query review is smaller and in-memory:
 - `Edit one`
 - `Keep generated names`
 
-Accepted mappings trigger a re-inspection before SQL authoring continues.
+The wait clears before these choices appear. Accepted mappings trigger a re-inspection before SQL authoring continues.
 
 Important boundary:
 
