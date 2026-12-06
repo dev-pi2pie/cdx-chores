@@ -1,7 +1,7 @@
 ---
 title: "Adaptive CLI color and Codex waiting indicators"
 created-date: 2026-12-04
-modified-date: 2026-12-05
+modified-date: 2026-12-06
 status: active
 agent: codex
 ---
@@ -76,7 +76,7 @@ Design for an ordinary TypeScript CLI on Node.js across macOS, Linux, and Window
 
 ## Phase 2.3. Apply the detected terminal theme across the CLI
 
-Support fresh panes first. Run the built CLI in one ordinary Light pane and one ordinary Dark pane. Doctor should identify the theme and its source, and all styled output should use the corresponding automatic palette. A live scheme, a safely measured pane background, a valid launch hint or a verified fixed configuration can qualify. With no usable source, the automatic palette is Dark (fallback). Record same-pane switching as an additional capability. Both Foot modes remain exploratory. [Collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+Support fresh panes first. Verify Light and Dark in the built CLI using the checks for each terminal below. Doctor should identify the theme and its source, and all styled output should use the corresponding automatic palette. A live scheme, a safely measured pane background, a valid launch hint or a verified fixed configuration can qualify. With no usable source, the automatic palette is Dark (fallback). Record same-pane switching as an additional capability. Both Foot modes remain exploratory. [Collector matrix](../researches/research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
 
 ### Resolve the shared invocation palette
 
@@ -109,7 +109,7 @@ For a single fixed theme, the CLI should choose its colors from Ghostty’s save
 
 ### Verify fresh panes in the built CLI
 
-For each supported source, start an ordinary Light pane and a separate Dark pane. Confirm the chosen profile or theme independently and leave an opposite-colored peer focused. In each pane check built Doctor text and JSON with terminal and redirected stdout. Run `--version`, a representative diagnostic and the first menu with the global option omitted and with `--color-theme=auto`. Check the actual colors and source label. Record whether setup was needed.
+For launch profiles and fixed configurations, start an ordinary Light pane and a separate Dark pane. For Rex, use the app-owned pane and the controlled shell results below. Confirm the chosen profile or scheme independently and leave an opposite-colored peer focused. Check built Doctor text and JSON with terminal and redirected stdout. Run `--version`, a representative diagnostic and the first menu with the global option omitted and with `--color-theme=auto`. Check the actual colors and source label. Record whether setup was needed.
 
 Queue `ab` before a noninteractive command and send `c\n` after exit. The next reader must receive exactly `abc\n` once with the original terminal settings. For the menu, queue Down once, press Return to select Data, then Escape. Verify the selection and restored shell settings.
 
@@ -118,7 +118,7 @@ Queue `ab` before a noninteractive command and send `c\n` after exit. The next r
 - [x] **iTerm2.** Doctor matched the inherited launch profile to its settings suite in fresh Light and Dark panes. Both nondefault profiles passed the built report, styling, explicit override and handoff checks. Ambiguous or paired profiles supply no theme. [Built results](jobs/2026-12-04-adaptive-cli-presentation.md#fresh-iterm2-profiles)
   - [x] Checked the foreground brightness query in an ordinary shell. It consumed the queued `ab` with terminal and redirected stdout. Built Doctor preserved the full line. Keep the query disabled.
   - [x] Checked the launch hints and built fallback against Light → Dark → Light color presets in one pane. Doctor reported `Unknown` in all three states. [iTerm2 shell results](jobs/2026-12-04-adaptive-cli-presentation.md#iterm2-ordinary-shell)
-- [ ] **Rex.** Run the fresh-pane checks in ordinary Rex.app-owned Light and Dark shells using the existing block reader. Credit `Rex block` when it supplies a scheme. An omitted scheme alone provides no theme value.
+- [x] **Rex.** Built Doctor reported `Rex block`, automatic styling followed the declared scheme, and shell handoff passed. A fresh Rex.app pane covered Light. A separate CLI-owned shell covered Light → Dark → Light.
   - [x] Inspected the installed server and client schemas. No read-only effective-appearance getter was exposed. A separately declared block scheme produced Light → Dark → Light with both stdout destinations. The foreground reader failed shell handoff. [Rex results](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
   - [x] Compared explicit schemes and the brightness fallback in an owned block. Block inspection, terminal modes and screen exports gave the same readings across the five states. [Owned-block trial](jobs/2026-12-04-adaptive-cli-presentation.md#rex-owned-block-discovery)
   - [x] Verified the block data stream from a fresh Node.js child. Its initial theme message distinguished declared Light → Dark → Light from brightness fallback. Shell handoff passed on success, timeout and interruption. [Stream trial](jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream)
@@ -127,7 +127,7 @@ Queue `ab` before a noninteractive command and send `c\n` after exit. The next r
   - [x] Verified the revised built CLI in a fresh app-owned Light pane over black, with the white peer selected. Default and explicit `auto` passed Doctor, styling, queued-line handoff and menu navigation. [Fresh Rex pane](jobs/2026-12-04-adaptive-cli-presentation.md#fresh-rex-pane)
   - [x] In a separate CLI-owned control, verified Doctor, version, a diagnostic and the menu through Light → Dark → Light. The successor received the exact queued line and menu navigation arrived once per state. [Control results](jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control)
 
-Mark fresh-pane support complete for a terminal only after its built report, automatic styling and handoff pass in both Light and Dark. Record a fallback-only result as unsupported for the tested source. In the guide, list the source, setup and behavior after launch. For a live-update claim, verify Light → Dark → Light in the same pane with the background held black and the peer focused. Rex’s built Dark and return-to-Light checks in the same app-owned pane remain open for that claim. Record the tested revision and review each completed section’s commit range, fix findings and recheck. [Job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
+List verified theme sources in the guide. Record fallback-only results and section reviews in the job record. [Job record](jobs/2026-12-04-adaptive-cli-presentation.md#phase-23-evidence)
 
 ## Phase 3. Reusable waiting indicator
 

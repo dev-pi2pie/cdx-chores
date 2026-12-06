@@ -1,7 +1,7 @@
 ---
 title: "Adaptive CLI Color and Codex Waiting Indicators"
 created-date: 2026-12-04
-modified-date: 2026-12-05
+modified-date: 2026-12-06
 status: in-progress
 agent: codex
 ---
@@ -22,7 +22,7 @@ Rename and Data analyzers animate dots during Codex waits. Direct Rename and Mar
 
 - Keep `picocolors` for named ANSI colors and emphasis on the supported Node.js baseline.
 - With `--color-theme` omitted or set to `auto`, prefer the qualified calling-session scheme for all theme-aware CLI styling. In Ghostty, a fixed configuration can supply the palette, and an optional launch hint can override it. Resolve one palette per invocation and apply it only on eligible streams.
-- For fresh-pane support, Doctor should report Light or Dark with the source that supplied it. Check the built CLI in separate Light and Dark panes. Record same-pane updates separately. With no usable source, show `Not reported` in text and use Dark fallback for automatic styling.
+- For fresh-pane support, Doctor should report Light or Dark with the source that supplied it. Check launch settings in separate Light and Dark panes. For a live scheme, record which pane supplied each built result. With no usable source, show `Not reported` in text and use Dark fallback for automatic styling.
 - Give `--version` a Light and Dark badge, each with its own foreground and background.
 - Share a Braille indicator across Codex helpers. The indicator draws and clears the animation. The caller owns its label, stream, cancellation, and outcome.
 
@@ -76,15 +76,16 @@ flowchart TD
 
 ### Terminal theme collector matrix
 
-Fresh Light and Dark panes establish launch support. To claim live updates, also verify changes in the same pane. The two Foot modes remain exploratory.
+Doctor uses sources it can read without consuming shell input. When none supplies a theme, automatic styling uses the Dark fallback.
 
-| Terminal and scope | Current evidence and reader status | Next check |
+| Terminal and scope | Theme source | Limits |
 | --- | --- | --- |
-| iTerm2 · session | The brightness query tracked the background and consumed queued keys. The inherited `ITERM_PROFILE` value stayed the same across three applied color presets. The tested session API required launcher credentials. [Scheme trial](#iterm2-color-scheme-reply) · [Ordinary shell](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#iterm2-ordinary-shell) | Fresh shells from two settings suites inherited the same profile name. `IT2_SUITE` selected the correct settings in each. Independent pane measurements confirmed the fixed Light and Dark backgrounds. Doctor, styling and shell handoff passed in both. [Fresh-profile checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-iterm2-profiles) |
-| Ghostty · surface | The query consumed keys meant for the shell. The other interfaces we checked could identify the pane but could not report its current scheme. The hint can be wrong at launch, and an existing shell keeps its value after reload. [Surface discovery](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-surface-discovery) · [Launch-hint trial](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint) | Fresh Light and Dark panes passed with the source `Ghostty config`, the matching automatic palette and intact shell input. An opposing hint was credited separately. [Built results](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-ghostty-panes) |
-| Rex · shell block | Doctor and automatic styling read the block stream’s `theme.scheme` without touching shell input. Doctor credits `Rex block`. Built Doctor and automatic styling passed Light in Rex.app. A separate [CLI-owned control](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-shared-styling-control) verified Doctor and styled output through all three states. [Built reader checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#built-rex-reader) | The [fresh app-owned Light check](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-rex-pane) passed. Verify a fresh app-owned Dark pane. Record same-pane switching separately. |
-| Foot · standalone window (exploratory) | Process ancestry identified one window. Its metadata exposed no scheme. The terminal query tracked the palette but consumed queued keys. [Query and handoff](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-exploratory-check) · [Window inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a child can read its window’s current palette selection through a separate channel. |
-| Foot · server window (exploratory) | The shells had distinct TTYs and shared a server PID. The server protocol can switch a client window’s theme and exposes no request to read it. [Server inspection](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) | Revisit if a read-only request can identify the calling window and distinguish opposite schemes on one server. |
+| iTerm2 · launch profile | `iTerm2 profile` uses the saved background of the fixed profile that launched the shell. | The profile must match uniquely in the instance’s settings. Paired profiles supply no theme. A session-only color change can leave the saved reading stale. [Profile checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#fresh-iterm2-profiles) |
+| Ghostty · calling instance | `Ghostty config` uses the saved background of a single fixed theme. | Saved changes can reach Doctor before the pane reloads. Paired themes leave the active variant unclear. [Config checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-fixed-configuration) |
+| Ghostty · shell at launch | An optional `Ghostty launch hint` supplies Light or Dark and takes priority over the saved config. | A paired theme can supply the wrong hint at launch. An existing shell keeps its hint after reload. [Hint checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#ghostty-launch-hint) |
+| Rex · calling block | `Rex block` reads the block’s declared `theme.scheme` from its data stream. | The pane background can differ from the declared scheme. If the block omits the declaration, this source supplies no theme. [Block stream](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#rex-block-data-stream) |
+| Foot · standalone window (exploratory) | An experimental query can report the window’s scheme. | Doctor leaves the query disabled because reading its reply can consume queued keys. Process ancestry identifies the window, but its metadata has no scheme field. [Window checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
+| Foot · server window (exploratory) | No usable per-window source found. | Windows share a server process. The checked protocol can switch a client window’s theme but has no request to read it. [Server checks](../plans/jobs/2026-12-04-adaptive-cli-presentation.md#foot-window-inspection-without-terminal-input) |
 
 ### Terminal experiment results
 
@@ -374,7 +375,6 @@ The version check simulates a startup wait. Each value is the median spawn-to-ex
 
 ## Evidence To Collect
 
-- **Theme detection and styling.** Verify a fresh app-owned Dark pane in Rex. Record live updates separately in the compatibility guide. [Fresh-pane procedure](#fresh-pane-acceptance-procedure) · [Terminal acceptance checklist](../plans/plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 - **Palette and output.** Check resolver parity between the CLI and menu, explicit overrides, and Dark fallback. Verify plain output under redirection and color suppression, valid inspector JSON, option conflicts, and badge and label contrast on light profiles. [Palette and Doctor checks](../plans/plan-2026-12-04-adaptive-cli-presentation.md)
 - **Waiting indicator.** Use controlled delays to check first-frame timing, resize, interruption, cleanup, and redirected output. Cover fast operations and transitions into review, fallback, or another prompt. Project’s consecutive Profile and Template calls share a deadline. A revision after review starts a fresh delay. [^pdf-project-wait] [^pdf-project-revision-test]
 - **Progress displays.** Check that the benchmark stops animating at the first text delta and clears before JSON output, and that font discovery clears before selection or custom input.

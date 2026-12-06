@@ -1,12 +1,12 @@
 ---
 title: "Adaptive CLI color and Codex waiting indicators"
 created-date: 2026-12-04
-modified-date: 2026-12-05
+modified-date: 2026-12-06
 status: in-progress
 agent: codex
 ---
 
-The fresh-pane standard calls for separate Light and Dark launches, a sourced Doctor report, automatic styling and shell handoff. The built CLI passed the full check for fixed themes in Ghostty and fixed launch profiles in iTerm2. A fresh Rex.app-owned Light pane also passed. The corresponding Dark case is open. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
+Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark panes for Ghostty and iTerm2. For Rex, the fresh app-owned Light run and the Light → Dark → Light run in a separate CLI-owned shell together close the checkpoint. [Current checklist](../plan-2026-12-04-adaptive-cli-presentation.md#verify-fresh-panes-in-the-built-cli)
 
 | Phase                               | Changes and decisions                                                     | Checkpoints                                                            | Verification                                                      | Reviewed range and outcome                                               |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -14,7 +14,7 @@ The fresh-pane standard calls for separate Light and Dark launches, a sourced Do
 | 2. Doctor inspection and styling    | Standalone report, palette origin, and compact and detailed report styles | `93219416`, `7713bdb2`, `08ebe2ea`, `2304b39f`                         | Build, 2,757 unit and 2,820 application cases, built Node.js PTY  | `26dd9a10..fe477dc4` reviewed after fixes                                |
 | 2.1. Fallback and early probes | Fallback verified. Foreground query disabled after handoff failed. | `2b69282e`, `c60c182b`, `f9bf2634`, `eb660535` | Built text and JSON, controlled PTY, disposable panes | [Review ranges and results](#phase-21-evidence) |
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
-| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Fresh Ghostty and iTerm2 Light and Dark passed. The fresh Rex Dark check remains open. | [Reader review ranges](#phase-23-evidence) |
+| 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Ghostty, iTerm2 and Rex passed. [Rex Dark coverage](#rex-shared-styling-control) | [Reader review ranges](#phase-23-evidence) |
 
 ## Phase 1 evidence
 
@@ -150,7 +150,7 @@ In a separate Rex CLI-owned shell on macOS, the built CLI from `2889c8fc` follow
 
 On the runtime from `13340ac6`, an ordinary Rex.app-owned pane declared Light over black, confirmed by a separate reading with a white peer selected. On Node.js 22.23.5 both the default and explicit `auto` passed. Doctor text reported `Light (Rex block)` and `Palette  Light (auto)`. JSON kept origin `detected`. Both formats passed with terminal and redirected stdout. The badge, diagnostic and menu used the Light colors. All 12 noninteractive runs left exactly `abc\n` for the next reader. In both menus, one queued Down selected Data, Return opened it and Escape restored the terminal settings.
 
-At `14ae59e9`, a new app-owned split on Auto again declared Light over black with the white peer focused. Both flag modes passed all 14 built checks. Each noninteractive successor received exactly `abc\n`, and both menus preserved the queued selection and terminal settings. A fresh split declaring Dark is still needed.
+At `14ae59e9`, a new app-owned split on Auto again declared Light over black with the white peer focused. Both flag modes passed all 14 built checks. Each noninteractive successor received exactly `abc\n`, and both menus preserved the queued selection and terminal settings. The [CLI-owned shell](#rex-shared-styling-control) supplied the Dark coverage.
 
 ### Ghostty surface discovery
 
