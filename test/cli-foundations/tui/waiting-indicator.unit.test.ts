@@ -71,6 +71,8 @@ test("stopping before the first frame leaves the cursor and following output alo
 
 test("the first frame uses the latest label at the original deadline, then cycles every 100 ms", () => {
   const terminal = new CapturedTerminal();
+  const writes: string[] = [];
+  terminal.on("data", (chunk: string) => writes.push(chunk));
   const clock = createClock();
   const waiting = startWaitingIndicator(terminal, "Profile", { env: {}, schedule: clock.schedule });
 
@@ -84,11 +86,11 @@ test("the first frame uses the latest label at the original deadline, then cycle
   expect(terminal.text).toBe("⠋ Template");
   waiting.updateLabel("Project");
   clock.advanceTo(350);
-  expect(terminal.text.endsWith("⠙ Project")).toBe(true);
+  expect(writes).toEqual(["⠋ Template", "\r⠙ Project\x1b[K"]);
   clock.advanceTo(1_249);
   expect(terminal.text.match(/[\u2800-\u28ff]/gu)?.join("")).toBe("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏");
   clock.advanceTo(1_250);
-  expect(terminal.text.endsWith("⠋ Project")).toBe(true);
+  expect(writes.slice(1)).toEqual(Array.from("⠙⠹⠸⠼⠴⠦⠧⠇⠏⠋", (frame) => `\r${frame} Project\x1b[K`));
   waiting.stop();
 });
 
@@ -110,7 +112,7 @@ test("resize clears reflowed rows and fits printable width before applying the a
   clock.advanceTo(349);
   expect(terminal.text).toBe(resized);
   clock.advanceTo(350);
-  expect(terminal.text.endsWith("\x1b[36m⠙ 源\x1b[39m")).toBe(true);
+  expect(terminal.text.endsWith("\r\x1b[36m⠙ 源\x1b[39m\x1b[K")).toBe(true);
 
   terminal.resize(1);
   terminal.text = "";

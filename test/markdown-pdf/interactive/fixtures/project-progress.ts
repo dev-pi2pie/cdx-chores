@@ -117,7 +117,7 @@ const templateRunner: MarkdownPdfTemplateCodexRunner = async () => {
     } else {
       const before = stderr.text;
       advance(100);
-      assert.equal(stderr.text, `${before}${clear}⠙ ${templateLabel}`);
+      assert.equal(stderr.text, `${before}\r⠙ ${templateLabel}\x1b[K`);
     }
   }
   const response = JSON.parse(adaptedTemplateResponse());

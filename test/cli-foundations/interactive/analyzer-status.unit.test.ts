@@ -73,7 +73,7 @@ test("preparation alone can finish without scheduling a wait or clearing twice",
 
   expect(stdout.text).toBe(stopped);
   expect(stopped).toBe(
-    " Codex Thinking... sampling \r\x1b[2K\r Codex Thinking... grouping \r\x1b[2K\r",
+    " Codex Thinking... sampling \r Codex Thinking... grouping \x1b[K\r\x1b[2K\r",
   );
   expect(scheduledCount()).toBe(0);
   expect(stdout.listenerCount("resize")).toBe(0);

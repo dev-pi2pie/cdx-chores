@@ -72,10 +72,12 @@ test.each([false, true])(
       stderr.columns = 110;
       stderr.emit("resize");
       expect(chunks.at(-1)).toBe(
-        "[1/4] fixture-模型 · Fast requested · Warm-up · Streaming · 2.5 s elapsed",
+        "\r[1/4] fixture-模型 · Fast requested · Warm-up · Streaming · 2.5 s elapsed\x1b[K",
       );
       progress.start({ ...selection, warmup: false, round: 1 });
-      expect(chunks.at(-1)).toMatch(/^\[2\/4\].*Waiting for text · 0\.0 s elapsed$/);
+      expect(chunks.at(-1)).toBe(
+        "\r[2/4] fixture-模型 · Fast requested · Trial 1/3 · Waiting for text · 0.0 s elapsed\x1b[K",
+      );
       expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
       expect(stdout.text).toBe("");
     } finally {

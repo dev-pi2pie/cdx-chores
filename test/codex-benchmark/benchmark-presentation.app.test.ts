@@ -482,7 +482,9 @@ test.each(["TTY", "redirected", "--no-color", "NO_COLOR"] as const)(
       } else {
         expect(run.stderr).toBe(`${label}${warning}\n${label}${warning}\n`);
       }
-      if (mode !== "TTY") expect(run.stderr.replaceAll("\x1b[2K", "")).not.toContain("\x1b");
+      if (mode !== "TTY") {
+        expect(run.stderr.replaceAll("\x1b[2K", "").replaceAll("\x1b[K", "")).not.toContain("\x1b");
+      }
 
       expect(run.stdout).not.toContain("\x1b");
       const report = JSON.parse(run.stdout);

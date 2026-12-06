@@ -356,3 +356,7 @@ Re-review passed for all three content ranges. The final section reran 60 focuse
 - **PDF completion** (`4de3b90c..26947a35`). Re-review found that interrupting a warning’s palette lookup after the PDF was saved could hide the success message. The CLI now prints the warnings and saved path. A synthetic render confirmed that cancellation before publication still exits 130 and leaves the destination absent. [Rendering check](../../../test/markdown-pdf/actions/rendering/diagnostics.app.test.ts)
 
 Re-review of `757ad7f6..26947a35` against canary passed with 98 focused tests and no remaining findings. The managed unit and application suites passed all 2,762 and 2,829 cases respectively. A built Node.js 22 run observed zero theme-worker launches for the CSV conversion and one for the automatic version badge.
+
+### Single-row waiting indicator redraw
+
+Single-row waits now redraw in one write per tick. Visual checks showed no flicker in Ghostty or iTerm2. [Captured frames](../../../test/cli-foundations/tui/waiting-indicator.unit.test.ts)
