@@ -1,4 +1,4 @@
-import type { TerminalTheme } from "../../palette";
+import type { TerminalTheme } from "../reading";
 
 // A binary snapshot precedes the server's nonce-tagged terminal messages.
 // Keep only a partial marker or message as WebSocket chunks arrive.

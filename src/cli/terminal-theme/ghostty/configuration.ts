@@ -1,7 +1,8 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { classifySrgb, type TerminalTheme } from "../palette";
+import { classifySrgb } from "../luminance";
+import type { TerminalTheme } from "../reading";
 import type { GhosttyLaunch } from "./launch";
 
 type ConfigFile = { path: string; optional: boolean };

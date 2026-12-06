@@ -1,10 +1,7 @@
 import { getCliColors, getCliPalette } from "../colors";
-import {
-  classifyLuminance,
-  paletteFromReading,
-  type TerminalTheme,
-  type TerminalThemeReading,
-} from "../palette";
+import { paletteFromReading } from "../palette";
+import { classifyLuminance } from "../terminal-theme/luminance";
+import type { TerminalTheme, TerminalThemeReading } from "../terminal-theme/reading";
 import type { CliRuntime } from "../types";
 
 export interface TerminalBackground {

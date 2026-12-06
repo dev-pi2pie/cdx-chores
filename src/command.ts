@@ -2,12 +2,12 @@ import { Command, CommanderError, Option } from "commander";
 
 import { getCliColors, getCliPalette, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
-import { collectTerminalTheme } from "./cli/doctor/collect-terminal-theme";
+import { ghosttyLaunchHint } from "./cli/terminal-theme/ghostty/hint";
+import { collectTerminalTheme } from "./cli/terminal-theme/collect";
 import { toCliError } from "./cli/errors";
 import { runInteractiveMode } from "./cli/interactive";
 import {
   CLI_COLOR_THEMES,
-  ghosttyLaunchHint,
   paletteFromReading,
   parseCliColorTheme,
   resolveCliPalette,

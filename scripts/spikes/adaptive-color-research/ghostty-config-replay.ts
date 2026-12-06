@@ -4,10 +4,11 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
-import { readFixedGhosttyTheme } from "../../../src/cli/ghostty/configuration";
-import { launchOptions, launchDirectories } from "../../../src/cli/ghostty/launch";
-import { readGhosttyConfiguration } from "../../../src/cli/ghostty/palette";
-import { ghosttyLaunchHint, resolveCliPalette } from "../../../src/cli/palette";
+import { readFixedGhosttyTheme } from "../../../src/cli/terminal-theme/ghostty/configuration";
+import { launchOptions, launchDirectories } from "../../../src/cli/terminal-theme/ghostty/launch";
+import { readGhosttyConfiguration } from "../../../src/cli/terminal-theme/ghostty/reader";
+import { ghosttyLaunchHint } from "../../../src/cli/terminal-theme/ghostty/hint";
+import { resolveCliPalette } from "../../../src/cli/palette";
 
 async function fixedBackgrounds() {
   const home = mkdtempSync(join(tmpdir(), "cli-ghostty-"));

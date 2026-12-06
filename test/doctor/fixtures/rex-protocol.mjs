@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { readRexBlockScheme } from "../../../src/cli/doctor/rex/reader.ts";
+import { readRexBlockScheme } from "../../../src/cli/terminal-theme/rex/transport.ts";
 
 const block = "block:" + randomUUID();
 const session = "session:" + randomUUID();

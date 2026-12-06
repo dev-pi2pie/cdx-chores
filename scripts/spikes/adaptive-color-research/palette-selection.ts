@@ -1,6 +1,7 @@
 // Run with Bun to check how supplied readings and explicit choices resolve.
 import assert from "node:assert/strict";
-import { classifyLuminance, paletteFromReading, resolveCliPalette } from "../../../src/cli/palette";
+import { classifyLuminance } from "../../../src/cli/terminal-theme/luminance";
+import { paletteFromReading, resolveCliPalette } from "../../../src/cli/palette";
 
 const cutoff = Math.sqrt(0.0525) - 0.05;
 assert.equal(classifyLuminance(cutoff - Number.EPSILON), "dark");

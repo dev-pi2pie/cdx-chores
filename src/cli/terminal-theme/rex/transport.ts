@@ -2,7 +2,7 @@ import { on, once } from "node:events";
 import { createConnection } from "node:net";
 import WebSocket from "ws";
 
-import type { TerminalTheme } from "../../palette";
+import type { TerminalTheme } from "../reading";
 import type { RexProcesses } from "./identity";
 import { RexInitialTheme } from "./stream.ts";
 

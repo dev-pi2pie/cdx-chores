@@ -1,4 +1,5 @@
-import type { CliColorTheme, CliPalette, TerminalTheme } from "./palette";
+import type { CliColorTheme, CliPalette } from "./palette";
+import type { TerminalTheme } from "./terminal-theme/reading";
 
 export interface CliRuntime {
   cwd: string;

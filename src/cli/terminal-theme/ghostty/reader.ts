@@ -1,6 +1,7 @@
 import { fork } from "node:child_process";
-import { isLocalGhostty, type TerminalTheme } from "../palette";
-import type { CliRuntime } from "../types";
+import type { TerminalTheme } from "../reading";
+import { isLocalGhostty } from "./hint";
+import type { CliRuntime } from "../../types";
 
 // Both published module formats use the same ESM helper.
 const asset = import.meta.url.endsWith(".ts") ? "./lookup.ts" : "../esm/ghostty-lookup.mjs";

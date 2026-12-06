@@ -1,7 +1,7 @@
 // Replay Rex stream messages with Bun. No Rex server is required.
 import assert from "node:assert/strict";
-import { rexBlockEndpoint } from "../../../src/cli/doctor/rex/endpoint";
-import { RexInitialTheme } from "../../../src/cli/doctor/rex/stream";
+import { rexBlockEndpoint } from "../../../src/cli/terminal-theme/rex/endpoint";
+import { RexInitialTheme } from "../../../src/cli/terminal-theme/rex/stream";
 
 const block = "block:00000000-1111-2222-3333-444444444444";
 

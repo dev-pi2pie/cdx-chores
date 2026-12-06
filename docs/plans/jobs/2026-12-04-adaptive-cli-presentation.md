@@ -16,6 +16,10 @@ Built Doctor, automatic styling and shell handoff passed in fresh Light and Dark
 | 2.2. Inspector standard and collector design | Effective session scheme, optional RGB, scoped readers and deterministic resolution | [Design checkpoints](#multi-source-design-verification) | TypeScript sketch, 14 resolver rows, 21 focused tests, built fallback and PTY replay | `3834198f..44cea0f7` · No remaining design findings |
 | 2.3. Fresh-pane theme detection and shared styling | Accept live, launch-hint and fixed-configuration sources with a named origin. Dark is the automatic fallback. | [Candidate results](#phase-23-evidence) | Ghostty, iTerm2 and Rex passed. [Rex Dark coverage](#rex-shared-styling-control) | [Reader review ranges](#phase-23-evidence) |
 
+## Phase 2.4 evidence
+
+Command startup and Doctor now use the shared collector. The four source replays and four Doctor formatting cases passed before and after the move from `433aeff3`. Both module formats built with the relocated Ghostty helper.
+
 ## Phase 1 evidence
 
 - Standard commands and the menu selected the same palette. PTY and live checks confirmed the Light badge styling and the Dark fallback for `--version`. [CLI color guide](../../guides/cli-output-and-color.md)

@@ -5,7 +5,8 @@ import { promisify } from "node:util";
 import { XMLParser } from "fast-xml-parser";
 
 import { CliError } from "../errors";
-import { classifySrgb, type TerminalTheme } from "../palette";
+import { classifySrgb } from "./luminance";
+import type { TerminalTheme } from "./reading";
 import type { CliRuntime } from "../types";
 
 const run = promisify(execFile);

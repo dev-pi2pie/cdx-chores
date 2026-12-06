@@ -7,7 +7,7 @@ agent: codex
 
 ## Why a shared directory?
 
-Command startup and Doctor both import `collectTerminalTheme` from `src/cli/doctor/`. The Rex and iTerm2 readers also live under Doctor, while Ghostty’s reader lives in `src/cli/ghostty/` and its launch hint lives in `src/cli/palette.ts`. Grouping detection under `src/cli/terminal-theme/` gives both callers one place to find the supported sources. [Current collector](../../src/cli/doctor/collect-terminal-theme.ts) · [Sources and limits](research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
+Command startup and Doctor both import `collectTerminalTheme` from `src/cli/doctor/`. The Rex and iTerm2 readers also live under Doctor, while Ghostty’s reader lives in `src/cli/ghostty/` and its launch hint lives in `src/cli/palette.ts`. Grouping detection under `src/cli/terminal-theme/` gives both callers one place to find the supported sources. [Current collector](../../src/cli/terminal-theme/collect.ts) · [Sources and limits](research-2026-12-04-adaptive-cli-presentation.md#terminal-theme-collector-matrix)
 
 ## Names and responsibilities
 

@@ -1,5 +1,5 @@
 import type { DependencyCommandRunner } from "../deps";
-import { collectTerminalTheme } from "../doctor/collect-terminal-theme";
+import { collectTerminalTheme } from "../terminal-theme/collect";
 import { inspectDoctor, type DoctorInspectorOverrides } from "../doctor/inspect";
 import { serializeDoctorJson } from "../doctor/json";
 import { renderCompactDoctorReport, renderDetailedDoctorReport } from "../doctor/render";
