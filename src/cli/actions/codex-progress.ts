@@ -1,3 +1,4 @@
+import { startWaitingIndicator } from "../tui/waiting-indicator";
 import { printLine } from "./shared";
 
 export type DirectCodexProgressStatus = "done" | "fallback" | "error";
@@ -46,7 +47,6 @@ export function createCodexProgressSession(
 
 export function createDirectCodexProgressPresenter(
   stream: NodeJS.WritableStream,
-  options: { clearLine?: boolean } = {},
 ): CodexProgressPresenter {
   const ttyStream = stream as TtyWritableStream;
   let label: string | undefined;
@@ -70,39 +70,26 @@ export function createDirectCodexProgressPresenter(
     };
   }
 
-  const frames = ["-", "\\", "|", "/"];
-  let frameIndex = 0;
-  let timer: NodeJS.Timeout | undefined;
-
-  const render = () => {
-    if (!label || stopped) return;
-    const frame = frames[frameIndex % frames.length] ?? "-";
-    frameIndex += 1;
-    stream.write(`\r${options.clearLine === false ? "" : "\x1b[2K"}${label}... ${frame}`);
-  };
+  let indicator: ReturnType<typeof startWaitingIndicator> | undefined;
 
   return {
     start(nextLabel) {
       if (stopped) return;
       label = nextLabel;
-      if (!timer) {
-        render();
-        timer = setInterval(render, 120);
-      } else {
-        render();
-      }
+      if (indicator) indicator.updateLabel(nextLabel);
+      else indicator = startWaitingIndicator(stream, nextLabel);
     },
     update(nextLabel) {
       if (stopped || label === nextLabel) return;
       label = nextLabel;
-      render();
+      indicator?.updateLabel(nextLabel);
     },
     stop(status) {
-      if (stopped || !label) return;
+      if (stopped || !indicator) return;
       stopped = true;
-      if (timer) clearInterval(timer);
-      timer = undefined;
-      stream.write(`\r${options.clearLine === false ? "" : "\x1b[2K"}${label}... ${status}\n`);
+      indicator.stop();
+      indicator = undefined;
+      if (label) printLine(stream, `${label}... ${status}`);
     },
   };
 }
@@ -110,9 +97,8 @@ export function createDirectCodexProgressPresenter(
 export function startDirectCodexProgress(
   stream: NodeJS.WritableStream,
   label: string,
-  options: { clearLine?: boolean } = {},
 ): DirectCodexProgress {
-  const presenter = createDirectCodexProgressPresenter(stream, options);
+  const presenter = createDirectCodexProgressPresenter(stream);
   presenter.start(label);
   return { stop: (status) => presenter.stop(status) };
 }

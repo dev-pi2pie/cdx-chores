@@ -13,6 +13,7 @@ import {
   writeFile,
 } from "./fixtures";
 import type { CodexProgressPresenter } from "./fixtures";
+import { withAnsiTerminal } from "../../../helpers/cli-test-utils";
 
 afterEach(() => {
   mock.restore();
@@ -28,19 +29,22 @@ describe("Markdown PDF Profile Codex progress", () => {
         now: () => new Date("2026-06-15T08:15:00.000Z"),
       });
       (runtime.stderr as NodeJS.WritableStream & { isTTY?: boolean }).isTTY = true;
-      await actionMdPdfProfileCodex(runtime, {
-        codexRunner: adaptedRunner("article"),
-        dryRun: true,
-        input: "report.md",
-        intent: "article profile",
-        output: "profile.yml",
-      });
-
-      expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... -",
+      await withAnsiTerminal(() =>
+        actionMdPdfProfileCodex(runtime, {
+          codexRunner: async () => {
+            await Bun.sleep(420);
+            return adaptedRunner("article")();
+          },
+          dryRun: true,
+          input: "report.md",
+          intent: "article profile",
+          output: "profile.yml",
+        }),
       );
+
+      expect(stderr.text).toContain("⠋ Requesting Codex Markdown PDF profile recommendation");
       expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... done\n",
+        "\r\x1b[2K\rRequesting Codex Markdown PDF profile recommendation... done\n",
       );
       expect(stdout.text).toContain("Decision: adapted");
     });
@@ -100,11 +104,9 @@ describe("Markdown PDF Profile Codex progress", () => {
         },
       );
 
+      expect(stderr.text).not.toMatch(/[\r\u2800-\u28ff]/u);
       expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... -",
-      );
-      expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... error\n",
+        "Requesting Codex Markdown PDF profile recommendation... error\n",
       );
     });
   });
@@ -137,10 +139,10 @@ describe("Markdown PDF Profile Codex progress", () => {
       });
 
       expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... fallback\n",
+        "Requesting Codex Markdown PDF profile recommendation... fallback\n",
       );
       expect(stderr.text).not.toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... error\n",
+        "Requesting Codex Markdown PDF profile recommendation... error\n",
       );
       expect(stdout.text).toContain("Decision: conservative-fallback");
     });
@@ -180,8 +182,7 @@ describe("Markdown PDF Profile Codex progress", () => {
         },
       );
 
-      const errorStop =
-        "\r\u001b[2KRequesting Codex Markdown PDF profile recommendation... error\n";
+      const errorStop = "Requesting Codex Markdown PDF profile recommendation... error\n";
       const errorStops = stderr.text.split(errorStop).length - 1;
       expect(errorStops).toBe(1);
     });

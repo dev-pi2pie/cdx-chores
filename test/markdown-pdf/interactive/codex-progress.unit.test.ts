@@ -40,10 +40,8 @@ describe("Markdown PDF Interactive Codex progress labels", () => {
     presenter.update("Requesting Codex Markdown PDF project template recommendation");
     presenter.stop("done");
 
-    expect(stderr.text).toContain("Preparing project profile with Codex... -");
-    expect(stderr.text).toContain("Preparing project template with Codex... \\");
-    expect(stderr.text).toContain("Preparing project template with Codex... done\n");
-    expect(stderr.text).not.toContain("Requesting Codex");
+    expect(stderr.text).toBe("Preparing project template with Codex... done\n");
+    expect(stderr.listenerCount("resize")).toBe(0);
   });
 
   test("prints stable non-TTY stage lines without animation control codes", () => {
