@@ -1,3 +1,4 @@
+import { withAnsiTerminal } from "../../helpers/cli-test-utils";
 import {
   describe,
   expect,
@@ -209,4 +210,3 @@ describe("cli action modules: data query header modes", () => {
       }),
   );
 });
-import { withAnsiTerminal } from "../../helpers/cli-test-utils";
