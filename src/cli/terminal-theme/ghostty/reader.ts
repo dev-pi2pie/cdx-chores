@@ -3,18 +3,17 @@ import type { TerminalTheme } from "../reading";
 import { isLocalGhostty } from "./hint";
 import type { CliRuntime } from "../../types";
 
-// Both published module formats use the same ESM helper.
-const asset = import.meta.url.endsWith(".ts") ? "./lookup.ts" : "../esm/ghostty-lookup.mjs";
-function configuredTheme(
+async function configuredTheme(
   binDir: string,
   platform: NodeJS.Platform,
   signal: AbortSignal,
 ): Promise<TerminalTheme | undefined> {
   if (platform !== process.platform || (platform !== "darwin" && platform !== "linux"))
-    return Promise.resolve(undefined);
+    return undefined;
+  const { workerUrl } = await import("./lookup");
   signal.throwIfAborted();
   return new Promise((resolve) => {
-    const child = fork(new URL(asset, import.meta.url), [binDir], {
+    const child = fork(workerUrl, [binDir], {
       execArgv: [],
       env: {},
       stdio: ["ignore", "ignore", "ignore", "ipc"],

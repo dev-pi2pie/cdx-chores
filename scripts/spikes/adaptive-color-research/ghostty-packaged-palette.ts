@@ -1,8 +1,10 @@
-// Run with Node after building. Exercise the shipped helper before substituting fixtures.
+// Run with Node after a clean build. All fixture changes stay in the temporary copy.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -16,64 +18,66 @@ import { fileURLToPath } from "node:url";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const dir = mkdtempSync(join(realpathSync(tmpdir()), "ghostty-palette-"));
-const worker = join(dir, "esm/ghostty-lookup.mjs");
+const bin = join(dir, "esm/bin.mjs");
+const binDir = join(dir, "bin");
 const doctor = ["doctor", "--terminal-theme", "--json"];
+let currentCheck = "";
 
-// Observe the actual child and its IPC reply, even when fallback is expected.
-// A missing worker can produce the same Doctor report but cannot send a reply.
-const invoke = `
-  import { subscribe } from "node:diagnostics_channel";
-  import { writeFileSync } from "node:fs";
-  import { createRequire } from "node:module";
-  const { args, format, tty, supplied, worker } = JSON.parse(process.argv[1]);
-  const workers = [];
-  subscribe("child_process", ({process: child}) => {
-    child.once("spawn", () => {
-      if (!child.spawnargs.includes(worker)) return;
-      const trace = { replies: [] };
-      workers.push(trace);
-      child.ref();
-      child.on("message", message => trace.replies.push(message));
-      child.once("exit", (code, signal) => Object.assign(trace, {code, signal}));
-    });
-  });
-  process.once("beforeExit", () => writeFileSync("workers.json", JSON.stringify(workers)));
-  if (tty) {
-    process[tty].isTTY = true;
-    process[tty].getColorDepth = () => 24;
+function showCheck(label: string) {
+  currentCheck = label;
+  if (process.stderr.isTTY) {
+    const width = (process.stderr.columns || 80) - 1;
+    process.stderr.write("\r\x1b[2K" + label.slice(0, width));
   }
-  const {runCli} = format === "cjs"
-    ? createRequire(import.meta.url)("./cjs/index.cjs")
-    : await import("./esm/index.mjs");
-  await runCli(["node", "cli", ...args], {terminalTheme: supplied});
-`;
+}
 
 interface RunOptions {
-  format?: "esm" | "cjs";
+  format?: "esm" | "cjs" | "bin";
   tty?: "stdout" | "stderr" | null;
   hint?: string;
   supplied?: "light";
   status?: number;
+  fixedConfig?: boolean;
+  stallWorker?: boolean;
 }
 
 function run(
   args: string[],
-  { format = "esm", tty = "stdout", hint = "", supplied, status = 0 }: RunOptions = {},
+  {
+    format = "esm",
+    tty = "stdout",
+    hint = "",
+    supplied,
+    status = 0,
+    fixedConfig = true,
+    stallWorker = false,
+  }: RunOptions = {},
 ) {
   rmSync(join(dir, "workers.json"), { force: true });
+  writeFileSync(
+    join(dir, "request.json"),
+    JSON.stringify({ args, format, tty, supplied, bin, stallWorker }),
+  );
+  // A Node process named ghostty supplies the worker with a known ancestor and config.
   const result = spawnSync(
-    process.execPath,
-    ["--input-type=module", "-e", invoke, JSON.stringify({ args, format, tty, supplied, worker })],
+    fixedConfig ? join(binDir, "ghostty") : process.execPath,
+    fixedConfig ? [] : ["invoke.mjs"],
     {
       cwd: dir,
       env: {
         PATH: process.env.PATH,
+        HOME: dir,
+        XDG_CONFIG_HOME: join(dir, ".config"),
+        SPIKE_NODE: process.execPath,
         TERM_PROGRAM: "ghostty",
-        GHOSTTY_BIN_DIR: join(dir, "absent"),
+        GHOSTTY_BIN_DIR: binDir,
         GHOSTTY_SURFACE_ID: "fixture",
         CDX_CHORES_GHOSTTY_LAUNCH_HINT: hint,
       },
       encoding: "utf8",
+      input: fixedConfig
+        ? 'require("node:child_process").execFileSync(process.env.SPIKE_NODE, ["invoke.mjs"], { stdio: "inherit" })'
+        : undefined,
       timeout: 5000,
     },
   );
@@ -87,19 +91,60 @@ function run(
 }
 
 try {
+  showCheck("Preparing the Ghostty fixture");
   assert.ok(["darwin", "linux"].includes(process.platform), "Run on a supported Ghostty platform.");
   for (const format of ["esm", "cjs"] as const) {
     cpSync(join(repo, "dist", format), join(dir, format), { recursive: true });
   }
   symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"));
+  assert.equal(existsSync(join(dir, "esm/ghostty-lookup.mjs")), false, "Expected a clean build");
+  cpSync(new URL("./ghostty-fixture-cli.mjs", import.meta.url), join(dir, "invoke.mjs"));
+  mkdirSync(binDir);
+  cpSync(process.execPath, join(binDir, "ghostty"));
+  const configDir = join(dir, ".config/ghostty");
+  mkdirSync(configDir, { recursive: true });
 
-  for (const format of ["esm", "cjs"] as const) {
-    const result = run(doctor, { format, tty: "stderr" });
-    assert.deepEqual(JSON.parse(result.stdout).palette, { theme: "dark", origin: "fallback" });
-    assert.deepEqual(result.workers, [{ replies: [null], code: 0, signal: null }], format);
+  showCheck("Checking CLI help and version");
+  for (const arg of ["--help", "--version"]) {
+    const result = spawnSync(process.execPath, [bin, arg], { encoding: "utf8", cwd: dir });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.trim());
   }
 
-  writeFileSync(worker, 'process.send("dark");');
+  for (const [theme, background] of [
+    ["light", "#ffffff"],
+    ["dark", "#000000"],
+  ] as const) {
+    showCheck(`Checking built Doctor with ${theme} config`);
+    writeFileSync(join(configDir, "config"), `background = ${background}\n`);
+    const result = run(doctor, { format: "bin" });
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.theme, theme);
+    assert.equal(report.source, "Ghostty config");
+    assert.deepEqual(report.palette, { theme, origin: "ghostty-configuration" });
+    assert.deepEqual(result.workers, [{ replies: [theme], code: 0, signal: null }]);
+  }
+  writeFileSync(join(configDir, "config"), "background = #ffffff\n");
+
+  for (const format of ["esm", "cjs"] as const) {
+    showCheck(`Checking the ${format.toUpperCase()} worker`);
+    const result = run(doctor, { format, tty: "stderr", fixedConfig: false });
+    assert.deepEqual(JSON.parse(result.stdout).palette, { theme: "dark", origin: "fallback" });
+    assert.deepEqual(result.workers, [{ replies: [null], code: 0, signal: null }], format);
+    const light = run(doctor, { format });
+    const report = JSON.parse(light.stdout);
+    assert.equal(report.theme, "light");
+    assert.equal(report.source, "Ghostty config");
+    assert.deepEqual(report.palette, { theme: "light", origin: "ghostty-configuration" });
+    assert.deepEqual(light.workers, [{ replies: ["light"], code: 0, signal: null }], format);
+  }
+
+  showCheck("Checking palette routing");
+  const lightBadge = run(["--version"], { format: "bin" });
+  assert.ok(lightBadge.stdout.includes("\x1b[48;2;244;248;252m"));
+  assert.deepEqual(lightBadge.workers, [{ replies: ["light"], code: 0, signal: null }]);
+
+  writeFileSync(join(configDir, "config"), "background = #000000\n");
   const normalExit = [{ replies: ["dark"], code: 0, signal: null }];
   assert.deepEqual(run(["--version"]).workers, normalExit);
   assert.deepEqual(run(["--version", "--color-theme=light"]).workers, []);
@@ -111,7 +156,7 @@ try {
 
   const error = run(["unknown-command"], { tty: "stderr", status: 1 });
   assert.deepEqual(error.workers, normalExit);
-  assert.match(error.stderr, /\x1b\[/u);
+  assert.ok(error.stderr.includes("\x1b["));
   assert.equal(error.stdout, "");
   const inspected = run(["--no-color", ...doctor], { supplied: "light", tty: "stderr" });
   assert.deepEqual(inspected.workers, normalExit);
@@ -121,6 +166,7 @@ try {
   assert.deepEqual(supplied.palette, { theme: "light", origin: "detected" });
 
   for (const hint of ["light", "dark"]) {
+    showCheck(`Checking the ${hint} launch hint`);
     const opposite = hint === "light" ? "dark" : "light";
     const auto = run([...doctor, "--color-theme=auto"], { hint });
     assert.deepEqual(auto.workers, []);
@@ -133,13 +179,18 @@ try {
     assert.deepEqual(forced.palette, { theme: opposite, origin: "explicit" });
   }
 
-  writeFileSync(worker, "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);");
-  const timedOut = run(doctor);
+  showCheck("Checking stalled-worker cleanup");
+  const timedOut = run(doctor, { stallWorker: true });
   assert.deepEqual(JSON.parse(timedOut.stdout).palette, { theme: "dark", origin: "fallback" });
   assert.deepEqual(timedOut.workers, [{ replies: [], code: null, signal: "SIGKILL" }]);
+  if (process.stderr.isTTY) process.stderr.write("\r\x1b[2K");
   console.log(
-    "Shipped ESM/CJS helper, palette routing, stream eligibility and timeout cleanup passed.",
+    "Built Doctor Light/Dark from Ghostty config, ESM/CJS worker, palette routing and timeout cleanup passed.",
   );
+} catch (error) {
+  if (process.stderr.isTTY) process.stderr.write("\r\x1b[2K");
+  console.error(`Failed: ${currentCheck}`);
+  throw error;
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

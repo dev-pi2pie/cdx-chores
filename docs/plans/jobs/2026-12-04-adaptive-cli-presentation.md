@@ -360,3 +360,7 @@ Re-review of `757ad7f6..26947a35` against canary passed with 98 focused tests an
 ### Single-row waiting indicator redraw
 
 Single-row waits now redraw in one write per tick. Visual checks showed no flicker in Ghostty or iTerm2. [Captured frames](../../../test/cli-foundations/tui/waiting-indicator.unit.test.ts)
+
+### Ghostty lookup packaging
+
+The Ghostty reader starts a private worker directly. After a clean build, Doctor reported Light and Dark from `Ghostty config` in the fixture. The ESM and CommonJS checks and stalled-worker cleanup also passed. [Built CLI check](../../../scripts/spikes/adaptive-color-research/ghostty-packaged-palette.ts)

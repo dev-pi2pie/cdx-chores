@@ -28,7 +28,7 @@ src/cli/
       reader.ts           # Bounded config lookup
       configuration.ts    # Read the fixed theme and background
       launch.ts           # Identify the instance and its config paths
-      lookup.ts           # Child-process entry bundled as ghostty-lookup.mjs
+      lookup.ts           # Private worker for reading Ghostty configuration
     rex/
       reader.ts           # Read the calling block’s declared scheme
       endpoint.ts
