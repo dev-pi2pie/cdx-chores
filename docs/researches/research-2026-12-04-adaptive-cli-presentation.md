@@ -2,7 +2,7 @@
 title: "Adaptive CLI Color and Codex Waiting Indicators"
 created-date: 2026-12-04
 modified-date: 2026-12-06
-status: in-progress
+status: completed
 agent: codex
 ---
 
