@@ -1,4 +1,5 @@
 import { input, select } from "@inquirer/prompts";
+import { styleText } from "node:util";
 import { selectInteractiveMenuChoice } from "../menu-prompt";
 import { getDisplayWidth, truncateToDisplayWidth } from "../../text-display-width";
 import type { CliPalette } from "../../palette";
@@ -148,12 +149,7 @@ export async function chooseFrameOption<Value extends string>(
         select<Value>(
           {
             ...options,
-            get choices() {
-              return promptChoices.map((choice) => ({
-                ...choice,
-                ...(choice.description ? { description: description(choice) } : {}),
-              }));
-            },
+            choices: promptChoices,
             loop: false,
             default: promptChoices.some(
               (choice) => choice.value === defaultValue && !choice.disabled,
@@ -163,7 +159,16 @@ export async function chooseFrameOption<Value extends string>(
             get pageSize() {
               return pageSize();
             },
-            theme: { style: { keysHelpTip: help } },
+            theme: {
+              style: {
+                // Keep choices stable so resizing and rendering preserve the active selection.
+                description: (text: string) => {
+                  const choice = promptChoices.find((choice) => choice.description === text);
+                  return styleText("cyan", choice ? (description(choice) ?? "") : text);
+                },
+                keysHelpTip: help,
+              },
+            },
           },
           { ...context, signal },
         ),

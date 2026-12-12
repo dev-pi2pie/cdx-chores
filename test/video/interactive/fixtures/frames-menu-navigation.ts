@@ -57,8 +57,8 @@ async function boundaries(): Promise<void> {
     "png",
   );
   await s.wait("Encoder choices");
-  await s.step(up + enter, "This option is disabled");
-  s.actualInput.write(down + enter);
+  assert(s.actualOutput.text.includes("PNG Unavailable"));
+  s.actualInput.write(up + enter);
   assert.equal(await prompt, "jpg");
   await s.clean();
 }
