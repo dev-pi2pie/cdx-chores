@@ -143,7 +143,21 @@ Contributor rules:
 
 Recommended stable release-note workflow:
 
-1. Generate the candidate stable notes from the current script.
+1. Before tagging, run the offline preview from the repository root. Set `--range` from the previous stable tag through the candidate commit, and pass the intended stable tag as `--current-tag`. This example assumes `HEAD` is the candidate for `v0.2.3` and `v0.2.2` is the previous stable tag.
+
+   ```bash
+   bash scripts/generate-stable-release-notes.sh \
+     --mode hybrid \
+     --offline \
+     --range v0.2.2..HEAD \
+     --previous-tag v0.2.2 \
+     --current-tag v0.2.3
+   ```
+
+   The preview works before the intended tag exists. In `hybrid` and `pr` modes, subjects ending in `(#123)` supply local PR numbers. GitHub merge subjects such as `Merge pull request #123 from owner/branch` supply any additional references under `### Changelog`. The generator uses the first non-empty line of the merge body when available, without treating the merger as the PR author. Merge commits stay out of the highlights.
+
+   The preview uses the checkout's GitHub `origin` for the compare link. If you supply `--repository` and the checkout has a GitHub origin, the two must match. Omit `--offline` to add GitHub metadata. Online progress and warnings go to stderr. The Markdown body goes to stdout.
+
 2. Review `README.md` and public guides for current stable-version wording.
 3. Review `feat` and `fix` commits since the previous stable tag.
 4. Collapse iterative commit clusters into final shipped outcomes.
