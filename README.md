@@ -44,11 +44,11 @@ cdx-chores
 For doctor checks in Interactive mode, choose `doctor`, then select `Summary`,
 `Details`, or `JSON`.
 
-Runtime requirement:
+Use an up-to-date Node.js release in one of these supported ranges.
 
-- Node.js `>= 22.23.5`
-
-Use an up-to-date Node.js 22, 24, or 26 release.
+- Node.js 22.x starting at `22.23.5`
+- Node.js 24.x starting at `24.15.0`
+- Node.js `26.0.0` or later
 
 ## Command Overview
 

@@ -1,5 +1,5 @@
 import { requireProcessCapabilities } from "./process-capabilities.ts";
-import { isSupportedNodeVersion } from "./prerequisites.ts";
+import { semver } from "bun";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, lstat, mkdir, open } from "node:fs/promises";
@@ -78,7 +78,6 @@ async function copyCache(sourceHome: string | undefined, cacheParts: string[]): 
 
 try {
   if (!SUITES.includes(suite)) throw new Error("Invalid suite.");
-  // process.versions avoids importing Bun types into the Node runtime compiler.
   if (!process.versions.bun) throw new Error("Bun is required.");
   versions.bun = version(process.versions.bun);
   prerequisite = "compatible ps observation and POSIX process-group access";
@@ -93,9 +92,9 @@ try {
         `${suite === "app" ? 'await import("node:sqlite");' : ""}process.stdout.write(process.versions.node);`,
       ]),
     );
-    // Match the repository's supported Node runtime floor before any source CLI
-    // or native package is exercised by tests.
-    if (!isSupportedNodeVersion(versions.node)) throw new Error("Unsupported Node runtime.");
+    const { default: manifest } = await import("../../../package.json");
+    if (!semver.satisfies(versions.node, manifest.engines.node))
+      throw new Error("Unsupported Node runtime.");
   }
   if (suite === "codex") {
     prerequisite = "Installed repository Codex CLI";
