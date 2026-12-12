@@ -63,6 +63,42 @@ async function boundaries(): Promise<void> {
   await s.clean();
 }
 
+async function colors(): Promise<void> {
+  const description = "Frame menu description";
+  for (const colorEnabled of [false, true]) {
+    const s = streams();
+    let raw = "";
+    s.actualOutput.on("data", (chunk) => {
+      raw += String(chunk);
+    });
+    const prompt = chooseFrameOption(
+      { ...s.io, colorEnabled, colorTheme: "light" },
+      "Frame menu colors",
+      [
+        { name: "Unavailable", value: "disabled", disabled: true },
+        { name: "Select frame", value: "frame", description },
+        { name: "Back", value: "back" },
+      ],
+      "back",
+    );
+    await s.wait(description);
+    if (colorEnabled) {
+      assert(raw.includes(`\x1b[30m${description}\x1b[39m`));
+      assert(raw.includes("Select frame\x1b[39m"));
+    } else {
+      assert(
+        !raw
+          .split("\x1b[")
+          .slice(1)
+          .some((sequence) => /^[\d;]*m/.test(sequence)),
+      );
+    }
+    s.actualInput.write(enter);
+    assert.equal(await prompt, "frame");
+    await s.clean();
+  }
+}
+
 async function cadence(): Promise<void> {
   const s = streams();
   const prompt = promptFrameCadence(s.io, exact(5_100n), { interval: "1s" });
@@ -575,6 +611,7 @@ const guard = setTimeout(() => {
 }, 10_000);
 try {
   if (scenario === "boundaries") await boundaries();
+  else if (scenario === "colors") await colors();
   else if (scenario === "resize") await resizedDescriptions();
   else if (scenario === "cadence") await cadence();
   else if (scenario === "count-information") await countInformation();

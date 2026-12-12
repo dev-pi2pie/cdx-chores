@@ -1,14 +1,12 @@
 import { input, select } from "@inquirer/prompts";
-import { styleText } from "node:util";
-import { selectInteractiveMenuChoice } from "../menu-prompt";
+import { getMenuTheme, selectInteractiveMenuChoice, type MenuPresentation } from "../menu-prompt";
+import { resolveCliColorEnabled } from "../../colors";
 import { getDisplayWidth, truncateToDisplayWidth } from "../../text-display-width";
-import type { CliPalette } from "../../palette";
 
-export interface FramePromptIO {
+export interface FramePromptIO extends Partial<MenuPresentation> {
   input: NodeJS.ReadStream;
   output: NodeJS.WritableStream;
   signal?: AbortSignal;
-  palette?: CliPalette;
 }
 
 function cancelledPrompt(cause?: unknown): Error {
@@ -138,6 +136,14 @@ export async function chooseFrameOption<Value extends string>(
       Math.min(7, rows - lines(`? ${promptMessage}`) - lines(help()) - descriptionRows - 2),
     );
   };
+  const theme = getMenuTheme(
+    {
+      colorEnabled: io.colorEnabled ?? resolveCliColorEnabled(),
+      colorTheme: io.colorTheme,
+      palette: io.palette,
+    },
+    io.output,
+  );
   return await selectInteractiveMenuChoice({
     message: promptMessage,
     choices: promptChoices,
@@ -160,11 +166,14 @@ export async function chooseFrameOption<Value extends string>(
               return pageSize();
             },
             theme: {
+              ...theme,
               style: {
+                ...theme.style,
                 // Keep choices stable so resizing and rendering preserve the active selection.
                 description: (text: string) => {
                   const choice = promptChoices.find((choice) => choice.description === text);
-                  return styleText("cyan", choice ? (description(choice) ?? "") : text);
+                  const fitted = choice ? (description(choice) ?? "") : text;
+                  return fitted ? theme.style.description(fitted) : fitted;
                 },
                 keysHelpTip: help,
               },
