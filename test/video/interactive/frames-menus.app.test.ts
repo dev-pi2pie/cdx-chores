@@ -3,6 +3,7 @@ import { runFrameMenuFixture } from "./fixtures/frames-menu-fixture";
 
 for (const scenario of [
   "boundaries",
+  "colors",
   "resize",
   "cadence",
   "count-information",

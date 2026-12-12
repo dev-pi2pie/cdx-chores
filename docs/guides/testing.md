@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-05
+modified-date: 2026-12-12
 status: completed
 agent: codex
 ---
@@ -59,9 +59,9 @@ Additional prerequisites depend on the selected suite:
 | Codex | Node.js and the repository-installed Codex CLI at `node_modules/.bin/codex` |
 | Pandoc | Pandoc available on `PATH` |
 
-Node preflight requires Node.js 22.23.5 or later. Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches; it does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. The suite requirements are defined in [`suite-policy.ts`](../../scripts/testing/suites/suite-policy.ts).
+Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.23.5 || ^24.15.0 || >=26.0.0`. This preserves the project's Node.js 22 minimum and accounts for Inquirer 9's exclusions of Node.js 23, 24.x before 24.15.0, and 25.
 
-Use an up-to-date Node.js 22, 24, or 26 release. The package minimum and preflight are lower-bound checks. The resolved Inquirer packages declare `^20.17.0 || ^22.13.0 || >=23.5.0`. Built CLI smoke checks for this dependency refresh passed on Node.js `22.23.5`, `24.22.3`, and `26.13.1`.
+Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [runtime verification record](../plans/jobs/2026-12-12-v0.2.3-canary.3-dependency-refresh.md#2026-12-12-nodejs-compatibility-follow-up).
 
 Application tests require Excel and SQLite extensions matching the installed DuckDB runtime. After a DuckDB upgrade, extensions cached for an older runtime do not satisfy preflight. From the repository root, build the current checkout and explicitly install its matching extensions before running the application suite or `test:all`:
 

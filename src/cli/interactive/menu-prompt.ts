@@ -36,7 +36,7 @@ export interface SelectInteractiveMenuChoiceOptions<Value extends string> {
   ) => Promise<Value>;
 }
 
-function getMenuTheme(runtime: MenuPresentation, output: NodeJS.WritableStream) {
+export function getMenuTheme(runtime: MenuPresentation, output: NodeJS.WritableStream) {
   const colors = getCliColors(runtime, output);
   const accent = getCliPaletteAccent(getCliPalette(runtime), colors);
   return {

@@ -67,7 +67,7 @@ export async function createReleaseFixtureRepo(prefix: string): Promise<string> 
     await mkdir(binDir);
     // Generated-note fallback is deterministic and offline. Tests resolving PR
     // titles can supply their own PATH, while jq remains available on host PATH.
-    await writeFile(join(binDir, "curl"), "#!/bin/sh\nexit 22\n", "utf8");
+    await writeFile(join(binDir, "curl"), "#!/bin/sh\nprintf 404\n", "utf8");
     await chmod(join(binDir, "curl"), 0o755);
 
     expectSuccess(git(repoDir, "init", "-q"));

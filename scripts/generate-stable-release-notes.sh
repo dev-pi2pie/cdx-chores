@@ -8,6 +8,7 @@ Generate stable release notes from a git range.
 Usage:
   scripts/generate-stable-release-notes.sh \
     [--mode <commit|pr|hybrid>] \
+    [--offline] \
     --range <git-range> \
     --current-tag <tag> \
     [--previous-tag <tag>] \
@@ -28,6 +29,7 @@ Examples:
     --repository "<owner>/<repo>"
   scripts/generate-stable-release-notes.sh \
     --mode hybrid \
+    --offline \
     --range "abc123..def456" \
     --current-tag "v1.2.3" \
     --repository "<owner>/<repo>"
@@ -38,27 +40,29 @@ Examples:
     --fallback-login "@your-account-name"
 
 Notes:
+  - --offline uses local Git data and still uses the repository for the compare link.
   - GitHub login/PR resolution uses GitHub REST API via curl+jq.
   - Set GH_TOKEN or GITHUB_TOKEN to avoid low unauthenticated API rate limits.
 EOF
 }
 
 MODE="commit"
+OFFLINE=false
 RELEASE_RANGE=""
 CURRENT_TAG=""
 PREVIOUS_TAG=""
 REPOSITORY=""
 FALLBACK_LOGIN=""
-REPO_ROOT=""
-CHANGELOG_OVERRIDE_PATH=""
-CHANGELOG_OVERRIDE_BLOB=""
-CHANGELOG_OVERRIDE_CONTENT=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode)
       MODE="${2:-}"
       shift 2
+      ;;
+    --offline)
+      OFFLINE=true
+      shift
       ;;
     --range)
       RELEASE_RANGE="${2:-}"
@@ -104,34 +108,39 @@ if [ "$MODE" != "commit" ] && [ "$MODE" != "pr" ] && [ "$MODE" != "hybrid" ]; th
   exit 1
 fi
 
-if [ -z "$REPOSITORY" ]; then
-  ORIGIN_URL=$(git config --get remote.origin.url 2>/dev/null || true)
-  if [[ "$ORIGIN_URL" =~ github.com[:/]([^/]+/[^/.]+)(\.git)?$ ]]; then
-    REPOSITORY="${BASH_REMATCH[1]}"
+if [ "$OFFLINE" = true ]; then
+  export GIT_NO_LAZY_FETCH=1
+  if ! git rev-parse --show-toplevel >/dev/null 2>&1; then
+    echo "Run --offline from inside the Git checkout whose history you want to preview." >&2
+    exit 1
   fi
+fi
+
+ORIGIN_REPOSITORY=""
+if [ -z "$REPOSITORY" ] || [ "$OFFLINE" = true ]; then
+  ORIGIN_URL=$(git config --get remote.origin.url 2>/dev/null || true)
+  if [[ "$ORIGIN_URL" =~ ^(https?|git|ssh)://([^/@]+@)?github\.com/(.+)$ ]]; then
+    ORIGIN_REPOSITORY="${BASH_REMATCH[3]}"
+  elif [[ "$ORIGIN_URL" =~ ^([^/@:]+@)?github\.com:(.+)$ ]]; then
+    ORIGIN_REPOSITORY="${BASH_REMATCH[2]}"
+  fi
+  ORIGIN_REPOSITORY="${ORIGIN_REPOSITORY%/}"
+  ORIGIN_REPOSITORY="${ORIGIN_REPOSITORY%.git}"
+  if [[ ! "$ORIGIN_REPOSITORY" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+$ ]]; then
+    ORIGIN_REPOSITORY=""
+  fi
+fi
+
+if [ -z "$REPOSITORY" ]; then
+  REPOSITORY="$ORIGIN_REPOSITORY"
+elif [ "$OFFLINE" = true ] && [ -n "$ORIGIN_REPOSITORY" ] &&
+  ! printf '%s\n' "$ORIGIN_REPOSITORY" | grep -Fxiq -- "$REPOSITORY"; then
+  printf 'In offline mode, --repository must match the GitHub origin (%s).\n' "$ORIGIN_REPOSITORY" >&2
+  exit 1
 fi
 
 if [ -n "$FALLBACK_LOGIN" ] && [[ "$FALLBACK_LOGIN" != @* ]]; then
   FALLBACK_LOGIN="@$FALLBACK_LOGIN"
-fi
-
-REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-
-if [[ "$CURRENT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  CHANGELOG_OVERRIDE_PATH="$REPO_ROOT/CHANGELOGS/$CURRENT_TAG.md"
-  CHANGELOG_OVERRIDE_BLOB="$CURRENT_TAG:CHANGELOGS/$CURRENT_TAG.md"
-fi
-
-if [ -n "$CHANGELOG_OVERRIDE_BLOB" ] && git cat-file -e "$CHANGELOG_OVERRIDE_BLOB" 2>/dev/null; then
-  CHANGELOG_OVERRIDE_CONTENT=$(git show "$CHANGELOG_OVERRIDE_BLOB")
-
-  if ! printf '%s' "$CHANGELOG_OVERRIDE_CONTENT" | grep -q '[^[:space:]]'; then
-    echo "Stable release notes override exists but is empty: CHANGELOGS/$CURRENT_TAG.md" >&2
-    exit 1
-  fi
-
-  printf '%s\n' "$CHANGELOG_OVERRIDE_CONTENT"
-  exit 0
 fi
 
 TMP_DIR=$(mktemp -d)
@@ -139,6 +148,33 @@ cleanup() {
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
+
+if [[ "$CURRENT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  TAG_REF="refs/tags/$CURRENT_TAG"
+  OVERRIDE_PATH="CHANGELOGS/$CURRENT_TAG.md"
+  # A pre-tag preview is valid. Once tagged, only a missing path permits fallback.
+  if git show-ref --verify --quiet "$TAG_REF"; then
+    if ! ENTRY=$(git ls-tree --full-tree "$TAG_REF" -- "$OVERRIDE_PATH"); then
+      echo "Cannot inspect $OVERRIDE_PATH at $CURRENT_TAG. Fetch the tagged tree and retry." >&2
+      exit 1
+    fi
+    if [ -n "$ENTRY" ]; then
+      if ! git cat-file blob "$TAG_REF:$OVERRIDE_PATH" > "$TMP_DIR/override.md"; then
+        echo "Cannot read $OVERRIDE_PATH at $CURRENT_TAG. Fetch the tagged file and retry." >&2
+        exit 1
+      fi
+      if ! grep -q '[^[:space:]]' "$TMP_DIR/override.md"; then
+        echo "Stable release notes override exists but is empty: $OVERRIDE_PATH" >&2
+        exit 1
+      fi
+      cat "$TMP_DIR/override.md"
+      exit 0
+    fi
+  elif [ "$?" -ne 1 ]; then
+    echo "Cannot check stable release tag $CURRENT_TAG." >&2
+    exit 1
+  fi
+fi
 
 GROUP_KEYS=(
   "new_features"
@@ -175,89 +211,70 @@ group_file() {
   printf '%s/%s.txt\n' "$TMP_DIR" "$1"
 }
 
-github_api_get() {
-  local path="$1"
-  local jq_expr="$2"
-  local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
-  local api_url="https://api.github.com/$path"
-  local response=""
+GITHUB_LOOKUPS=false
+GITHUB_RESPONSE="$TMP_DIR/github-response.json"
+GITHUB_LOOKUP_BUDGET=60
+GITHUB_LOOKUP_DEADLINE=0
 
-  if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-    printf ''
-    return
-  fi
-
-  # curl reads one header per line from stdin.
-  if [[ "$token" == *$'\r'* || "$token" == *$'\n'* ]]; then
-    return 0
-  fi
-
-  if [ -n "$token" ]; then
-    response=$(
-      builtin printf '%s\n' "Authorization: Bearer $token" |
-        curl -fsSL \
-          -H "Accept: application/vnd.github+json" \
-          -H @- \
-          -H "X-GitHub-Api-Version: 2022-11-28" \
-          "$api_url" 2>/dev/null || true
-    )
-  else
-    response=$(
-      curl -fsSL \
-        -H "Accept: application/vnd.github+json" \
-        -H "X-GitHub-Api-Version: 2022-11-28" \
-        "$api_url" 2>/dev/null || true
-    )
-  fi
-
-  if [ -z "$response" ]; then
-    printf ''
-    return
-  fi
-
-  printf '%s' "$response" | jq -r "$jq_expr // empty" 2>/dev/null || true
+stop_github_lookups() {
+  printf 'Warning: %s. Continuing with local Git metadata.\n' "$1" >&2
+  GITHUB_LOOKUPS=false
 }
 
-resolve_github_login_for_commit() {
-  local sha="$1"
-  local author_email="$2"
-  local from_pr=""
-  local from_commit=""
-  local from_committer=""
-  local from_email=""
-
-  if [ -z "$REPOSITORY" ]; then
-    printf ''
-    return
+github_api_get() {
+  if [ "$GITHUB_LOOKUPS" = false ]; then
+    return 1
   fi
 
-  from_pr=$(github_api_get "repos/$REPOSITORY/commits/$sha/pulls" 'if length > 0 and .[0].user and .[0].user.login then "@\(.[0].user.login)" else "" end')
-  if [ -n "$from_pr" ]; then
-    printf '%s' "$from_pr"
-    return
+  local remaining=$((GITHUB_LOOKUP_DEADLINE - SECONDS))
+  if [ "$remaining" -le 0 ]; then
+    stop_github_lookups "GitHub lookups reached the ${GITHUB_LOOKUP_BUDGET}s time budget"
+    return 1
   fi
 
-  from_commit=$(github_api_get "repos/$REPOSITORY/commits/$sha" 'if .author and .author.login then "@\(.author.login)" else "" end')
-  if [ -n "$from_commit" ]; then
-    printf '%s' "$from_commit"
-    return
+  local timeout=8
+  if [ "$remaining" -lt "$timeout" ]; then
+    timeout="$remaining"
   fi
 
-  from_committer=$(github_api_get "repos/$REPOSITORY/commits/$sha" 'if .committer and .committer.login then "@\(.committer.login)" else "" end')
-  if [ -n "$from_committer" ]; then
-    printf '%s' "$from_committer"
-    return
+  local status exit_code=0
+  local args=(-q -sSL --connect-timeout 3 --max-time "$timeout"
+    --output "$GITHUB_RESPONSE" --write-out '%{http_code}'
+    -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
+  local api_url="https://api.github.com/$1"
+
+  if [ -n "$GITHUB_LOOKUP_TOKEN" ]; then
+    # Pass credentials through stdin rather than exposing them in curl's arguments.
+    status=$(builtin printf '%s\n' "Authorization: Bearer $GITHUB_LOOKUP_TOKEN" |
+      curl "${args[@]}" -H @- "$api_url" 2>/dev/null) || exit_code=$?
+  else
+    status=$(curl "${args[@]}" "$api_url" 2>/dev/null) || exit_code=$?
   fi
 
-  if [ -n "$author_email" ]; then
-    local encoded_email
-    encoded_email=$(printf '%s' "$author_email" | jq -sRr @uri 2>/dev/null || true)
-    if [ -n "$encoded_email" ]; then
-      from_email=$(github_api_get "search/users?q=${encoded_email}+in:email&per_page=2" 'if .total_count == 1 and .items[0].login then "@\(.items[0].login)" else "" end')
+  if [ "$exit_code" -ne 0 ]; then
+    if [ "$exit_code" -eq 28 ]; then
+      stop_github_lookups "A GitHub request timed out"
+    else
+      stop_github_lookups "A GitHub request failed (curl exit $exit_code)"
     fi
+    return 1
   fi
 
-  printf '%s' "$from_email"
+  case "$status" in
+    200)
+      if jq -e 'type == "array" or type == "object"' "$GITHUB_RESPONSE" >/dev/null 2>&1; then
+        return 0
+      fi
+      stop_github_lookups "GitHub returned invalid metadata"
+      ;;
+    404)
+      # Local commits may not exist on GitHub yet.
+      ;;
+    401) stop_github_lookups "GitHub rejected the configured credentials (HTTP 401)" ;;
+    403|429) stop_github_lookups "GitHub denied or rate-limited the request (HTTP $status)" ;;
+    *) stop_github_lookups "GitHub returned HTTP $status" ;;
+  esac
+  return 1
 }
 
 set_group_and_display_from_subject() {
@@ -312,6 +329,7 @@ COMMITS_FILE="$TMP_DIR/commits.tsv"
 ALL_CHANGES_FILE="$TMP_DIR/all_changes.txt"
 PR_ITEMS_FILE="$TMP_DIR/pr_items.tsv"
 PR_ITEMS_SEEN_FILE="$TMP_DIR/pr_items_seen.txt"
+MERGE_REFS_FILE="$TMP_DIR/merge-references"
 
 for KEY in "${GROUP_KEYS[@]}"; do
   : > "$(group_file "$KEY")"
@@ -321,15 +339,26 @@ done
 : > "$PR_ITEMS_FILE"
 : > "$PR_ITEMS_SEEN_FILE"
 
-git log --no-merges --reverse --format='%H%x09%s%x09%an%x09%ae' "$RELEASE_RANGE" > "$COMMITS_FILE"
+if ! git log --no-merges --reverse --format='%H%x09%s%x09%an%x09%ae' "$RELEASE_RANGE" > "$COMMITS_FILE"; then
+  if [ "$OFFLINE" = true ]; then
+    echo "Offline preview requires the requested range to be available in this checkout's local Git history." >&2
+  fi
+  exit 1
+fi
 
-if [ ! -s "$COMMITS_FILE" ]; then
-  printf '%s\n' "## What's Changed"
-  printf '\n%s\n' "- No notable changes in this release."
-  printf '\n%s\n' "### Changelog"
-  print_changelog_range
-  printf '%s\n' "- No commits in selected range."
-  exit 0
+GITHUB_LOOKUP_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+COMMIT_INDEX=0
+if [ -s "$COMMITS_FILE" ] && [ "$OFFLINE" = false ] && [ -n "$REPOSITORY" ]; then
+  if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+    stop_github_lookups "GitHub lookups require curl and jq"
+  elif [[ "$GITHUB_LOOKUP_TOKEN" == *$'\r'* || "$GITHUB_LOOKUP_TOKEN" == *$'\n'* ]]; then
+    stop_github_lookups "The GitHub token contains a line break"
+  else
+    COMMIT_COUNT=$(wc -l < "$COMMITS_FILE")
+    printf 'Looking up GitHub metadata (up to %ds).\n' "$GITHUB_LOOKUP_BUDGET" >&2
+    GITHUB_LOOKUP_DEADLINE=$((SECONDS + GITHUB_LOOKUP_BUDGET))
+    GITHUB_LOOKUPS=true
+  fi
 fi
 
 format_contributor_for_mention() {
@@ -372,34 +401,55 @@ append_csv_unique() {
 resolve_pr_for_commit() {
   local sha="$1"
   local subject="$2"
+  local pr_info
 
-  local pr_number=""
-  local pr_title=""
-  local pr_author=""
-  local pr_info=""
-
-  if [ -n "$REPOSITORY" ]; then
-    pr_info=$(github_api_get "repos/$REPOSITORY/commits/$sha/pulls" 'if length > 0 then "\(.[0].number)\t\(.[0].title)\t@\(.[0].user.login)" else "" end')
+  PR_NUMBER=""
+  PR_TITLE=""
+  PR_AUTHOR=""
+  if github_api_get "repos/$REPOSITORY/commits/$sha/pulls"; then
+    # A non-whitespace separator keeps empty fields in their original positions.
+    pr_info=$(jq -r '.[0]? | objects | select(.number != null) |
+      [.number, (.title // ""), (.user.login // "")] | join("\u001f")' "$GITHUB_RESPONSE" 2>/dev/null || true)
+    IFS=$'\x1f' read -r PR_NUMBER PR_TITLE PR_AUTHOR <<< "$pr_info"
   fi
 
-  if [ -n "$pr_info" ]; then
-    IFS=$'\t' read -r pr_number pr_title pr_author <<EOF
-$pr_info
-EOF
-  elif [[ "$subject" =~ ^(.+)[[:space:]]\(#([0-9]+)\)$ ]]; then
-    pr_title="${BASH_REMATCH[1]}"
-    pr_number="${BASH_REMATCH[2]}"
+  if [ -z "$PR_NUMBER" ] && [[ "$subject" =~ ^(.+)[[:space:]]\(#([0-9]+)\)$ ]]; then
+    PR_TITLE="${BASH_REMATCH[1]}"
+    PR_NUMBER="${BASH_REMATCH[2]}"
+  fi
+}
+
+resolve_github_login_for_commit() {
+  local sha="$1"
+  local author_email="$2"
+  AUTHOR_GH_LOGIN="$PR_AUTHOR"
+
+  if [ -z "$AUTHOR_GH_LOGIN" ] && github_api_get "repos/$REPOSITORY/commits/$sha"; then
+    AUTHOR_GH_LOGIN=$(jq -r '(.author.login | select(. != "")) // .committer.login // empty' \
+      "$GITHUB_RESPONSE" 2>/dev/null || true)
   fi
 
-  printf '%s\t%s\t%s\n' "$pr_number" "$pr_title" "$pr_author"
+  if [ -z "$AUTHOR_GH_LOGIN" ] && [ "$GITHUB_LOOKUPS" = true ] && [ -n "$author_email" ]; then
+    local encoded_email
+    encoded_email=$(printf '%s' "$author_email" | jq -sRr @uri)
+    if github_api_get "search/users?q=${encoded_email}+in:email&per_page=2"; then
+      AUTHOR_GH_LOGIN=$(jq -r 'select(.total_count == 1) | .items[0].login // empty' "$GITHUB_RESPONSE" 2>/dev/null || true)
+    fi
+  fi
 }
 
 while IFS=$'\t' read -r SHA SUBJECT AUTHOR_NAME AUTHOR_EMAIL; do
   [ -n "$SHA" ] || continue
-  AUTHOR_GH_LOGIN=$(resolve_github_login_for_commit "$SHA" "$AUTHOR_EMAIL")
+  COMMIT_INDEX=$((COMMIT_INDEX + 1))
+  if [ "$GITHUB_LOOKUPS" = true ] && [ $((COMMIT_INDEX % 25)) -eq 0 ]; then
+    printf 'Looking up commit %d of %d.\n' "$COMMIT_INDEX" "$COMMIT_COUNT" >&2
+  fi
+
+  resolve_pr_for_commit "$SHA" "$SUBJECT"
+  resolve_github_login_for_commit "$SHA" "$AUTHOR_EMAIL"
   RESOLVED_CONTRIBUTOR="$AUTHOR_NAME"
   if [ -n "$AUTHOR_GH_LOGIN" ]; then
-    RESOLVED_CONTRIBUTOR="$AUTHOR_GH_LOGIN"
+    RESOLVED_CONTRIBUTOR="@$AUTHOR_GH_LOGIN"
   elif [ -n "$FALLBACK_LOGIN" ]; then
     RESOLVED_CONTRIBUTOR="$FALLBACK_LOGIN"
   fi
@@ -418,14 +468,6 @@ while IFS=$'\t' read -r SHA SUBJECT AUTHOR_NAME AUTHOR_EMAIL; do
   fi
 
   # PR mode: one line per PR when possible, with inline contributor attribution.
-  PR_NUMBER=""
-  PR_TITLE=""
-  PR_AUTHOR=""
-  PR_LINE=$(resolve_pr_for_commit "$SHA" "$SUBJECT")
-  IFS=$'\t' read -r PR_NUMBER PR_TITLE PR_AUTHOR <<EOF
-$PR_LINE
-EOF
-
   ITEM_KEY=""
   ITEM_REF=""
   ITEM_SUBJECT="$SUBJECT"
@@ -436,9 +478,6 @@ EOF
     ITEM_REF="#$PR_NUMBER"
     if [ -n "$PR_TITLE" ]; then
       ITEM_SUBJECT="$PR_TITLE"
-    fi
-    if [ -n "$PR_AUTHOR" ]; then
-      ITEM_CONTRIBUTOR="$PR_AUTHOR"
     fi
   else
     SHORT_SHA=$(printf '%s' "$SHA" | cut -c1-8)
@@ -476,9 +515,37 @@ EOF
   fi
 done < "$COMMITS_FILE"
 
+# Merge subjects supply references only. Prefer PRs already resolved from
+# non-merge commits and never infer the PR author from the merge author.
+if [ "$MODE" != "commit" ]; then
+  git log --merges --reverse -z --format='%s%x00%b' "$RELEASE_RANGE" > "$TMP_DIR/merges"
+  while IFS= read -r -d '' SUBJECT && IFS= read -r -d '' BODY; do
+    [[ "$SUBJECT" =~ ^Merge[[:space:]]pull[[:space:]]request[[:space:]]#([0-9]+)([[:space:]]|$) ]] || continue
+    PR_NUMBER="${BASH_REMATCH[1]}"
+    if grep -Fqx "pr:$PR_NUMBER" "$PR_ITEMS_SEEN_FILE"; then
+      continue
+    fi
+    printf 'pr:%s\n' "$PR_NUMBER" >> "$PR_ITEMS_SEEN_FILE"
+    printf -- '- #%s' "$PR_NUMBER"
+    while read -r TITLE; do
+      if [[ "$TITLE" =~ [^[:space:]] ]]; then
+        printf ' %s' "$TITLE"
+        break
+      fi
+    done <<< "$BODY"
+    printf '\n'
+  done < "$TMP_DIR/merges" > "$MERGE_REFS_FILE"
+fi
+
 printf '%s\n' "## What's Changed"
 
-if [ "$MODE" = "commit" ]; then
+if [ ! -s "$COMMITS_FILE" ] && [ ! -s "$MERGE_REFS_FILE" ]; then
+  printf '\n%s\n' "- No notable changes in this release."
+  printf '\n%s\n' "### Changelog"
+  printf '%s\n' "- No commits in selected range."
+  print_changelog_range
+  exit 0
+elif [ "$MODE" = "commit" ]; then
   for KEY in "${GROUP_KEYS[@]}"; do
     FILE=$(group_file "$KEY")
     if [ -s "$FILE" ]; then
@@ -508,7 +575,6 @@ else
 fi
 
 printf '\n%s\n' "### Changelog"
-print_changelog_range
 
 if [ "$MODE" = "commit" ]; then
   cat "$ALL_CHANGES_FILE"
@@ -524,4 +590,6 @@ else
     fi
     printf '%s\n' "$LINE"
   done < "$PR_ITEMS_FILE"
+  cat "$MERGE_REFS_FILE"
 fi
+print_changelog_range

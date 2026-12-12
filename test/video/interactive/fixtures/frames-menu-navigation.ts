@@ -57,10 +57,46 @@ async function boundaries(): Promise<void> {
     "png",
   );
   await s.wait("Encoder choices");
-  await s.step(up + enter, "This option is disabled");
-  s.actualInput.write(down + enter);
+  assert(s.actualOutput.text.includes("PNG Unavailable"));
+  s.actualInput.write(up + enter);
   assert.equal(await prompt, "jpg");
   await s.clean();
+}
+
+async function colors(): Promise<void> {
+  const description = "Frame menu description";
+  for (const colorEnabled of [false, true]) {
+    const s = streams();
+    let raw = "";
+    s.actualOutput.on("data", (chunk) => {
+      raw += String(chunk);
+    });
+    const prompt = chooseFrameOption(
+      { ...s.io, colorEnabled, colorTheme: "light" },
+      "Frame menu colors",
+      [
+        { name: "Unavailable", value: "disabled", disabled: true },
+        { name: "Select frame", value: "frame", description },
+        { name: "Back", value: "back" },
+      ],
+      "back",
+    );
+    await s.wait(description);
+    if (colorEnabled) {
+      assert(raw.includes(`\x1b[30m${description}\x1b[39m`));
+      assert(raw.includes("Select frame\x1b[39m"));
+    } else {
+      assert(
+        !raw
+          .split("\x1b[")
+          .slice(1)
+          .some((sequence) => /^[\d;]*m/.test(sequence)),
+      );
+    }
+    s.actualInput.write(enter);
+    assert.equal(await prompt, "frame");
+    await s.clean();
+  }
 }
 
 async function cadence(): Promise<void> {
@@ -575,6 +611,7 @@ const guard = setTimeout(() => {
 }, 10_000);
 try {
   if (scenario === "boundaries") await boundaries();
+  else if (scenario === "colors") await colors();
   else if (scenario === "resize") await resizedDescriptions();
   else if (scenario === "cadence") await cadence();
   else if (scenario === "count-information") await countInformation();
