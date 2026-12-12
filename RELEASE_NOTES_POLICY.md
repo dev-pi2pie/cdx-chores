@@ -69,7 +69,10 @@ Expected stable note shape:
 - Thanks @existing-contributor
 
 ### Changelog
-Full Changelog: https://github.com/dev-pi2pie/cdx-chores/compare/v0.1.0...v0.1.1
+
+- Add Codex benchmarks and improve Markdown PDF rendering. [#99](https://github.com/dev-pi2pie/cdx-chores/pull/99)
+
+Full Changelog: https://github.com/dev-pi2pie/cdx-chores/compare/v0.2.1...v0.2.2
 ```
 
 Structure rules:
@@ -103,6 +106,12 @@ Stable release notes describe the final shipped behavior across the stable relea
 - collapse iterative commit sequences into final shipped outcomes
 - if later commits narrow, fix, or partially revert an earlier feature claim, write the note for the final shipped contract
 - do not mirror noisy intermediate commit wording when the end state is materially different
+
+### Pull request history
+
+In manually curated stable notes, list significant PRs under `### Changelog` when they help readers trace shipped changes. Verify each PR against the stable release range. Use one short bullet per PR describing what shipped, with the PR number linked directly to the pull request. Include contributor attribution when verified and useful.
+
+Put the PR list above the `Full Changelog` line. If there are no suitable verified PRs, omit the list.
 
 ### Evidence sources
 
@@ -138,6 +147,7 @@ Recommended stable release-note workflow:
 2. Review `README.md` and public guides for current stable-version wording.
 3. Review `feat` and `fix` commits since the previous stable tag.
 4. Collapse iterative commit clusters into final shipped outcomes.
-5. Add a `Contributors` section when appropriate.
-6. Save the curated body as `CHANGELOGS/<current-stable-tag>.md`.
-7. Review the file before the release enters CI.
+5. Use the generated PR references and merge history to verify and select the PRs for `### Changelog`.
+6. Add a `Contributors` section when appropriate.
+7. Save the curated body as `CHANGELOGS/<current-stable-tag>.md`.
+8. Review the file before the release enters CI.
