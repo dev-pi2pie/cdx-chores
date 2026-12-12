@@ -37,11 +37,14 @@ Non-examples:
 
 ## CI Contract
 
-The release-note script owns file lookup and non-empty override validation only.
+The stable CI step runs the generator with `--mode hybrid --offline` against the release range in the checkout.
 
-- if `CHANGELOGS/<tag>.md` exists and contains non-whitespace content, use it as the full stable release body
-- if the matching file does not exist, fall back to generated stable notes
+- if the tagged commit contains a non-empty `CHANGELOGS/<tag>.md`, use it as the full stable release body
+- if the matching file does not exist, generate stable notes from local Git history
 - if the matching file exists but is empty or whitespace-only, fail the stable release-notes step
+- if the tagged tree cannot be inspected or the matching file cannot be read, fail the step and fetch the missing Git data before retrying
+
+The checkout needs the full stable release range. For a manual run with `shallow_since`, use a cutoff that includes the previous stable tag and the commits up through the current tag.
 
 Human review remains responsible for the editorial quality of the note body before release.
 
