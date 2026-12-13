@@ -5,7 +5,8 @@ import { InvalidArgumentError, Option, type Command } from "commander";
 
 import type { BenchmarkCase, BenchmarkWorkloadOptions } from "../../adapters/codex/benchmark/types";
 import { handleBenchmarkSignals } from "../../adapters/codex/benchmark/signals";
-import { resolveCodexSpeed, type CodexSpeed } from "../../utils/codex-execution";
+import type { CodexSpeed } from "../../utils/codex-execution";
+import { isRunCount, parseBenchmarkCase } from "../configuration/values";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { formatBenchmarkReportPath } from "../codex-bench/paths";
 import { buildBenchmarkReport, type BenchmarkPrompt } from "../codex-bench/report";
@@ -40,27 +41,18 @@ interface BenchmarkCommandOptions extends Omit<
 }
 
 function parseCase(value: string, previous: BenchmarkCase[] = []): BenchmarkCase[] {
-  const separator = value.lastIndexOf("=");
-  const model = separator < 0 ? "" : value.slice(0, separator).trim();
-  if (!model) throw new InvalidArgumentError("Use MODEL=SPEED with a nonempty model.");
-
-  const speed = value.slice(separator + 1);
-  let requestedSpeed: BenchmarkCase["requestedSpeed"] = null;
-  if (speed !== "inherit") {
-    try {
-      requestedSpeed = resolveCodexSpeed(speed);
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      throw new InvalidArgumentError("SPEED must be standard, fast, ultrafast, or inherit.");
-    }
+  try {
+    return [...previous, parseBenchmarkCase(value)];
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new InvalidArgumentError(error.message);
   }
-  return [...previous, { model, requestedSpeed }];
 }
 
 function parseRuns(value: string, previous: number | undefined): number {
   if (previous !== undefined) throw new InvalidArgumentError("--runs may only be specified once.");
   const count = Number(value);
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(count) || count <= 0) {
+  if (!/^\d+$/.test(value) || !isRunCount(count)) {
     throw new InvalidArgumentError("--runs must be a positive integer.");
   }
   return count;

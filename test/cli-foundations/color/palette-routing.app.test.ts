@@ -77,7 +77,7 @@ test("only an automatic styled version badge needs a reader", async () => {
 
 test("redirected Doctor inspection still uses the reader with an explicit palette", async () => {
   const doctor = await runWithLightReader(
-    ["--color-theme=dark", "doctor", "--terminal-theme", "--json"],
+    ["--color-theme=DaRk", "doctor", "--terminal-theme", "--json"],
     { stdoutTty: false, stderrTty: false },
   );
   expect(doctor.calls).toBe(1);

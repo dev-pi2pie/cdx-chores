@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-12-06
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -48,7 +48,7 @@ Measured round 1   model-a=fast -> model-b=ultrafast
 Measured round 2   model-a=fast -> model-b=ultrafast
 ```
 
-Choose either `--case` or the matrix flags for each command. `SPEED` accepts `standard`, `fast`, `ultrafast`, or `inherit`. The value splits at the last `=`, so `--case "model=a=inherit"` selects the model ID `model=a` and inherits its speed. Repeating an identical case adds trials to the same summary row.
+Choose either `--case` or the matrix flags for each command. `SPEED` accepts `standard`, `fast`, `ultrafast`, or `inherit`. Speed values are case-insensitive, including `inherit`. The value splits at the last `=`, so `--case "model=a=inherit"` selects the model ID `model=a` and inherits its speed. Repeating an identical case adds trials to the same summary row.
 
 Pass `--codex-reasoning-effort` at most once. It applies to every trial regardless of where you put it. Omit it to let Codex choose the effort for each trial. In `--case MODEL=inherit`, `inherit` applies only to speed. To compare Low and High effort, run the same workload once per effort.
 

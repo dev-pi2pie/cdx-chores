@@ -130,9 +130,9 @@ test("benchmark CLI sends only the explicit pairs and inherits the configured ti
       "--case",
       `${fixtureModel}=standard`,
       "--case",
-      `${secondModel}=ultrafast`,
+      `${secondModel}=UltraFast`,
       "--case",
-      `${fixtureModel}=inherit`,
+      `${fixtureModel}=Inherit`,
       "--runs",
       "1",
     ]);

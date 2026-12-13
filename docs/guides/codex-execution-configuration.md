@@ -1,7 +1,7 @@
 ---
 title: "Codex Execution Configuration"
 created-date: 2026-09-05
-modified-date: 2026-11-20
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -19,7 +19,7 @@ The Codex helper commands in the table below accept these execution options. The
 
 Inheritance means the configuration loaded by the helper's Codex process. A selection in another terminal or desktop session is not automatically forwarded. A model-only override leaves provider resolution to Codex; a provider-only override leaves model resolution to Codex. These options do not rewrite configuration or enable a Codex workflow by themselves.
 
-The helper default `low` overrides an inherited reasoning value; it is not a cap. Accepted efforts are `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and `persistent`. Use exact lowercase values without surrounding whitespace. `inherit` and `none` are not accepted effort options. Acceptance by this CLI does not establish support by the chosen model or provider.
+The helper default `low` overrides an inherited reasoning value; it is not a cap. Accepted efforts are `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and `persistent`. Effort, speed and session retention accept mixed case without surrounding whitespace. `inherit` and `none` are not accepted effort options. Acceptance by this CLI does not establish support by the chosen model or provider.
 
 Model and provider IDs are case-sensitive. The CLI trims surrounding whitespace and rejects empty IDs. On helper commands, each option may appear only once. For benchmark repetition rules, see [Command Scope](#command-scope). The CLI rejects invalid explicit values before running the command.
 

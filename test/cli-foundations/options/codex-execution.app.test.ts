@@ -39,11 +39,11 @@ describe("Codex execution command options", () => {
           "--codex-provider",
           " Provider-A ",
           "--codex-reasoning-effort",
-          "high",
+          "HiGh",
           "--codex-speed",
-          "fast",
+          "FAST",
           "--session-retention",
-          "archive",
+          "Archive",
         ],
         { from: "user" },
       )
@@ -79,7 +79,7 @@ describe("Codex execution command options", () => {
     });
   }
 
-  test.each(["", " low", "low ", "LOW", "inherit", "none", "unknown"])(
+  test.each(["", " low", "low ", "inherit", "none", "unknown"])(
     "rejects effort %j before action work",
     (effort) => {
       let called = false;

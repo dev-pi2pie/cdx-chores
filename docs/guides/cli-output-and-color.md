@@ -1,7 +1,7 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-06
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -41,7 +41,7 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
+`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. Theme values are case-insensitive. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
 
 ```bash
 cdx-chores --color-theme=light

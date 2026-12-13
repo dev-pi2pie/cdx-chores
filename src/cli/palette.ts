@@ -16,7 +16,8 @@ export function paletteFromReading(palette: CliPalette, reading: TerminalThemeRe
 }
 
 export function parseCliColorTheme(value: string): CliColorTheme | undefined {
-  return CLI_COLOR_THEMES.find((theme) => theme === value);
+  const choice = value.toLowerCase();
+  return CLI_COLOR_THEMES.find((theme) => theme === choice);
 }
 
 export function resolveCliPalette(
