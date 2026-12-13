@@ -1,7 +1,7 @@
 ---
 title: "Test Suite Contract Ownership Catalog"
 created-date: 2026-08-23
-modified-date: 2026-11-22
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -31,6 +31,7 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 | Doctor                     | `test/doctor/`                                                                                                                                  | inspection, report projections, command routing, workflow, and Interactive ownership                       |
 | Markdown features          | `test/markdown/`, `test/markdown-docx/`, `test/markdown-frontmatter/`, `test/markdown-pdf/`                                                     | Markdown platform and feature-specific contracts                                                           |
 | Rename                     | `test/rename/`, `test/document-rename/`                                                                                                         | planning, apply lifecycle, adapters, presentation, commands, and Interactive flows                         |
+| Structured data            | `test/structured-data/`                                                                                                                         | decoding, parser grammar, value kinds, source locations, limits and fixture integrity                      |
 | Video                      | `test/video/`                                                                                                                                   | conversion actions, frame selection/export, command behavior, and Interactive flows                        |
 | Platform and utilities     | `test/codex-adapters/`, `test/fonts/`, `test/release-tooling/`, `test/utils/`                                                                   | shared adapter, font, release-tooling, and utility contracts                                               |
 | Codex discovery            | `test/codex-info/`                                                                                                                              | protocol parsing, transport, and isolated installed-Codex verification                                     |
