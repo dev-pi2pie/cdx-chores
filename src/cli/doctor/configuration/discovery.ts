@@ -3,18 +3,6 @@ import type { ConfigurationHealth } from "./report";
 const labels = { user: "User", project: "Project", explicit: "Explicit" };
 type FileRow = { label: string; path: string; note?: string };
 
-// A document can parse successfully but still have file-wide schema errors.
-// All other file-scope issues prevent the source from loading at all.
-function failedToLoad(report: ConfigurationHealth, source: string) {
-  return report.issues.some(
-    (issue) =>
-      issue.source === source &&
-      issue.scope === "file" &&
-      issue.code !== "CONFIG_ROOT" &&
-      issue.code !== "CONFIG_UNKNOWN_SECTION",
-  );
-}
-
 export function describeDiscovery(report: ConfigurationHealth) {
   const loaded: FileRow[] = [];
   const failed: FileRow[] = [];
@@ -30,17 +18,17 @@ export function describeDiscovery(report: ConfigurationHealth) {
     const path = source.selected.alias;
     const notes: string[] = [];
     if (shared) notes.push("shared with project");
-    const failure =
-      source.state === "inaccessible" || failedToLoad(report, shared ? "project" : source.source);
+    const failure = source.parsed === false || source.state === "inaccessible";
     if (!failure && source.validation === "invalid") notes.push("validation errors");
     const rows = failure ? failed : loaded;
     rows.push({ label, path, note: notes.join(" · ") });
   }
 
-  const empty =
-    report.mode === "automatic" &&
-    report.sources.length === 2 &&
-    report.sources.every((source) => source.state === "missing");
+  const projectMissing = report.sources.some(
+    (source) => source.source === "project" && source.state === "missing",
+  );
+  const userState = report.sources.find((source) => source.source === "user")?.state;
+  const empty = report.mode === "automatic" && projectMissing && userState === "missing";
   const xdg =
     report.mode === "automatic" &&
     report.roots.some((root) => root.variable === "XDG_CONFIG_HOME" && root.state === "available");
@@ -49,6 +37,7 @@ export function describeDiscovery(report: ConfigurationHealth) {
     failed,
     shadowed,
     unavailable,
+    showEmptyProject: userState === "unavailable" && projectMissing,
     empty,
     xdg: xdg ? (report.platform === "win32" ? "%XDG_CONFIG_HOME%" : "$XDG_CONFIG_HOME") : undefined,
   };

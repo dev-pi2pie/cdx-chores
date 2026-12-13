@@ -54,6 +54,7 @@ test("Doctor reports platform-specific aliases and visible preferences without e
       return stdout.text;
     };
     const report = JSON.parse(render(true)).configuration;
+    expect(report.sources[0]).not.toHaveProperty("parsed");
     expect(report.sections.interactive.effective["codex-model"].value).toBe(
       "Model\u001b[31m\u202e",
     );
@@ -142,14 +143,16 @@ test("compact discovery distinguishes empty searches, unavailable roots and disa
     expect(text.indexOf("codex-model")).toBeLessThan(text.indexOf("codex-provider"));
     const render = (view: "summary" | "details") => {
       const { runtime, stdout } = capture();
-      renderConfigurationHealth(runtime, configurationHealth(snapshot), view);
+      renderConfigurationHealth(runtime, configurationHealth(snapshot, "text"), view);
       return stdout.text;
     };
     const summary = render("summary");
     if (mode === "unavailable") {
       expect(text).toContain("User discovery unavailable");
+      expect(text).toMatch(/Project\s+no config file/);
       expect(text).not.toMatch(/Files\s+none/);
       expect(summary).toContain("User discovery unavailable");
+      expect(summary).toContain("Project: no config file");
       expect(summary).not.toContain("no config files");
     } else if (mode === "disabled") {
       expect(text).toMatch(/Files\s+skipped/);

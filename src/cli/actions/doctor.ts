@@ -34,7 +34,9 @@ export async function actionDoctor(
     {
       platform: runtime.platform,
       nodeVersion: process.version,
-      configuration: runtime.configuration && configurationHealth(runtime.configuration),
+      configuration:
+        runtime.configuration &&
+        configurationHealth(runtime.configuration, options.json ? "json" : "text"),
     },
     inspection,
   );

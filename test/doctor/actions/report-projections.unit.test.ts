@@ -59,7 +59,9 @@ describe("doctor evidence report and legacy JSON projection", () => {
       expect(fixture.calls.commands.length).toBeGreaterThan(0);
       expect(stdout.text.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
       if ("json" in view) {
-        expect(JSON.parse(stdout.text)).toMatchObject({
+        const payload = JSON.parse(stdout.text);
+        expect(payload.configuration.sources[0]).not.toHaveProperty("parsed");
+        expect(payload).toMatchObject({
           nodeVersion: process.version,
           capabilities: expect.any(Object),
           configuration: {

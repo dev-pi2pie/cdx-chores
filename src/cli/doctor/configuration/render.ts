@@ -46,11 +46,12 @@ export function renderConfigurationHealth(
   const { line, heading } = output;
   if (view === "details") renderDetails(output, report);
   else {
-    const { loaded, failed, unavailable, empty } = describeDiscovery(report);
+    const { loaded, failed, unavailable, showEmptyProject, empty } = describeDiscovery(report);
     const context =
       report.mode === "disabled" ? " · discovery disabled" : empty ? " · no config files" : "";
     heading("Configuration:", report.status + context);
     for (const label of unavailable) line("  " + label + " discovery unavailable");
+    if (showEmptyProject) line("  Project: no config file");
     for (const { label, path, note } of loaded)
       line("  " + label + ": " + path + (note ? " · " + note : ""));
     for (const { label, path } of failed) line("  " + label + ": " + path + " · failed");
@@ -65,7 +66,8 @@ function renderDiscovery(
   { line, heading, field }: ConfigurationOutput,
   report: ConfigurationHealth,
 ) {
-  const { loaded, failed, shadowed, unavailable, empty, xdg } = describeDiscovery(report);
+  const { loaded, failed, shadowed, unavailable, showEmptyProject, empty, xdg } =
+    describeDiscovery(report);
   heading("Configuration");
   field("Version", report.packageVersion);
   field("Platform", report.platform);
@@ -74,6 +76,7 @@ function renderDiscovery(
   if (empty) field("Files", "none");
   if (report.mode === "disabled") field("Files", "skipped");
   for (const label of unavailable) line("  " + label + " discovery unavailable");
+  if (showEmptyProject) field("Project", "no config file");
   for (const [title, rows] of [
     ["Loaded files", loaded],
     ["Failed selections", failed],
@@ -99,13 +102,13 @@ function renderIssues(
       issue.keys &&
       issue.locations?.length === issue.keys.length
     ) {
-      diagnostic(issue.code, "[" + issue.section + "]");
+      diagnostic(issue.code, issue.scope + " · [" + issue.section + "]");
       line("  " + issue.source + "    " + issue.path);
       for (const [i, location] of issue.locations.entries()) {
         line("    " + location.line + ":" + location.column + "    " + issue.keys[i]);
       }
     } else {
-      diagnostic(issue.code, issue.source + " · " + issue.message);
+      diagnostic(issue.code, issue.scope + " · " + issue.source + " · " + issue.message);
     }
   }
   line();

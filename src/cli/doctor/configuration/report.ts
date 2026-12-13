@@ -50,13 +50,18 @@ function projectIssue(issue: Issue) {
   };
 }
 
-export function configurationHealth(snapshot: ConfigurationSnapshot) {
+export function configurationHealth(snapshot: ConfigurationSnapshot, format: "text" | "json") {
   const { discovery, files, status, issues } = snapshot;
   const sources = discovery.sources.map((info) => {
     // Both selections share the project result, including a conflict before parsing.
     const owner = info.state === "shared" ? "project" : info.source;
-    const validation = files.find((file) => file.source === owner)?.status;
-    return { ...info, ...(validation && { validation }) };
+    const file = files.find((file) => file.source === owner);
+    return {
+      ...info,
+      ...(file && { validation: file.status }),
+      // Text groups files by load result. Keep the existing JSON source schema.
+      ...(file && format === "text" && { parsed: file.parsed }),
+    };
   });
   return {
     packageVersion: resolvePackageVersion(),
@@ -85,10 +90,10 @@ function projectSection(section: ConfigurationSnapshot["sections"]["cli"]) {
   };
 }
 
-export function configurationReport(snapshot: ConfigurationSnapshot) {
+export function configurationReport(snapshot: ConfigurationSnapshot, format: "text" | "json") {
   const visible = Object.entries(snapshot.sections).filter(([, section]) => section.visible);
   return {
-    ...configurationHealth(snapshot),
+    ...configurationHealth(snapshot, format),
     sections: Object.fromEntries(visible.map(([name, section]) => [name, projectSection(section)])),
   };
 }

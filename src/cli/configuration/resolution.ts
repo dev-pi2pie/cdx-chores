@@ -166,8 +166,9 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
 
   return {
     discovery: load.discovery,
-    files: files.map(({ source, issues }) => ({
+    files: files.map(({ source, parsed, issues }) => ({
       source,
+      parsed,
       status: issues.length ? ("invalid" as const) : ("valid" as const),
     })),
     status: issues.length ? ("invalid" as const) : ("healthy" as const),

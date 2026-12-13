@@ -154,8 +154,10 @@ test("dedicated views agree on conflicts, definition sites and failures without 
       for (const result of [json, text]) expect(result).toMatchObject({ status: 2, err: "" });
       const config = JSON.parse(json.out).configuration;
       expect(config.issueCount).toBe(1);
+      expect(config.sources[0]).not.toHaveProperty("parsed");
       expect(text.out).toContain("1 issue · 1 action");
       const [issue] = config.issues;
+      expect(text.out).toContain(issue.code + "  " + issue.scope);
       for (const { line, column } of issue.locations ?? [])
         expect(text.out).toContain(line + ":" + column);
       return { config, issue, output: text.out };
@@ -172,6 +174,10 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(conflict.output).toMatch(/2:1\s+codex-speed\s+3:1\s+case/);
     expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(conflict.config.sections.interactive.status).toBe("valid");
+    const unknown = await report("[unknown]");
+    expect(unknown.output).toContain("Loaded files");
+    expect(unknown.output).toContain("validation errors");
+    expect(unknown.output).not.toContain("Failed selections");
     const duplicate = await report("a=1\na=2");
     expect(duplicate.issue.locations).toEqual([
       { line: 1, column: 1 },

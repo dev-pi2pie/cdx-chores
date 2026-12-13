@@ -73,7 +73,8 @@ export function validateFile(file: LoadedFile) {
       if (span) return position(span);
     }
   }
-  const validated = { source: file.source, values, issues, keyPosition };
+  const parsed = "result" in file && file.result.ok;
+  const validated = { source: file.source, parsed, values, issues, keyPosition };
   if ("failure" in file) {
     const failure = file.failure;
     issues.push({
