@@ -90,11 +90,46 @@ The managed `bun run test:all` run passed Unit, Application and Codex. It did no
 - `269a7255..0d9dd62f` addressed stalled workers and incomplete writes. Manual checks verified automatic cleanup on success, interruption and failure, preservation of unrelated files and retention of only `summary.json` with `--keep-results`. Review raised two remaining concerns about inherited pipes and workspace replacement.
 - The final change at `c60e632c` affected only spike supervision. It bounded output capture, enforced deadlines through stream closure and rechecked directory ownership. Focused checks covered pipe closure and cleanup. Review of `269a7255..c60e632c` and `63e4b59f..c60e632c` found no outstanding issues.
 
+### Manual resource verification
+
+Run the [manual spike](../../../scripts/spikes/structured-data-limits.mjs) when changing parser limits, investigating memory or timing regressions, or comparing Node.js versions. It [checks production limits and deep nesting](../../../scripts/spikes/structured-data-limits/checks.mjs) for JSON, JSONC and TOML, then measures [19 generated workloads](../../../scripts/spikes/structured-data-limits/workloads.mjs) outside the regular test suites.
+
+#### Usage and retention
+
+From the repository root, use the Node.js version under test with Bun and Git on `PATH`. Choose one command per invocation. The spike builds its own parser bundle.
+
+```bash
+node scripts/spikes/structured-data-limits.mjs --help
+node scripts/spikes/structured-data-limits.mjs
+node scripts/spikes/structured-data-limits.mjs --keep-results
+```
+
+`--help` prints usage without running checks. Both run modes print the JSON report to stdout on success. By default, the spike removes its bundle and unique run directory after success, failure or cancellation. If directory ownership changes, [cleanup](../../../scripts/spikes/structured-data-limits/workspace.mjs) stops for inspection.
+
+On success, `--keep-results` retains only `examples/playground/.tmp-smoke/structured-data-limits/run-<id>/summary.json` and prints its path to stderr. Each retained run has its own directory. Later runs leave earlier reports in place.
+
+#### Resource footprint
+
+- **Disk.** The script and its five helpers total 16,301 bytes. The temporary parser bundle was about 20 KiB. Allow roughly 5 KiB per retained report, an estimate for 19 workloads.
+- **Inputs.** The spike sends generated inputs to workers through stdin without writing fixture files. The largest input is 1,048,577 bytes, one byte above the recommended CLI loader cap. The in-memory parser accepts it.
+- **Memory.** The highest worker peak was 134.5 MiB after parsing and 152.8 MiB after position lookup. These readings include the Node.js runtime and exclude the controller and build process.
+
+#### Report fields
+
+The report identifies the Node.js version (`node`), the check result (`limits` equals `"passed"`) and the sample count per mode (`repetitions`). Each entry in `results` summarizes one workload.
+
+| Fields | How to read them |
+| --- | --- |
+| `name`, `bytes` | Workload name and input size in bytes, including any BOM. |
+| `outcome` | `ok` means the input parsed. `depth`, `nodes` and `numericTokenLength` identify expected rejections. An unexpected outcome fails the run. |
+| `decodeMs`, `parseMs`, `lookupMs` | Median milliseconds for decoding, parsing and building the line index to locate the end of the input. |
+| `baselineMiB`, `peakMiB`, `lookupPeakMiB` | Highest worker peak RSS in MiB for the baseline, after parsing and after lookup. These are separate readings. Do not add them. |
+
 ### Resource measurements
 
-Run `node scripts/spikes/structured-data-limits.mjs` with each Node.js binary as described in the [testing guide](../../guides/testing.md#structured-data-resource-checks). The [spike](../../../scripts/spikes/structured-data-limits.mjs) checks production defaults and generates [19 workloads](../../../scripts/spikes/structured-data-limits/workloads.mjs) outside the regular suites. Each workload ran in five fresh parser processes and five matching baseline processes per version. The baseline loaded the same modules and bytes and skipped decoding, parsing and lookup.
+Following the [testing guide](../../guides/testing.md#structured-data-resource-checks), each workload ran in five fresh parser processes and five matching baseline processes per Node.js version. The baseline loaded the same modules and bytes and skipped decoding, parsing and lookup. Timings exclude process startup and input generation.
 
-Times in milliseconds span the three per-version medians. Lookup includes building the line index and locating EOF. Memory columns show the largest process peak RSS in MiB at each stage across all runs. They include the runtime. Process startup and input generation are outside the timed stages.
+The table shows the range of median times in milliseconds across the three Node.js versions and the highest peak RSS in MiB at each stage across all runs.
 
 | Selected input | Bytes | Decode | Parse | Lookup | Baseline RSS | Parsed RSS | Indexed RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
