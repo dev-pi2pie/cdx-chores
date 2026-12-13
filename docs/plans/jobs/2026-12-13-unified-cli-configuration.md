@@ -24,3 +24,23 @@ Added the [command schemas](../../../src/cli/configuration/schema.ts) and shared
 At `ab9b1587`, 2,809 unit, 2,829 application and 41 isolated Codex cases passed. The previous uppercase rejection case moved into combined positive coverage. Packaged CLI checks exercised theme selection, case speeds, timeout bounds, repetition and conflicts without inference.
 
 Review of `a0bd1341..ab9b1587` identified missing coverage of the full canonical helper key set and the unsupported effort `super-high`. The test-only follow-up at `872fb60d` passed 2,810 unit cases, all 32 affected command-option cases and recurring checks. Re-review of `a0bd1341..872fb60d` found no outstanding issues.
+
+## Phase 2. File discovery and parsing
+
+The [loader](../../../src/cli/configuration/loader.ts) selects one file per applicable source, checks file identity and bounds reads on open handles. Tests simulate macOS, Linux, Windows and WSL naming rules. Native filesystem checks on macOS cover overlapping paths, hard and symbolic links, directories, dangling links and a named pipe without a writer. Permission failures use injected probes.
+
+At `c5daa602`, 2,834 application cases passed. Review of `4d060122..645b2b15` found that Windows could resolve a drive-relative path against another drive's ambient working directory and that cleanup could misidentify replaced files or directories. The fix rejects ambiguous paths before opening, compares directory identities at full precision and keeps each spike file open through its ownership check.
+
+At `f37506f1`, 2,816 unit cases, all five loader application cases and recurring checks passed. Node.js loaded all three formats. Simulated short, failed, truncated and growing reads closed all handles. Re-review of `4d060122..f37506f1` found no outstanding issues.
+
+### Manual loader verification
+
+At `f37506f1`, the [loader spike](../../guides/testing.md#configuration-loader-resource-checks) checked JSON files against the production byte limit. Each size includes the BOM when present. The [parser spike](2026-12-13-internal-structured-data-parsing.md#manual-resource-verification) covers in-memory parser limits separately.
+
+| Bytes | Without BOM | With UTF-8 BOM |
+| ---: | --- | --- |
+| 1,048,575 | Loaded | Loaded |
+| 1,048,576 | Loaded | Loaded |
+| 1,048,577 | Rejected before decoding | Rejected before decoding |
+
+Default runs, simulated cancellation and a failed summary write left no run artifacts. A replaced fixture stopped cleanup and reported its relative path. `--keep-results` saved only `summary.json` and printed its path to stderr. Verification removed its own retained report and replacement fixture. Help, invalid arguments and a smoke check of shared parser workspace cleanup also passed.
