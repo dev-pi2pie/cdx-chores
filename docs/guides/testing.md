@@ -14,7 +14,7 @@ Run commands from the repository root after installing the repository dependenci
 | --- | --- |
 | `bun run test:unit` | In-process logic, transformations, and injected behavior without integration dependencies |
 | `bun run test:integration:app` | Application processes, filesystem workflows, native dependencies, and test-runner behavior |
-| `bun run test:integration:codex` | Protocol and discovery checks using the repository-installed Codex CLI |
+| `bun run test:integration:codex` | Protocol and discovery checks using the repository-installed Codex CLI under [Codex test isolation](#codex-test-isolation) |
 | `bun run test:integration:pandoc` | Conversion and HTML-processing checks using Pandoc |
 | `bun run test:all` | All four suites, sequentially in the order above |
 
@@ -85,6 +85,20 @@ Each managed suite receives its own temporary home, Codex home, Git configuratio
 Application preflight validates and copies the required DuckDB cache into the isolated home. It selects the cache using the installed DuckDB version and runtime platform identifier. Codex tests use isolated configuration with plugins disabled.
 
 Create any configuration a test needs inside its fixtures. Tests should run independently of a contributor's signed-in account or shell configuration. For the product's environment behavior, see [Environment variables](environment-variables.md).
+
+### Codex test isolation
+
+Automated tests and CI must never send prompts to a live model provider, use personal credentials or access personal Codex sessions. Any live inference requires a separately authorized manual check outside the test suites and CI.
+
+| Suite | How to verify Codex behavior |
+| --- | --- |
+| Unit | Inject responses or test pure logic without starting Codex. |
+| Application | Capture [SDK arguments](../../test/codex-adapters/direct/execution-transport.app.test.ts) with a recorder or run the [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs). |
+| Codex | Use the installed CLI for [protocol and discovery checks](../../test/codex-info/live-protocol.codex.test.ts). Route model requests to a [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts) that returns predetermined responses. |
+
+Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
+
+If a required environment, executable or local provider is missing, fail the test before sending a prompt. Never fall back to the caller's environment, personal configuration or a live provider.
 
 ## Progress, results, and cancellation
 
