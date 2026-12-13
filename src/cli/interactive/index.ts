@@ -58,7 +58,7 @@ export async function runInteractiveMode(
       });
       if (output === "configuration") {
         showDoctorConfiguration(runtime);
-        continue;
+        return;
       }
       await actionDoctorImpl(runtime, {
         details: output === "details",

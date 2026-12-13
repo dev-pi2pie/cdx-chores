@@ -31,7 +31,7 @@ describe("doctor interactive routing", () => {
       {
         name: "Configuration",
         value: "configuration",
-        description: "Inspect startup settings and return to the menu",
+        description: "Show startup settings, sources and configuration issues",
       },
     ]);
     expect(result.selectDefaultsByMessage["Choose doctor output"]).toEqual(["summary"]);

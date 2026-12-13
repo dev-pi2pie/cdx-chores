@@ -41,7 +41,7 @@ const DOCTOR_OUTPUT_CHOICES: readonly DoctorOutputChoice[] = [
   {
     name: "Configuration",
     value: "configuration",
-    description: "Inspect startup settings and return to the menu",
+    description: "Show startup settings, sources and configuration issues",
   },
 ];
 

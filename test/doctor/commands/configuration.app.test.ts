@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { link, mkdir, writeFile, readdir } from "node:fs/promises";
+import { link, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli } from "../../../src/command";
 import * as loader from "../../../src/cli/configuration/loader";
@@ -87,15 +87,16 @@ test("one file selected with two extensions invalidates both selections with one
     expect(issues[0].code).toBe("CONFIG_FORMAT_CONFLICT");
   }));
 
-test("Interactive Configuration reuses startup settings, skips inspection and returns to the menu", () =>
+test("Interactive Configuration ends the session after reporting the startup snapshot", () =>
   withTempFixtureDir("doctor-session", async (cwd) => {
     const path = join(cwd, "startup.toml");
+    const changed = '[interactive]\ncodex-timeout="1ms"';
     await writeFile(path, '[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0');
     const select = spyOn(menu, "selectInteractiveAction")
       .mockResolvedValueOnce("doctor")
       .mockResolvedValue("cancel");
     const output = spyOn(doctor, "selectInteractiveDoctorOutput").mockImplementation(async () => {
-      await writeFile(path, '[interactive]\ncodex-timeout="1ms"');
+      await writeFile(path, changed);
       return "configuration";
     });
     const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
@@ -115,8 +116,11 @@ test("Interactive Configuration reuses startup settings, skips inspection and re
       expect(result.out).toContain("90s (explicit)");
       expect(result.out).toContain("MixedCase (cli)");
       expect(result.out).toContain("[codex-bench]  invalid");
-      expect(result.out).toContain("Cancelled.");
-      expect(select).toHaveBeenCalledTimes(2);
+      expect(result.out).not.toContain("Cancelled.");
+      expect(select).toHaveBeenCalledTimes(1);
+      expect(output).toHaveBeenCalledTimes(1);
+      expect(await readdir(cwd)).toEqual(["startup.toml"]);
+      expect(await readFile(path, "utf8")).toBe(changed);
       expect(read).toHaveBeenCalledTimes(1);
       expect(inspect).not.toHaveBeenCalled();
     } finally {
