@@ -21,6 +21,18 @@ function success(text: string) {
   return result;
 }
 
+test("a value ends before statement trivia and the next assignment", () => {
+  for (const value of ["[1]", "{ x = [1,], }", "3", '"#text"', "1979-05-27 07:32"]) {
+    for (const tail of [" # tail\r\nnext = 2", "\nnext = 2", "#tail"]) {
+      const r = new Reader(value + tail);
+      const entry = readValue(r, new Tables(), 0);
+      expect(entry.origin.value).toEqual({ start: 0, end: value.length });
+      expect(r.pos).toBe(value.length);
+      expect(r.text.slice(r.pos)).toBe(tail);
+    }
+  }
+});
+
 test("mixed arrays preserve order, repeated values and indexed spans", () => {
   const text = '[ # 😀\r\n [], {}, 1, 1, [true, "#", 12:02,], # end\n]';
   const doc = success(text);
