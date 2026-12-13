@@ -9,7 +9,7 @@ agent: codex
 
 Let users start `cdx-chores` with their usual Interactive preferences, override individual settings for a project and inspect where each value came from. Keep helper preferences independent of benchmark comparisons.
 
-This design covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention presentation](#session-retention-presentation) and [`doctor config`](#doctor-configuration-inspection). Implementation and verification are pending. The [environment guide](../guides/environment-variables.md) describes current controls. This research takes up the file configuration work identified in [Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery).
+This proposal extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Implementation and verification are pending.
 
 ## Current Behavior
 
@@ -39,11 +39,11 @@ Configuration files are **versionless**. Start with the relevant command section
 
 Use the command's long flag name without the leading `--`. Preserve the flag's command scope, accepted values and repetition rules. For example, `codex-model` takes one ID in Interactive and an ordered list in the benchmark. Each command has its own section. There is no shared `[codex]` section or per-setting `reset` key.
 
-Keep [path prompt controls](../guides/environment-variables.md#interactive-path-prompts) and executable selection in the environment. Preserve [color suppression](../guides/cli-output-and-color.md#disable-color-explicitly), Codex authentication and `CODEX_HOME`. Only existing, documented environment variables with equivalent preferences participate in precedence.
+The [environment controls](../guides/environment-variables.md) operate independently of [preference precedence](#source-priority). `XDG_CONFIG_HOME` selects discovery roots, `NO_COLOR` suppresses styling and the Ghostty launch hint can inform automatic palette detection. None supplies a `color-theme` preference. Preserve path prompt controls, executable selection, Codex authentication and `CODEX_HOME`.
 
 ### Configuration precedence
 
-**Priority 1 is highest.** First select which files to load. Then resolve each preference by source. `--config` selects a file. An explicit option such as `--codex-model` overrides the corresponding value in that file for this invocation.
+**Priority 1 is highest.** Select the files first, then resolve each preference. `--config` selects a file. A preference flag such as `--codex-model` overrides the corresponding setting for this invocation.
 
 #### Select or bypass files for one invocation
 
@@ -53,7 +53,7 @@ Keep [path prompt controls](../guides/environment-variables.md#interactive-path-
 | Explicit | `cdx-chores --config ./alternative.toml` | Only the named file |
 | Disabled | `cdx-chores --no-config` | No `cdx-chores` configuration files |
 
-Both global flags skip automatic discovery. Reject using them together or repeating `--config`. The process environment and Codex's own configuration remain in effect. Display flags such as `--no-color` and `--absolute` leave the file mode unchanged.
+Both global flags skip automatic discovery. Reject using them together or repeating `--config`. Treat flag-like option values and arguments after `--` as data. Display flags such as `--no-color` and `--absolute` leave the file mode unchanged. The process environment and Codex's own configuration remain in effect.
 
 An explicit file may have any basename with a [supported extension](#filename-extension-priority). Accept absolute paths and resolve relative paths from the invocation's working directory. Report a missing, unreadable or unsupported file without falling back to automatic discovery. Apply the same [validation rules](#validation-scope) in automatic and explicit modes.
 
@@ -85,7 +85,7 @@ A valid `XDG_CONFIG_HOME` replaces the entire user directory list, even if neith
 | 2 | `cdx-chores.jsonc` | JSONC |
 | 3 | `cdx-chores.json` | JSON |
 
-For the project file, independently check the same filenames in the invocation's working directory (`$PWD`) only. Never search ancestors or subdirectories. An XDG override affects only user discovery.
+Check the same filenames independently in the invocation's working directory (`$PWD`) for the project file. Never search ancestors or subdirectories. An XDG override affects only user discovery. If both searches select the same file, apply it once.
 
 #### Source priority
 
@@ -94,18 +94,15 @@ For each [configurable preference](#flag-support-matrix), read the selected mode
 | Priority | Automatic | Explicit (`--config <path>`) | Disabled (`--no-config`) |
 | ---: | --- | --- | --- |
 | 1 | Explicit CLI options | Explicit CLI options | Explicit CLI options |
-| 2 | Project file | Named file | Environment |
-| 3 | User file | Environment | Built-in defaults |
-| 4 | Environment | Built-in defaults | — |
-| 5 | Built-in defaults | — | — |
+| 2 | Project file | Named file | Built-in defaults |
+| 3 | User file | Built-in defaults | — |
+| 4 | Built-in defaults | — | — |
 
 **Only explicitly supplied preference flags have priority 1.** Settings loaded through `--config <path>` have priority 2. Parser defaults never override file settings. An omitted key preserves the lower-priority value. An explicit `false` overrides `true`. [Benchmark selection](#benchmark-selection-compatibility) treats the model and speed comparison as one choice.
 
 **Automatic mode.** The user file sets model `model-a`, speed `fast` and timeout `60s` in `[interactive]`. The project file sets only model `model-b`. Both `cdx-chores` and `cdx-chores interactive` use `model-b`, `fast` and `60s`.
 
-**Explicit mode.** `--config <path>` selects one file and skips automatic user and project discovery. Explicit CLI options override the corresponding preferences in that file for the current invocation.
-
-Suppose `alternative.toml` contains these Interactive preferences.
+**Explicit mode.** Suppose the file selected by `--config ./alternative.toml` contains these Interactive preferences.
 
 ```toml
 [interactive]
@@ -138,7 +135,7 @@ Continue past absent files and directories. If a permission or I/O error prevent
 
 ### Flag support matrix
 
-**User, project and explicit files support the same keys and values.** The section columns show which values each section accepts. A dash means the section rejects the key. Global preferences apply across commands. The final column summarizes the [value normalization policy](#value-normalization-policy).
+**User, project and explicit files support the same keys and values.** Global preferences apply across commands. A dash means the section rejects the key. Use arrays for lists, even with one entry. The final column summarizes the [value normalization policy](#value-normalization-policy).
 
 | CLI option | `[cli]` | `[interactive]` | Direct helper sections | `[codex-bench]` | Case sensitivity |
 | --- | --- | --- | --- | --- | --- |
@@ -158,11 +155,9 @@ Continue past absent files and directories. If a permission or I/O error prevent
 
 Direct helper sections follow the [commands that expose the shared execution options](../guides/codex-execution-configuration.md#command-scope). Use `[rename.file]`, `[rename.batch]`, `[data.query.codex]`, `[data.stack]`, `[md.pdf-profile.codex]`, `[md.pdf-template.codex]` or `[md.pdf-project.codex]`. JSON and JSONC use nested objects for these paths. Configuring a helper leaves its existing activation and consent requirements in place.
 
-Explicit lists use arrays even for one entry.
-
 #### Invocation-only options
 
-The matrix lists every proposed file preference. Keep other controls on the CLI, including the following groups.
+Keep options outside the matrix on the CLI, including these controls.
 
 | Scope | CLI-only controls | Reason |
 | --- | --- | --- |
@@ -187,8 +182,6 @@ Use canonical lowercase choices internally and in Doctor's text and JSON reports
 
 ### Color theme resolution
 
-Accept `auto`, `light` and `dark` for `--color-theme` and the `color-theme` key in `[cli]`.
-
 Resolve the choice by [source priority](#source-priority) before selecting the [invocation palette](research-2026-12-04-adaptive-cli-presentation.md#shared-palette-resolution). An omitted key leaves lower-priority choices in effect. An explicit `auto` overrides them. If no source specifies a choice, use `auto`.
 
 | Effective choice | Palette selection |
@@ -199,7 +192,7 @@ Resolve the choice by [source priority](#source-priority) before selecting the [
 
 For example, a user file with `color-theme = "Light"` selects Light even in a dark terminal. A project file with `color-theme = "AUTO"` restores detection. If detection fails, the palette is Dark. Passing `--color-theme LiGhT` selects Light for that invocation. [Color suppression](../guides/cli-output-and-color.md#when-color-appears) still applies independently to each stream.
 
-`doctor config` reports the canonical lowercase choice and its winning source in text and JSON. In the project example without the CLI override, it reports `auto` from the project. [`doctor --terminal-theme`](../guides/cli-output-and-color.md#inspect-a-terminal-theme) separately explains the terminal evidence and resulting palette, such as `Dark (fallback)`.
+In this example, `doctor config` reports `auto` from the project when the CLI override is absent. [`doctor --terminal-theme`](../guides/cli-output-and-color.md#inspect-a-terminal-theme) separately explains the terminal evidence and resulting palette, such as `Dark (fallback)`.
 
 ### Codex speed and reasoning effort
 
@@ -242,15 +235,28 @@ When this ships, update the [duration syntax guide](../guides/codex-timeouts-ret
 
 ### Validation scope
 
-Validate each selected file independently before applying overrides. Explicit CLI arguments cannot repair a configuration error. Automatic discovery may find no files. Once a file is selected, a read, parsing or validation failure never triggers fallback to another file.
+Validate each selected file independently before applying overrides. Explicit CLI arguments cannot repair errors in a selected file. Check [combined workload counts](#benchmark-workload-counts) only after resolving overrides across valid inputs. Automatic discovery may find no files. Once a file is selected, a read, parsing or validation failure never triggers fallback to another file.
 
 | Failure | Normal execution | Doctor inspection |
 | --- | --- | --- |
-| Discovery or read error, malformed file, duplicate key, invalid root structure, unknown root key or unknown section | Block every command that loads the file | Report the failure and continue inspecting other readable sources |
-| Invalid global `[cli]` preference | Block all commands using these preferences | Report the issue and suppress effective settings |
-| Unknown key, wrong type, unsupported value, disallowed preference or conflicting options inside a known command section | Block only that command and its aliases | Check every section and identify the affected command |
+| Discovery or read error, unparseable file, duplicate key, non-object root, unknown root key or unknown section path | Block every command that loads the file | Report the failure and continue inspecting other readable sources |
+| Invalid shape or preference in `cli` | Block all commands using global preferences | Mark `cli` invalid and suppress all effective settings |
+| Invalid shape of a known parent namespace | Block only commands with configuration sections beneath that path and their aliases | Report one issue at the parent and mark its affected descendants blocked |
+| Invalid shape of a known command section, unknown option within it, wrong type, unsupported value or conflicting options | Block only that command and its aliases | Mark the affected section invalid and keep unrelated settings visible |
 
-For example, a conflict in `[codex-bench]` blocks the benchmark even with a valid CLI selection. Both Interactive entry points and unrelated direct commands remain usable. An error in `[interactive]` blocks both menu entry points. Help, version, standalone Doctor and `--no-config` remain available for recovery.
+Require an object at each section and parent path in JSON and JSONC, and a table in TOML. Classify a parsed value by its canonical path before inspecting its contents. An empty object or table is valid. Arrays, scalars and JSON null are invalid at these paths. Syntax errors and duplicate definitions always affect the whole file.
+
+The following examples illustrate how the affected scope changes with the location of the error.
+
+| Invalid input | Affected commands |
+| --- | --- |
+| Unknown path `rename.other` | Every command that loads the file |
+| `rename = []` at the root | `rename file`, `rename batch` and `batch-rename`. Both `rename cleanup` and Interactive remain available. |
+| `{"rename":{"batch":[]}}`, TOML `[rename]` with `batch = []`, or an unknown key in `rename.batch` | Only `rename batch` and `batch-rename` |
+| Conflict in `[codex-bench]` | Only `codex-bench`, even with a valid CLI selection |
+| Invalid `[interactive]` preference | Both bare and explicit Interactive startup |
+
+Help, version, standalone Doctor and `--no-config` remain available for recovery.
 
 ### Keep helper and benchmark settings independent
 
@@ -283,9 +289,9 @@ runs = 1
 
 Resolve **`codex-model`, `codex-speed` and `case` together**. Follow [source priority](#source-priority) and take the entire comparison from the first source that supplies any of the three. A project selection replaces the user selection. A CLI selection replaces any file selection. This prevents a model-only override from silently running against every configured speed. Supply both axes on the CLI to keep a specific speed list.
 
-Check each file and the explicit CLI arguments independently. Reject `case` alongside either matrix key in the same source, even when a higher-priority source would replace the selection. Parse each `MODEL=SPEED` entry at the last `=` and preserve inherited speed, order and repeated pairs. Never append cases across sources. An omitted matrix axis inherits from Codex. If no source supplies a selection, both axes inherit.
+Reject `case` alongside either matrix key in any one source, even if a higher-priority source replaces that selection. Preserve case order, repeated pairs and inherited speeds. Never append cases across sources. Each missing matrix axis inherits from Codex.
 
-For example, this alternative file selects two pairs.
+This alternative file selects two pairs.
 
 ```toml
 [codex-bench]
@@ -305,13 +311,30 @@ runs = 1
 
 For example, start with the [user matrix](#keep-helper-and-benchmark-settings-independent). A project file with `case = ["model-b=fast"]` and `compact = true` in `[codex-bench]` selects just that pair. Adding `--codex-model model-c` on the CLI replaces the pair with `model-c` at inherited speed. Both invocations keep the user's `medium` reasoning and one measured run, plus the project's compact output.
 
+### Benchmark workload counts
+
+The [run-count parser](../../src/cli/commands/codex-bench.ts) checks an individual count, but the [progress display](../../src/cli/codex-bench/progress.ts) currently multiplies and adds counts without checking the results. Use one calculation for Doctor, benchmark execution and progress, including execution with JSON output.
+
+Validate individual inputs in each source, including a positive safe integer for `runs`. After resolving the comparison and run count (default 3), calculate the following counts from the [workload rules](../../src/adapters/codex/benchmark/types.ts) without generating pairs or trials.
+
+| Count | Calculation |
+| --- | --- |
+| Pair occurrences | Number of explicit cases, or model count × speed count. Each omitted axis counts as one inherited value. Include duplicates. |
+| Warm-ups | One per pair occurrence |
+| Measured trials | Pair occurrences × `runs` |
+| Total trials | Warm-ups + measured trials |
+
+Check every product and sum for a positive safe integer before using it. The largest permitted total is `Number.MAX_SAFE_INTEGER`. There is no additional workload cap. Even one pair with that many measured runs would exceed the limit once its warm-up is included.
+
+An unsafe total or intermediate count invalidates only the effective benchmark workload. Stop benchmark execution with exit 2 before reading prompts, expanding the matrix or starting Codex. Identify the contributing settings and sources and suggest reducing the comparison or `runs`. Doctor marks `codex-bench` invalid and omits the estimate while retaining unrelated sections. A smaller CLI override can resolve an unsafe combination of individually valid inputs. It cannot repair a malformed file value.
+
 ### Session retention presentation
 
 Accept exactly `keep`, `archive` and `delete` after [normalization](#value-normalization-policy). For example, `--session-retention Keep` selects `keep` from the CLI. Reject aliases such as `remove`, `clean` and `discard`.
 
-The [existing retention policy](../guides/codex-execution-configuration.md#retain-codex-sessions) applies to Codex threads created by the workflow after their final use. The default `keep` leaves sessions in active history. `archive` preserves their rollouts outside active history. `delete` permanently removes the sessions and their descendants. Keep existing [benchmark cleanup safeguards and failure reporting](../guides/codex-benchmark.md#manage-benchmark-sessions).
+The [existing retention policy](../guides/codex-execution-configuration.md#retain-codex-sessions) applies after the workflow finishes using each Codex thread it created. The default `keep` leaves sessions in active history. `archive` preserves their rollouts outside active history. `delete` permanently removes the sessions and their descendants. Preserve [benchmark cleanup safeguards and failure reporting](../guides/codex-benchmark.md#manage-benchmark-sessions).
 
-Show the effective mode and its source together on **one dedicated line** before execution. The line describes the requested policy. Actual cleanup results continue through the existing diagnostics and reports.
+Show the effective mode and source on **one dedicated line** before execution. Report cleanup outcomes separately through the existing diagnostics and reports.
 
 | Context | When to show the line |
 | --- | --- |
@@ -346,23 +369,23 @@ Follow the [benchmark width checks](../plans/jobs/2026-12-02-codex-benchmark-spe
 
 Reuse the [shared Light and Dark palette](research-2026-12-04-adaptive-cli-presentation.md#shared-palette-resolution) and [per-stream color rules](../guides/cli-output-and-color.md#when-color-appears). Keep the label in the terminal foreground and the source secondary. Use the palette accent for `keep`, distinct emphasis for `archive` and stronger caution emphasis for `delete`. Preserve the wording with `--no-color`, `NO_COLOR` or redirected output.
 
-When this ships, warn in the [execution guide](../guides/codex-execution-configuration.md#retain-codex-sessions) and [benchmark guide](../guides/codex-benchmark.md#manage-benchmark-sessions) that a file in the working directory can change the provider, increase the workload or permanently delete newly created Codex sessions. Recommend inspecting unfamiliar projects with `doctor config` for the intended command, overriding retention with `--session-retention keep` or bypassing files with `--no-config`. Keep the runtime line informational without an additional warning or confirmation.
+When this ships, warn in the [execution guide](../guides/codex-execution-configuration.md#retain-codex-sessions) and [benchmark guide](../guides/codex-benchmark.md#manage-benchmark-sessions) that a file in the working directory can change the provider, increase the workload or permanently delete newly created Codex sessions. Recommend inspecting unfamiliar projects with `doctor config`, overriding retention with `--session-retention keep` or bypassing files with `--no-config`. Keep the runtime line informational without an additional warning or confirmation.
 
 ## Doctor Configuration Inspection
 
-The proposed `doctor config [command ...] [--json]` subcommand validates every section of each selected file. The command path selects which effective settings to explain. It defaults to Interactive. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
+The proposed `doctor config` validates every section of every selected file and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
 
 | Entry point | Report |
 | --- | --- |
 | `doctor` | Selected file aliases and health, with configuration issues and actions included once in the summary |
 | `doctor --details` | Runtime platform, applicable roots, discovery order, selected formats, issues and fixes alongside existing dependency evidence |
 | `doctor --json` | Preserve the [current fields](../../src/cli/doctor/json.ts) and add a `configuration` object with health, source states and issues |
-| `doctor config` or `doctor config interactive` | Full validation plus effective settings for a fresh Interactive session |
-| `doctor config rename batch` | Full validation plus direct batch rename preferences, including global preferences |
-| `doctor config codex-bench` | Full validation plus selection mode, pairs, reasoning, run count and scheduled workload |
-| Interactive → Doctor → **Configuration** | Full validation of the active session's configuration snapshot and its effective Interactive settings, including explicit startup flags |
+| `doctor config` | Configuration-wide report with discovery, effective settings by section, issue count and corrective actions |
+| `doctor config --json` | The same report as one unstyled JSON document on stdout |
+| `doctor config --help` | Show usage without discovering or validating files, even when configuration is broken |
+| Interactive → Doctor → **Configuration** | Show the same sections from the active session snapshot, including explicit Interactive startup options |
 
-Run focused configuration inspection locally without writing files, executing the target command, checking dependencies, starting Codex or contacting providers. Accept configurable command paths and their aliases. Reject unknown targets as usage errors. Keep [`doctor --terminal-theme`](../guides/cli-output-and-color.md#inspect-a-terminal-theme) separate.
+Keep global options such as `--config` and `--no-config` before `doctor`. Place report options after `config`. Reject `doctor --json config` and keep `doctor --json` as the general report. Reject command names, aliases, workflow flags and parent-only options such as `--details` or `--terminal-theme` on either side of `config` as usage errors. Keep [terminal theme inspection](../guides/cli-output-and-color.md#inspect-a-terminal-theme) separate. Inspection runs locally without simulating an invocation, executing workflows, writing files, checking dependencies, starting Codex or contacting providers.
 
 ### Explain discovery and effective settings
 
@@ -370,7 +393,7 @@ Show the runtime platform and the applicable roots, even when a selected file is
 
 Use `~`, `%USERPROFILE%`, `%APPDATA%`, the platform's XDG variable or a working-directory prefix such as `./` or `.\` for configuration paths. Display `<external>` outside known roots. Apply these aliases even with `--absolute`, including in JSON, warnings and errors. Exclude credentials, raw file contents and filesystem errors containing expanded private paths.
 
-List selected files and their validation states separately from shadowed candidates. In automatic mode, focused inspection may check whether lower-priority files exist without parsing them. Missing optional files, shadowed files, intentional overrides and disabled discovery contribute zero issues. This Windows excerpt illustrates directory priority over format.
+List selected files and their validation states separately from shadowed candidates. In automatic mode, `doctor config` may check whether lower-priority files exist without parsing them. Missing optional files, shadowed files, intentional overrides and disabled discovery contribute zero issues. This Windows excerpt illustrates directory priority over format.
 
 ```text
 Platform   win32
@@ -379,9 +402,7 @@ User       %USERPROFILE%\.config\cdx-chores.json       loaded
 Project    .\cdx-chores.jsonc                        loaded
 ```
 
-Label the target and show each safe effective value by long flag name and source. In text and JSON, show canonical speeds and efforts such as `fast` and `high`, preserve identifier case and label delegated values as inherited. Leave the actual tier and model support checks to Codex. Use the same resolved `session-retention` mode and source as the [pre-execution line](#session-retention-presentation), including `keep` from the default when omitted. Interactive Doctor reports the active session's settings even if files change after startup.
-
-Show the running package version from the [same resolver as `--version`](../../src/cli/program/version.ts) in detailed and focused reports and as `configuration.packageVersion` in JSON. Include it even when validation fails so users can check which release rejected a setting. Keep this separate from the existing Node.js version.
+Show the running package version from the [same resolver as `--version`](../../src/cli/program/version.ts) in `doctor --details` and `doctor config` and as `configuration.packageVersion` in JSON. Include it even when validation fails so users can check which release rejected a setting. Keep this separate from the existing Node.js version.
 
 Use the same global flags to inspect all three modes without starting a workflow.
 
@@ -393,7 +414,30 @@ cdx-chores --no-config doctor config
 
 Report the file mode as `automatic`, `explicit` or `disabled` in text and in `configuration.mode` in JSON. In explicit mode show only the named file and attribute its values to the explicit source. In disabled mode report that both file scopes were skipped. Neither mode probes automatic candidates, even to identify shadowed files.
 
-For a valid benchmark target, calculate scheduled trials from the [workload rules](../../src/adapters/codex/benchmark/types.ts). Count one warm-up plus `runs` measured trials per pair occurrence, including duplicates. The two-case example schedules two warm-ups and two measured trials. A missing matrix axis contributes one inherited value.
+### Report settings by section
+
+Always show discovery, global preferences (`cli`), Interactive preferences (`interactive`) and the total issue count. Show corrective actions when applicable. Standalone inspection describes a fresh session. Interactive Doctor uses the startup snapshot even if files change later.
+
+Include benchmark and direct helper sections present in a selected file, even if empty or invalid. Also show the configurable descendants of a malformed parent. List each section once under its canonical path, such as `rename.batch`.
+
+For each valid section, show safe effective values, including defaults, and their sources. Follow the [normalization policy](#value-normalization-policy) and label delegated settings as inherited. Leave model and tier availability checks to Codex.
+
+This excerpt uses the [example user file](#keep-helper-and-benchmark-settings-independent) without project overrides.
+
+```text
+Global
+  color-theme              auto       (user)
+
+Interactive
+  codex-model              model-a    (user)
+  codex-provider           inherited
+  codex-speed              fast       (user)
+  codex-reasoning-effort   low        (user)
+  codex-timeout            1m         (user)
+  session-retention        archive    (user)
+```
+
+For a valid benchmark section, show selection mode, pairs, reasoning effort, run count and [scheduled workload](#benchmark-workload-counts). Describe a matrix by its two axes without expanding the product. The [two-case example](#benchmark-selection-compatibility) schedules two warm-ups and two measured trials.
 
 ### Diagnose a conflict once
 
@@ -406,11 +450,10 @@ codex-speed = ["standard", "fast"]
 case = ["model-c=fast"]
 ```
 
-Normal `codex-bench` execution stops before reading a prompt or starting inference. Its short stderr diagnostic names the file, section and conflicting keys and directs the user to `cdx-chores doctor config codex-bench`. The focused report groups the three keys into one issue with one corrective action.
+Normal `codex-bench` execution stops before reading a prompt or starting inference. Its short stderr diagnostic names the file, section and conflicting keys and directs the user to `cdx-chores doctor config`. The configuration report groups the three keys into one issue with one corrective action.
 
 ```text
 Configuration    invalid
-Target           codex-bench
 User             ~/.config/cdx-chores.toml    invalid
 Project          missing
 
@@ -425,7 +468,7 @@ codex-model and codex-speed to keep the explicit pairs.
 1 issue · 1 action
 ```
 
-Report the affected scope, aliased path, section, keys and one-based locations where available. Include only keys actually involved. This example shows one entry in `configuration.issues` for `doctor config codex-bench --json`.
+Report the affected scope, aliased path, section, keys and one-based locations where available. Include only keys actually involved. This example shows one entry in `configuration.issues` for `doctor config --json`.
 
 ```json
 {
@@ -440,47 +483,52 @@ Report the affected scope, aliased path, section, keys and one-based locations w
 }
 ```
 
-### Separate overall health from target validity
+### Separate overall health from section validity
 
-The focused JSON report includes overall `configuration.status`, source states, `issues`, the canonical `target` and its `effective` settings with their sources. A discovery, read, structural, global or target error makes `effective` null and suppresses workload estimates. An error confined to another command leaves the target's valid settings visible. For the example above, `doctor config interactive` shows Interactive values while still reporting the benchmark conflict.
+The `doctor config --json` report includes `configuration.status`, package version, platform, file mode, source states, `issues` and `configuration.sections`. Key each section by its canonical path. Include workload counts only for a valid, visible benchmark section.
+
+Use `healthy` or `invalid` for the overall status. Any configuration error makes the report invalid. Assign each visible section the first applicable status below.
+
+| Section status | Meaning | `effective` |
+| --- | --- | --- |
+| `invalid` | The section has its own validation error. | `null` |
+| `blocked` | A discovery, read, file-wide or global error prevents resolution, or a malformed parent blocks this section. | `null` |
+| `valid` | Settings resolved successfully. | Map of values and sources |
+
+Keep discovery evidence and issues visible. In the conflict example, only `codex-bench` is invalid. Show global and Interactive settings and omit the benchmark workload. If `cli` itself is invalid, mark other sections without their own errors as blocked.
 
 | Outcome | Behavior |
 | --- | --- |
 | Normal command blocked by applicable configuration error | Exit 2 with a concise stderr diagnostic before command work |
-| Focused inspection with no errors, including absent optional files or disabled discovery | Exit 0 |
-| Focused inspection with any configuration error, including another section | Emit the report and exit 2. With `--json`, emit exactly one JSON document on stdout. |
+| `doctor config` with no errors, including absent optional files or disabled discovery | Emit the report and exit 0 |
+| `doctor config` with any configuration error | Emit the report and exit 2. With `--json`, emit exactly one JSON document on stdout. |
+| `doctor config --help` | Print help and exit 0 |
+| Unsupported arguments to `doctor config` | Exit 2 with a usage diagnostic |
 | General Doctor views | Preserve existing exit behavior and include configuration issues in the report |
-| Interactive Doctor | Display the report and return to the menu without changing the session's exit status |
+| Interactive Doctor → **Configuration** | Return to the menu without changing the session's exit status. The [existing Doctor views](../../src/cli/interactive/index.ts) still end the session. |
 
 ## Implementation Direction
 
-Parse CLI arguments separately so [Commander conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Keep file values out of parser defaults. Resolve settings once per invocation and retain each value's source and the validation results for every section. Interactive Doctor uses this snapshot without reloading files.
+Keep file values out of parser defaults so [Commander conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Resolve settings once per invocation. Retain the source of each value and every section's validation results for Interactive Doctor.
 
 Use one set of command definitions for TOML, strict JSON and JSONC. Allow comments and trailing commas in JSONC. Reject empty lists for repeatable options. Share value validators with the CLI and identify configurable options in command help. Keep parsers compatible with the Node.js runtime.
 
 ## Verification Scenarios
 
-Use the [test ownership catalog](../references/test-suite-case-matrices.md#current-catalog) and [testing guide](../guides/testing.md) to place future checks. These are proposed checks, not execution evidence.
+These checks guide future implementation. Run them through the packaged Node CLI where applicable, using synthetic sessions and workloads.
 
-- Test each [user directory](#user-directory-priority) with every [filename](#filename-extension-priority), including JSON in a higher-priority directory and TOML in a lower one. Check project selection independently. Verify [source priority](#source-priority) against the effective settings and Doctor's selected and shadowed paths.
-- Cover empty directories, redirected roaming data, fully qualified drive and UNC paths, invalid XDG roots and an empty valid XDG root. Check a working directory that coincides with the user directory without applying one file twice.
-- Remove home and roaming variables independently, simulate an unavailable OS home and confirm project discovery still runs. Deny access to a higher-priority directory and verify that Doctor reports the error before any lower-priority file can take effect.
-- Compare bare and explicit Interactive startup, environment overrides, omitted fields, explicit flags and a second invocation after a file changes. Verify equivalent versionless TOML, JSONC and JSON inputs through the packaged Node CLI. Check that Doctor's package version agrees with `--version` even for unsupported settings.
-- Exercise `--config ./alternative.toml` with broken automatic candidates. Verify exclusive loading and bare TTY routing. In Interactive Doctor, confirm that an explicit `--codex-model` is attributed to the CLI while speed and timeout retain the explicit file as their source. Check relative and absolute paths, all three extensions, missing and unreadable files, repeated paths, conflicting file controls and masked external paths in Doctor.
-- Compare `--no-config` with an invocation in an empty configuration environment, keeping all environment variables fixed. Verify that broken files are never probed, TTY startup still works and Doctor distinguishes disabled from missing files. Check that flag-like option values and arguments after `--` cannot trigger the bypass.
-- Exercise the [flag support matrix](#flag-support-matrix) in user, project and explicit files. Verify identical acceptance of providers, all three retention modes, comparisons and run counts. Reject misplaced keys and invocation-only controls, including prompt input and disclosure. Check the built-in prompt and CLI `--prompt-file` separately.
-- Check mixed-case theme values in all three file formats and both CLI forms (`--color-theme Light` and `--color-theme=Light`). Verify omission, explicit `auto` over user `light`, detected Light and Dark, Dark fallback and forced palettes. Compare Doctor's lowercase choice and source with the resulting palette. Reject unknown themes and preserve case-sensitive IDs.
-- Compare mixed-case speeds and efforts on the CLI and in each file format. Cover scalars, speed lists and cases with embedded `=` in model IDs. Verify that normalization preserves identifiers, order and repeated pairs. Check Doctor's canonical values and sources. Reject unsupported aliases and `inherit` outside case speeds.
-- Exercise all [timeout unit spellings](#codex-timeout-units) on the three duration flags and the shared key in each file format. Verify `1MS`, `1S`, `30S`, `10M`, `600S` and `600000MS` convert exactly. Reject `600001MS`, `1H`, `1M30S`, missing units and repeated flags. Check scoped rename overrides, the per-attempt default and Doctor's `1m` display for `60S` from an explicit file.
-- Check the effort list against the installed SDK's `ModelReasoningEffort` type on dependency updates. Use [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts) and [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts) fixtures to verify tier mappings, omitted overrides and unavailable tiers. Verify the [helper default](../../test/codex-adapters/direct/execution-transport.app.test.ts) of `low` and inherited benchmark reasoning separately.
-- Exercise the benchmark table without live requests. Check same-source conflicts, repeated pairs, full replacement within matrix mode, user matrix → project cases → CLI model and independent overrides. Compare Doctor's counts with generated trials. Verify helper choices never add benchmark trials or change inherited reasoning.
-- Check mixed-case retention modes on the CLI and in all three file formats. Reject `remove`, `clean` and `discard`. Verify that CLI `Keep` overrides project `DELETE` and that CLI `Keep` still wins over project `keep` when only capitalization differs.
-- Use synthetic sessions to compare the lowercase retention mode and source on the dedicated line with Doctor's text and JSON for all five sources, including default `keep`. Verify one line per workflow or benchmark despite retries and repeated trials.
-- Check that declining optional rename assistance or browsing unrelated menus shows no line. Enable an eligible rename helper and verify the line precedes its first request. Check that Markdown PDF authoring shows it before request consent, even when consent is declined.
-- Exercise exact fit, one column less, a wrapped source and unknown width with Light, Dark and plain output. Check redirected stderr separately from stdout. Verify compact and detailed benchmark placement, unchanged JSON and no permanent retention line in JSON mode.
-- Run the conflict example through normal Interactive and benchmark routing. Verify that only the benchmark is blocked. Inspect both targets and check one issue, one action, matching lines, exit 2 and parseable JSON. Confirm only the affected target loses its effective values and no focused view starts dependency or Codex checks.
-- Reject unknown root keys, unknown sections, unsupported options, duplicate keys and malformed values at the specified scope. Test both negative display flags and simultaneous positive and negative forms.
-- Check aliases in text, JSON and errors using synthetic home names. Assert that each platform omits unrelated fields, including when foreign environment variables are present. Verify broken selected files and malformed shadowed files separately.
+| Area | Expected verification |
+| --- | --- |
+| [Discovery](#user-directory-priority) | Directory priority beats extension priority. Missing, inaccessible, overlapping and shadowed paths follow platform and XDG rules without exposing private paths. |
+| [Startup and precedence](#source-priority) | Both Interactive entry points agree. Explicit and disabled modes skip discovery. Flag-like values and tokens after `--` cannot switch modes. Overrides preserve unrelated settings and sources. |
+| [Flag support](#flag-support-matrix) | TOML, JSONC and JSON enforce identical scope and normalization. Preserve case-sensitive IDs, including embedded `=`. Test boolean overrides and CLI-only controls. |
+| [Codex execution](#codex-speed-and-reasoning-effort) | Check SDK effort compatibility, tier mappings, inheritance, [timeout boundaries](#codex-timeout-units) and analyzer overrides. |
+| [Benchmarks](#benchmark-selection-compatibility) | Reject conflicts. Compare replacements and duplicate pairs with generated trials. Test [overflow](#benchmark-workload-counts) at each step and recovery with smaller overrides. With `--json` and redirected stderr, unsafe counts exit 2 before prompt I/O or Codex startup. |
+| [Validation](#validation-scope) | Malformed files, namespaces and sections affect only the documented commands and aliases. Doctor distinguishes invalid sections from blocked ones. |
+| [Session retention](#session-retention-presentation) | Check mode, source, consent timing and one-time display across retries. Cover exact fit, one column less, wrapping, both palettes, plain output and JSON. |
+| [Doctor](#doctor-configuration-inspection) | Check option placement, help without discovery, text and JSON parity, issue counts, exit codes and session snapshots. Inspection never starts workflows, dependency checks or Codex. |
+
+Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and [testing guide](../guides/testing.md) to place checks. Reuse the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts), [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts) and [helper](../../test/codex-adapters/direct/execution-transport.app.test.ts) fixtures.
 
 ## Related Plans
 
