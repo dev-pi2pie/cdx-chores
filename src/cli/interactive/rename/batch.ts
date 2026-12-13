@@ -7,6 +7,7 @@ import { resolveAutoCodexFlagsForBatchProfile } from "../../rename-interactive-r
 import type { CliRuntime } from "../../types";
 import { promptRenamePatternConfig } from "./pattern";
 import { promptRenameCodexScope } from "./codex-scope";
+import { createRetentionNotice } from "../session-retention";
 import type { InteractivePathPromptContext } from "../shared";
 
 export async function handleRenameBatchInteractiveAction(
@@ -82,8 +83,6 @@ export async function handleRenameBatchInteractiveAction(
       })
     : "summary";
   const codexFlags = await promptRenameCodexScope(
-    runtime,
-    execution,
     resolveAutoCodexFlagsForBatchProfile(profile),
     "Route based on profile scope and supported extensions",
   );
@@ -104,6 +103,7 @@ export async function handleRenameBatchInteractiveAction(
     codexDocs: codexFlags.codexDocs,
     codexTimeoutMs,
     codexExecution: execution,
+    beforeCodexAnalysis: createRetentionNotice(runtime, execution),
   });
 
   if (!dryRun && result.changedCount > 0) {

@@ -187,6 +187,7 @@ async function runRenameTitleAnalyzer(
   analyzer: RenameTitleAnalyzer,
   options: {
     codexExecution: ResolvedCodexExecution;
+    beforeCodexAnalysis?: () => void;
     timeoutMs?: number;
     retries?: number;
     batchSize?: number;
@@ -199,6 +200,7 @@ async function runRenameTitleAnalyzer(
   let suggestedCount = 0;
 
   if (selection.eligiblePaths.length > 0) {
+    options.beforeCodexAnalysis?.();
     const progress = startAnalyzerProgress(
       runtime,
       analyzer.progressLabelForCount(selection.eligiblePaths.length),
@@ -261,6 +263,7 @@ export async function runRenameCodexAnalysis(
   options: {
     effectiveFlags: RenameCodexEffectiveFlags;
     cli: RenameCodexCliOptions;
+    beforeCodexAnalysis?: () => void;
   },
 ): Promise<RenameCodexAnalysisResult> {
   const codexExecution = resolveCodexExecution(options.cli.codexExecution);
@@ -274,6 +277,7 @@ export async function runRenameCodexAnalysis(
     });
     const run = await runRenameTitleAnalyzer(runtime, plans, analyzer, {
       codexExecution,
+      beforeCodexAnalysis: options.beforeCodexAnalysis,
       timeoutMs: resolveRenameAnalyzerTimeoutMs(
         options.cli.codexImagesTimeoutMs,
         options.cli.codexTimeoutMs,
@@ -300,6 +304,7 @@ export async function runRenameCodexAnalysis(
     });
     const run = await runRenameTitleAnalyzer(runtime, plans, analyzer, {
       codexExecution,
+      beforeCodexAnalysis: options.beforeCodexAnalysis,
       timeoutMs: resolveRenameAnalyzerTimeoutMs(
         options.cli.codexDocsTimeoutMs,
         options.cli.codexTimeoutMs,

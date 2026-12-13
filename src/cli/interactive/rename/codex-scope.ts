@@ -1,17 +1,12 @@
 import { confirm, select } from "@inquirer/prompts";
-import type { CodexExecutionOptions } from "../../../utils/codex-execution";
 import {
   type RenameInteractiveCodexFlags,
   type RenameInteractiveCodexScope,
   resolveCodexFlagsFromScope,
 } from "../../rename-interactive-router";
-import type { CliRuntime } from "../../types";
-import { showInteractiveRetention } from "../session-retention";
 
 export async function promptRenameCodexScope(
-  runtime: CliRuntime,
-  execution: CodexExecutionOptions,
-  eligible: RenameInteractiveCodexFlags,
+  fallbackAuto: RenameInteractiveCodexFlags,
   autoDescription: string,
 ): Promise<RenameInteractiveCodexFlags> {
   const enabled = await confirm({
@@ -29,9 +24,5 @@ export async function promptRenameCodexScope(
     ],
     default: "auto",
   });
-  const flags = resolveCodexFlagsFromScope({ scope, fallbackAuto: eligible });
-  if ((eligible.codexImages && flags.codexImages) || (eligible.codexDocs && flags.codexDocs)) {
-    showInteractiveRetention(runtime, execution);
-  }
-  return flags;
+  return resolveCodexFlagsFromScope({ scope, fallbackAuto });
 }

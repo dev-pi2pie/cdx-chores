@@ -7,6 +7,7 @@ import { resolveAutoCodexFlagsForFilePath } from "../../rename-interactive-route
 import type { CliRuntime } from "../../types";
 import { promptRenamePatternConfig } from "./pattern";
 import { promptRenameCodexScope } from "./codex-scope";
+import { createRetentionNotice } from "../session-retention";
 import type { InteractivePathPromptContext } from "../shared";
 
 export async function handleRenameFileInteractiveAction(
@@ -32,8 +33,6 @@ export async function handleRenameFileInteractiveAction(
     : undefined;
   const dryRun = await confirm({ message: "Dry run only?", default: true });
   const codexFlags = await promptRenameCodexScope(
-    runtime,
-    execution,
     resolveAutoCodexFlagsForFilePath(path),
     "Route based on selected file extension and supported analyzers",
   );
@@ -50,6 +49,7 @@ export async function handleRenameFileInteractiveAction(
     codexDocs: codexFlags.codexDocs,
     codexTimeoutMs,
     codexExecution: execution,
+    beforeCodexAnalysis: createRetentionNotice(runtime, execution),
   });
 
   if (!dryRun || !result.changed) {
