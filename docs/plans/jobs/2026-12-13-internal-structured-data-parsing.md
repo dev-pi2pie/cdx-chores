@@ -56,3 +56,21 @@ Connected JSON, JSONC and TOML through [the private entry point](../../../src/st
 Verified `332f5ff2` with 33 focused, 2,795 managed unit and 2,830 managed application cases. A preliminary Node.js 26.15.0 run accepted 214 valid TOML files and rejected 467 invalid files. The 318 JSON inputs showed the same two intentional duplicate rejections. Two deeply nested invalid JSON inputs reached the depth limit. Phase 6 covers semantic comparisons, syntax checks for the depth cases and the supported Node.js matrix.
 
 Review of `399fdede..332f5ff2` and cumulative review of `63e4b59f..332f5ff2` found no actionable issues. The limits remain provisional until Phase 7. The CLI plan remains in draft.
+
+## Phase 6. Format conformance and cross-format verification
+
+Verified all 895 pinned TOML paths against the upstream manifest. The [shared checks](../../../test/structured-data/fixtures/README.md#run-the-compatibility-checks) compare typed values and independently check raw tokens, JSONC extensions and per-format locations for equivalent settings and ordered cases.
+
+Verified `e78a0a7d` with 38 focused and 2,800 managed unit cases on Bun 1.4.5. The same test-only bundle passed separately on Node.js 22.23.5, 24.15.0 and 26.0.0. All four runs produced the following results.
+
+| Corpus | Accepted | Decoding | Syntax or definition | Depth |
+| --- | ---: | ---: | ---: | ---: |
+| TOML 1.1 valid | 214 typed matches | 0 | 0 | 0 |
+| TOML 1.1 invalid | 0 | 11 | 456 | 0 |
+| JSON required acceptance | 93 | 0 | 2 duplicates | 0 |
+| JSON required rejection | 0 | 12 | 174 syntax | 2 |
+| JSON implementation-defined | 22 | 13 | 0 | 0 |
+
+JSON rejects both upstream duplicate-key examples to preserve the first definition. The grammar checks allow up to 512 levels so the valid 500-level input passes. Shorter versions of both over-depth malformed inputs fail on syntax.
+
+Review of `b21b1528..e18358a9` identified gaps in JSONC value checks and signed float spans. Independent assertions now catch truncated URLs, reordered elements and dropped plus signs. Re-review of `b21b1528..e78a0a7d` found no outstanding issues.
