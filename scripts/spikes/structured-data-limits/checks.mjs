@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
 
 // Exercise the production call shape on every runtime. Keep expectations
 // independent of the internal constants and raise only one resource at a time.
 const maxima = { depth: 32, nodes: 65536, numericTokenLength: 256 };
 
-export function checkLimits({ parseStructuredData, decodeStructuredData }) {
+function checkLimits({ parseStructuredData, decodeStructuredData }) {
   function boundary(format, text, limit, count, start, end = start + 1) {
     const result = parseStructuredData(text, format);
     const maximum = maxima[limit];
@@ -103,3 +104,5 @@ export function checkLimits({ parseStructuredData, decodeStructuredData }) {
   checkDefaults();
   checkDeepInputs();
 }
+
+checkLimits(await import(pathToFileURL(process.argv[2]).href));

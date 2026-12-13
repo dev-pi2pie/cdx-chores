@@ -1,23 +1,20 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { setImmediate } from "node:timers/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkLimits } from "./structured-data-limits/checks.mjs";
+import { fileURLToPath } from "node:url";
+import { runChild } from "./structured-data-limits/process.mjs";
 import { workloads } from "./structured-data-limits/workloads.mjs";
 import { withBundle } from "./structured-data-limits/workspace.mjs";
 
 const childPath = fileURLToPath(new URL("./structured-data-limits/sample.mjs", import.meta.url));
 const repetitions = 5;
-function run(bundle, work, mode) {
-  const child = spawnSync(process.execPath, [childPath, bundle, mode, work.format], {
+
+const checkPath = fileURLToPath(new URL("./structured-data-limits/checks.mjs", import.meta.url));
+
+async function run(bundle, work, mode, signal) {
+  const output = await runChild(process.execPath, [childPath, bundle, mode, work.format], {
     input: work.text,
-    encoding: "utf8",
-    timeout: 30000,
-    killSignal: "SIGKILL",
+    signal,
   });
-  if (child.error) throw child.error;
-  assert.equal(child.status, 0, child.stderr);
-  const row = JSON.parse(child.stdout);
+  const row = JSON.parse(output);
   assert.equal(row.bytes, Buffer.byteLength(work.text));
   if (work.endLine && mode === "parse") {
     assert.equal(row.bytes, 1048576);
@@ -35,10 +32,8 @@ async function measure(bundle, work, signal) {
   const baseline = [],
     parsed = [];
   for (let i = 0; i < repetitions; i++) {
-    await setImmediate();
-    signal.throwIfAborted();
-    baseline.push(run(bundle, work, "baseline"));
-    parsed.push(run(bundle, work, "parse"));
+    baseline.push(await run(bundle, work, "baseline", signal));
+    parsed.push(await run(bundle, work, "parse", signal));
   }
   const peak = (rows) => Math.max(...rows.map((row) => row.peakKiB)) / 1024;
   return {
@@ -68,13 +63,16 @@ if (args.length === 1 && args[0] === "--help") {
   const controller = new AbortController();
   for (const name of ["SIGTERM", "SIGINT"])
     process.on(name, () => controller.abort(new Error("Cancelled by " + name)));
-  const report = await withBundle(args.includes("--keep-results"), async (bundle) => {
-    checkLimits(await import(pathToFileURL(bundle).href));
-    const results = [];
-    for (const work of workloads()) results.push(await measure(bundle, work, controller.signal));
-    await setImmediate();
-    controller.signal.throwIfAborted();
-    return { node: process.version, limits: "passed", repetitions, results };
-  });
+  const report = await withBundle(
+    args.includes("--keep-results"),
+    async (bundle) => {
+      await runChild(process.execPath, [checkPath, bundle], { signal: controller.signal });
+      const results = [];
+      for (const work of workloads()) results.push(await measure(bundle, work, controller.signal));
+      controller.signal.throwIfAborted();
+      return { node: process.version, limits: "passed", repetitions, results };
+    },
+    controller.signal,
+  );
   console.log(JSON.stringify(report));
 }

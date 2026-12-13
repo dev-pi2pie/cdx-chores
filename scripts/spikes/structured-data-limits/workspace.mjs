@@ -1,6 +1,8 @@
-import { execFileSync } from "node:child_process";
 import {
+  closeSync,
+  fstatSync,
   lstatSync,
+  openSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -10,10 +12,11 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runChild } from "./process.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
 
-function createRun() {
+async function createRun(signal) {
   let parent = root;
   for (const part of ["examples", "playground", ".tmp-smoke", "structured-data-limits"]) {
     parent = join(parent, part);
@@ -21,18 +24,17 @@ function createRun() {
     if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
       throw Error("Expected a regular playground directory.");
   }
-  execFileSync(
+  await runChild(
     "git",
     ["check-ignore", "--quiet", "--", join(parent, "run-example", "summary.json")],
-    { cwd: root, timeout: 5000 },
+    { cwd: root, timeout: 5000, signal },
   );
   return mkdtempSync(join(parent, "run-"));
 }
 
-// The build and all measurements use bounded synchronous child processes.
 // Only the generated bundle and summary belong to this run.
-export async function withBundle(keepResults, verify) {
-  const dir = createRun();
+export async function withBundle(keepResults, verify, signal) {
+  const dir = await createRun(signal);
   const owner = lstatSync(dir);
   const bundle = join(dir, "parser.mjs");
   const summary = join(dir, "summary.json");
@@ -47,8 +49,11 @@ export async function withBundle(keepResults, verify) {
       throw Error("Workspace ownership changed. Inspect " + relative(root, dir));
   }
   let retained = false;
+  let created;
+  let report;
+  const errors = [];
   try {
-    execFileSync(
+    await runChild(
       "bun",
       [
         "build",
@@ -60,22 +65,42 @@ export async function withBundle(keepResults, verify) {
       ],
       {
         cwd: root,
-        timeout: 30000,
-        killSignal: "SIGKILL",
-        stdio: ["ignore", "pipe", "pipe"],
+        signal,
       },
     );
-    const report = await verify(bundle);
+    report = await verify(bundle);
+    signal?.throwIfAborted();
     if (keepResults) {
       checkOwner();
-      writeFileSync(summary, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+      const fd = openSync(summary, "wx");
+      try {
+        created = fstatSync(fd);
+        writeFileSync(fd, JSON.stringify(report, null, 2) + "\n");
+      } finally {
+        closeSync(fd);
+      }
       retained = true;
-      console.error("Saved " + relative(root, summary));
     }
-    return report;
-  } finally {
+  } catch (error) {
+    errors.push(error);
+  }
+
+  try {
     checkOwner();
     rmSync(bundle, { force: true });
-    if (!retained) rmdirSync(dir);
+    if (!retained) {
+      if (created) {
+        const current = lstatSync(summary);
+        if (current.dev === created.dev && current.ino === created.ino) rmSync(summary);
+      }
+      rmdirSync(dir);
+    }
+  } catch (error) {
+    errors.push(error);
   }
+  if (errors.length > 1)
+    throw new AggregateError(errors, "Verification and cleanup failed in " + relative(root, dir));
+  if (errors.length) throw errors[0];
+  if (retained) console.error("Saved " + relative(root, summary));
+  return report;
 }
