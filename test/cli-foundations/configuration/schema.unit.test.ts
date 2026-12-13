@@ -1,12 +1,44 @@
 import { expect, test } from "bun:test";
 import { parseStructuredData, type Format } from "../../../src/structured-data";
-import { isSection, parsePreference, type Section } from "../../../src/cli/configuration/schema";
+import {
+  isSection,
+  parsePreference,
+  sections,
+  type Section,
+} from "../../../src/cli/configuration/schema";
 
 function preference(format: Format, section: Section, key: string, token: string) {
   const doc = parseStructuredData(format === "toml" ? "v=" + token : '{"v":' + token + "}", format);
   if (!doc.ok) throw Error(doc.diagnostic.code);
   return parsePreference(section, key, doc.origin(["v"])!.kind, (doc.value as { v: unknown }).v);
 }
+
+test("all direct helpers share Interactive's scalar options under their canonical paths", () => {
+  const helpers = [
+    "rename.file",
+    "rename.batch",
+    "data.query.codex",
+    "data.stack",
+    "md.pdf-profile.codex",
+    "md.pdf-template.codex",
+    "md.pdf-project.codex",
+  ] as const;
+  expect(Object.keys(sections).sort()).toEqual(
+    ["cli", "interactive", "codex-bench", ...helpers].sort(),
+  );
+  expect(Object.keys(sections.cli)).toEqual(["color-theme"]);
+  const keys = [
+    "codex-model",
+    "codex-provider",
+    "codex-reasoning-effort",
+    "codex-speed",
+    "codex-timeout",
+    "session-retention",
+  ];
+  for (const section of ["interactive", ...helpers] as const) {
+    expect(Object.keys(sections[section]).sort()).toEqual(keys);
+  }
+});
 
 test("only supported own keys are configurable", () => {
   for (const key of ["version", "constructor", "__proto__", "toString", "batch-rename"]) {

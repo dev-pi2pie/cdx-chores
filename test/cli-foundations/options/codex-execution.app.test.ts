@@ -79,7 +79,7 @@ describe("Codex execution command options", () => {
     });
   }
 
-  test.each(["", " low", "low ", "inherit", "none", "unknown"])(
+  test.each(["", " low", "low ", "inherit", "none", "super-high"])(
     "rejects effort %j before action work",
     (effort) => {
       let called = false;
