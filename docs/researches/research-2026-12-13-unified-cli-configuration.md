@@ -560,7 +560,7 @@ Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog
 
 ## Related Plans
 
-- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers implementation and verification in eight phases.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers implementation and verification in eight phases. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
 
 These completed plans describe the existing command contracts.
 

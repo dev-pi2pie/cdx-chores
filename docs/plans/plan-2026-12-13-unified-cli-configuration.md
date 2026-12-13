@@ -1,7 +1,7 @@
 ---
 title: "Unified CLI configuration and Doctor inspection"
 created-date: 2026-12-13
-status: draft
+status: active
 agent: codex
 ---
 
@@ -30,7 +30,7 @@ The [structured parsing plan](plan-2026-12-13-internal-structured-data-parsing.m
 
 ## Unified job record
 
-When Phase 1 begins, mark this plan `active` and create one `docs/plans/jobs/YYYY-MM-DD-unified-cli-configuration.md` with the actual UTC start date and `in-progress` status. Link the record, plan and research in both directions. Reference the parser revision, [conformance results](jobs/2026-12-13-internal-structured-data-parsing.md#phase-6-format-conformance-and-cross-format-verification) and limits. Use the same record through Phase 8.
+The [implementation record](jobs/2026-12-13-unified-cli-configuration.md) tracks all eight phases, including the parser handoff, verification and reviews.
 
 For each phase, record the changes and decisions, tested revision, checks and results, exact reviewed `base..tip` range, findings and remaining limits. Use eight-character commit IDs. Verify and review each phase before checking it off. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later evidence updates from the revision tested.
 
