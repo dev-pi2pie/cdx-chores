@@ -11,7 +11,7 @@ export type DiscoveryInput = FileMode & {
   systemHome?: () => string | undefined;
 };
 
-export type Candidate = { filename: string; alias: string; format?: Format };
+export type Candidate = { filename: string | null; alias: string; format?: Format };
 type RootInfo = {
   variable: "HOME" | "USERPROFILE" | "APPDATA" | "XDG_CONFIG_HOME";
   state: "missing" | "invalid" | "available";
@@ -103,6 +103,12 @@ export function configurationPaths(input: DiscoveryInput) {
     candidates(project, cwd);
   }
   if (input.mode === "explicit") {
+    // Resolving C:file from D:\work otherwise consults the process's per-drive cwd.
+    const drive = windows && /^[a-z]:(?![\\/])/i.exec(input.path)?.[0];
+    if (drive && drive.toLowerCase() !== input.cwd.slice(0, 2).toLowerCase()) {
+      explicit.push({ filename: null, alias: "<external>" });
+      return { platform, roots, user, project, explicit };
+    }
     const filename = path.resolve(input.cwd, input.path);
     let alias = "<external>";
     // Prefer the most specific known root. Never show a parent traversal.

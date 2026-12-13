@@ -22,6 +22,7 @@ type FileFailure =
   | {
       code:
         | "inspection"
+        | "drive-relative"
         | "unsupported-format"
         | "unavailable"
         | "not-regular"
@@ -90,6 +91,10 @@ export async function loadConfiguration(
       const site = { source: info.source, alias: info.selected.alias };
       if (!selected) {
         files.push({ ...site, failure: { code: "inspection" } });
+        continue;
+      }
+      if (selected.filename === null) {
+        files.push({ ...site, failure: { code: "drive-relative" } });
         continue;
       }
       if (!selected.format) {

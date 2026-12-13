@@ -36,7 +36,7 @@ async function verify(keep, signal) {
   const { loadConfiguration, configurationByteLimit } = await buildLoader(signal);
   assert.equal(configurationByteLimit, maximum);
   const dir = await createRun(signal, "cli-configuration-limits");
-  const owner = lstatSync(dir);
+  const owner = lstatSync(dir, { bigint: true });
   const location = relative(root, dir);
   const results = [];
   let active;
@@ -49,11 +49,13 @@ async function verify(keep, signal) {
     const path = join(dir, name);
     const fd = openSync(path, "wx");
     try {
-      active = { path, created: fstatSync(fd, { bigint: true }) };
-      writeFileSync(fd, data);
-    } finally {
+      active = { path, fd, created: fstatSync(fd, { bigint: true }) };
+    } catch (error) {
       closeSync(fd);
+      throw error;
     }
+    // Keep the inode live until cleanup checks the pathname or retains the report.
+    writeFileSync(fd, data);
     checkFile();
     return path;
   }
@@ -68,7 +70,9 @@ async function verify(keep, signal) {
   function remove() {
     checkFile();
     unlinkSync(active.path);
+    const { fd } = active;
     active = undefined;
+    closeSync(fd);
   }
 
   try {
@@ -110,6 +114,8 @@ async function verify(keep, signal) {
     }
   } catch {
     errors.push(Error("Cleanup stopped. Inspect " + location));
+  } finally {
+    if (active) closeSync(active.fd);
   }
   if (errors.length > 1)
     throw new AggregateError(errors, "Verification and cleanup failed in " + location);

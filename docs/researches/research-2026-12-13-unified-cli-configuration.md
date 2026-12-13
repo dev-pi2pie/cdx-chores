@@ -55,7 +55,7 @@ The [environment controls](../guides/environment-variables.md) operate independe
 
 Both global flags skip automatic discovery. Reject using them together or repeating `--config`. Treat flag-like option values and arguments after `--` as data. Display flags such as `--no-color` and `--absolute` leave the file mode unchanged. The process environment and Codex's own configuration remain in effect.
 
-An explicit file may have any basename with a [supported extension](#filename-extension-priority). Accept absolute paths and resolve relative paths from the invocation's working directory. Report a missing, unreadable or unsupported file without falling back to automatic discovery. Apply the same [validation rules](#validation-scope) in automatic and explicit modes.
+An explicit file may have any basename with a [supported extension](#filename-extension-priority). Accept absolute paths and resolve relative paths from the invocation's working directory. On Windows, reject a drive-relative path such as `C:settings.toml` when the invocation directory is on another drive. Require a fully qualified path in that case. Report a missing, unreadable or unsupported file without falling back to automatic discovery. Apply the same [validation rules](#validation-scope) in automatic and explicit modes.
 
 #### User directory priority
 

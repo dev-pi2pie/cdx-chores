@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { configurationPaths, type DiscoveryInput } from "../../../src/cli/configuration/paths";
 import { discover } from "../../../src/cli/configuration/discovery";
+import { loadConfiguration } from "../../../src/cli/configuration/loader";
 
 const unix = {
   mode: "automatic",
@@ -56,7 +57,7 @@ test("XDG fully replaces user roots only for qualified paths", () => {
     expect(user(root)).toEqual(configurationPaths(windows).user);
   }
   const paths = configurationPaths({ ...unix, env: { ...unix.env, XDG_CONFIG_HOME: "/custom" } });
-  expect(paths.user.every((c) => c.filename.startsWith("/custom/"))).toBe(true);
+  expect(paths.user.every((c) => c.filename?.startsWith("/custom/"))).toBe(true);
   expect(paths.project).toEqual(configurationPaths(unix).project);
 });
 
@@ -133,4 +134,11 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
   expect(
     (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[0]?.selected?.alias,
   ).toBe("<external>");
+  const input = { ...windows, mode: "explicit", path: "C:other.json" } as const;
+  expect((await loadConfiguration(input)).files).toEqual([
+    { source: "explicit", alias: "<external>", failure: { code: "drive-relative" } },
+  ]);
+  expect(configurationPaths({ ...input, path: "d:here.json" }).explicit[0]?.alias).toBe(
+    ".\\here.json",
+  );
 });

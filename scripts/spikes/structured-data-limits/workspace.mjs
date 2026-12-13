@@ -17,7 +17,7 @@ import { runChild } from "./process.mjs";
 const root = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
 
 export function checkDirectory(path, owner) {
-  const current = lstatSync(path);
+  const current = lstatSync(path, { bigint: true });
   if (
     !current.isDirectory() ||
     current.dev !== owner.dev ||
@@ -36,7 +36,7 @@ export async function createRun(signal, name = "structured-data-limits") {
     if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
       throw Error("Expected a regular playground directory.");
   }
-  const parentOwner = lstatSync(parent);
+  const parentOwner = lstatSync(parent, { bigint: true });
   await runChild(
     "git",
     ["check-ignore", "--quiet", "--", join(parent, "run-example", "summary.json")],
@@ -49,7 +49,7 @@ export async function createRun(signal, name = "structured-data-limits") {
 // Only the generated bundle and summary belong to this run.
 export async function withBundle(keepResults, verify, signal) {
   const dir = await createRun(signal);
-  const owner = lstatSync(dir);
+  const owner = lstatSync(dir, { bigint: true });
   const bundle = join(dir, "parser.mjs");
   const summary = join(dir, "summary.json");
   const checkOwner = () => checkDirectory(dir, owner);

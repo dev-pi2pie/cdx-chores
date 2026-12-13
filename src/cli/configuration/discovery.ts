@@ -37,7 +37,10 @@ async function search(
   };
   let selected: Candidate | undefined;
   for (const candidate of candidates) {
-    const availability = source === "explicit" ? "present" : await inspect(candidate.filename);
+    const availability =
+      candidate.filename === null || source === "explicit"
+        ? "present"
+        : await inspect(candidate.filename);
     if (availability === "missing") continue;
     const { alias, format } = candidate;
     if (selected) {
