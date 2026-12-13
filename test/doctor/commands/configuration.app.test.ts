@@ -61,6 +61,11 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
         issueCount: 0,
         sources: [{ state: "skipped" }, { state: "skipped" }],
       });
+      const missing = await invoke(cwd, "--config", "missing.toml", "doctor", "config");
+      expect(missing.status).toBe(2);
+      expect(missing.out).toContain("Failed selections");
+      expect(missing.out).toContain("missing.toml");
+      expect(missing.out).not.toMatch(/Loaded files|Files\s+none/);
       expect(inspect).not.toHaveBeenCalled();
       expect(await readdir(cwd)).toEqual([]);
     } finally {
@@ -85,6 +90,10 @@ test("one file selected with two extensions invalidates both selections with one
     ]);
     expect(issues).toHaveLength(1);
     expect(issues[0].code).toBe("CONFIG_FORMAT_CONFLICT");
+    const text = runProcess(["doctor", "config"], cwd, { XDG_CONFIG_HOME: user });
+    expect(text.stdout).toContain("shared with project");
+    expect(text.stdout).not.toContain("Loaded files");
+    expect(text.stdout.match(/CONFIG_FORMAT_CONFLICT/g)).toHaveLength(1);
   }));
 
 test("Interactive Configuration ends the session after reporting the startup snapshot", () =>
@@ -113,6 +122,9 @@ test("Interactive Configuration ends the session after reporting the startup sna
         "MixedCase",
       );
       expect(result).toMatchObject({ status: 0, err: "" });
+      expect(result.out.match(/cdx-chores doctor config/g)).toHaveLength(1);
+      expect(result.out).toContain("Loaded files");
+      expect(result.out).toContain("validation errors");
       expect(result.out).toContain("90s (explicit)");
       expect(result.out).toContain("MixedCase (cli)");
       expect(result.out).toContain("[codex-bench]  invalid");
@@ -155,6 +167,9 @@ test("dedicated views agree on conflicts, definition sites and failures without 
       lines: [2, 3],
     });
     expect(conflict.issue.action).not.toContain("codex-model");
+    expect(conflict.output).toContain(conflict.issue.path);
+    expect(conflict.output).toContain(conflict.issue.action);
+    expect(conflict.output).toMatch(/2:1\s+codex-speed\s+3:1\s+case/);
     expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(conflict.config.sections.interactive.status).toBe("valid");
     const duplicate = await report("a=1\na=2");
@@ -163,6 +178,8 @@ test("dedicated views agree on conflicts, definition sites and failures without 
       { line: 2, column: 1 },
     ]);
     expect(duplicate.config.sections.interactive.status).toBe("blocked");
+    expect(duplicate.output).toContain("Failed selections");
+    expect(duplicate.output).toContain("[interactive]  blocked");
     const invalid = await report('[interactive]\ncodex-speed="private-value"');
     expect(invalid.issue.locations).toEqual([{ line: 2, column: 13 }]);
     expect(invalid.output).not.toContain("private-value");

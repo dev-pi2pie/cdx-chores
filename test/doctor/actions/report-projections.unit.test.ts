@@ -27,7 +27,20 @@ describe("doctor evidence report and legacy JSON projection", () => {
   test("general Doctor retains dependency evidence and counts each configuration issue once", async () => {
     const text = '[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
     const snapshot = resolveConfiguration({
-      discovery: { mode: "explicit", platform: "darwin", roots: [], sources: [] },
+      discovery: {
+        mode: "explicit",
+        platform: "darwin",
+        roots: [],
+        sources: [
+          {
+            source: "explicit",
+            state: "selected",
+            selected: { alias: "./named.toml", format: "toml" },
+            candidates: [{ alias: "./named.toml", format: "toml" }],
+            shadowed: [],
+          },
+        ],
+      },
       files: [
         {
           source: "explicit",
@@ -49,12 +62,26 @@ describe("doctor evidence report and legacy JSON projection", () => {
         expect(JSON.parse(stdout.text)).toMatchObject({
           nodeVersion: process.version,
           capabilities: expect.any(Object),
-          configuration: { status: "invalid", packageVersion: expect.any(String), issueCount: 1 },
+          configuration: {
+            status: "invalid",
+            packageVersion: expect.any(String),
+            issueCount: 1,
+            sources: [
+              {
+                state: "selected",
+                validation: "invalid",
+                selected: { alias: "./named.toml", format: "toml" },
+              },
+            ],
+          },
         });
       } else {
         expect(stdout.text).toContain("Remove case or remove codex-model.");
         if ("details" in view) expect(stdout.text).toContain("cdx-chores ");
-        else expect(stdout.text).toContain("1 issue · 1 action");
+        else {
+          expect(stdout.text).toContain("1 issue · 1 action");
+          expect(stdout.text).toContain("Explicit: ./named.toml · validation errors");
+        }
       }
     }
   });

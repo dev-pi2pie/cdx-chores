@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { parseStructuredData } from "../../../src/structured-data";
 import { discover } from "../../../src/cli/configuration/discovery";
+import { renderConfigurationHealth } from "../../../src/cli/doctor/configuration/render";
+import { configurationHealth } from "../../../src/cli/doctor/configuration/report";
 import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
 import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
 import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
@@ -37,7 +39,8 @@ test("Doctor reports platform-specific aliases and visible preferences without e
       expectNoStderr();
       for (const unsafe of ["private", "\u001b", "\u202e"])
         expect(stdout.text).not.toContain(unsafe);
-      expect(stdout.text).toContain("XDG_CONFIG_HOME");
+      if (json) expect(stdout.text).toContain("XDG_CONFIG_HOME");
+      else expect(stdout.text).not.toContain("XDG_CONFIG_HOME");
       if (windows) {
         expect(stdout.text).toContain("%USERPROFILE%");
         expect(stdout.text).toContain("%APPDATA%");
@@ -62,9 +65,63 @@ test("Doctor reports platform-specific aliases and visible preferences without e
       workload: { pairs: 4, measured: 12, total: 16 },
     });
     const output = render(false);
-    expect(output).toContain("shadowed");
+    expect(output).toContain("Loaded files");
+    expect(output).toContain("Shadowed files");
+    expect(output).not.toContain("project · missing");
     expect(output).toContain("1m (user)");
     expect(output).toContain("matrix · pairs 4");
     expect(snapshot.sections.interactive.effective?.["codex-timeout"]?.value).toBe(60000);
+  }
+});
+
+test("compact discovery distinguishes empty searches, unavailable roots and disabled files", async () => {
+  for (const mode of ["empty", "unavailable", "xdg", "disabled"] as const) {
+    const windows = mode === "xdg";
+    const { evidence } = await discover(
+      {
+        mode: mode === "disabled" ? "disabled" : "automatic",
+        platform: windows ? "win32" : "darwin",
+        cwd: windows ? "D:/work" : "/work",
+        env: windows
+          ? { XDG_CONFIG_HOME: "C:/private/xdg" }
+          : { HOME: mode === "unavailable" ? "" : "/private/user" },
+        systemHome: () => undefined,
+      },
+      async () => "missing",
+    );
+    const snapshot = resolveConfiguration({ discovery: evidence, files: [] });
+    const capture = () => createActionTestRuntime({ colorEnabled: false });
+    const config = capture();
+    config.runtime.configuration = snapshot;
+    expect(showDoctorConfiguration(config.runtime)).toBe(0);
+    const text = config.stdout.text;
+    expect(text).toStartWith("cdx-chores doctor config\n\n0 issues · 0 actions\n");
+    expect(text).not.toMatch(/private|missing|\]  valid/);
+    expect(text.indexOf("codex-model")).toBeLessThan(text.indexOf("codex-provider"));
+    const render = (view: "summary" | "details") => {
+      const { runtime, stdout } = capture();
+      renderConfigurationHealth(runtime, configurationHealth(snapshot), view);
+      return stdout.text;
+    };
+    const summary = render("summary");
+    if (mode === "unavailable") {
+      expect(text).toContain("User discovery unavailable");
+      expect(text).not.toMatch(/Files\s+none/);
+      expect(summary).toContain("User discovery unavailable");
+      expect(summary).not.toContain("no config files");
+    } else if (mode === "disabled") {
+      expect(text).toMatch(/Files\s+skipped/);
+      expect(summary).toContain("discovery disabled");
+    } else {
+      expect(text).toMatch(/Files\s+none/);
+      expect(summary).toContain("healthy · no config files");
+      if (windows) expect(text).toContain("%XDG_CONFIG_HOME%");
+      else {
+        const details = render("details");
+        expect(details).toContain("XDG_CONFIG_HOME  missing");
+        expect(details).toContain("Search order");
+        expect(details).not.toContain("private");
+      }
+    }
   }
 });
