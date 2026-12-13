@@ -29,6 +29,7 @@ describe("interactive rename routing", () => {
       confirmQueue: [true, false],
     });
 
+    expect(result.stderr).not.toContain("session retention");
     expect(result.actionCalls).toContainEqual({
       name: "rename:file",
       options: expect.objectContaining({
@@ -58,6 +59,7 @@ describe("interactive rename routing", () => {
       confirmQueue: [false, true, true],
     });
 
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.actionCalls).toContainEqual({
       name: "rename:batch",
       options: expect.objectContaining({

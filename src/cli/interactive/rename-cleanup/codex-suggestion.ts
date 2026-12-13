@@ -1,4 +1,5 @@
 import { confirm } from "@inquirer/prompts";
+import { showInteractiveRetention } from "../session-retention";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 
 import {
@@ -102,6 +103,7 @@ export async function promptCleanupSettingsFromSuggestion(
       return {};
     }
 
+    showInteractiveRetention(runtime, codexExecution);
     const result = await status.wait("Waiting for Codex cleanup suggestions...", () =>
       suggestRenameCleanupWithCodex({
         evidence,

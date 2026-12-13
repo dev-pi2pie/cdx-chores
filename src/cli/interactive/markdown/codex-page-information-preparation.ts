@@ -166,12 +166,12 @@ export function renderMarkdownPdfPageInformationPhaseModes(
   }
 }
 
-/** Internal Phase 2 harness entry. Normal Interactive authoring does not call this. */
 export function createMarkdownPdfPageInformationPreparationSession(
   runtime: CliRuntime,
   options: {
     codexExecution?: CodexExecutionOptions;
     timeoutMs?: number;
+    beforeConsent?: () => void;
     confirmRequest?: () => Promise<boolean>;
     prepareCandidate?: typeof prepareMarkdownPdfCodexCandidate;
     internalProfileCodexRunner?: MdPdfProfileCodexOptions["codexRunner"];
@@ -214,6 +214,7 @@ export function createMarkdownPdfPageInformationPreparationSession(
     > {
       const plan = planMarkdownPdfPageInformationRequest(setup);
       if (plan.needsConsent) {
+        options.beforeConsent?.();
         renderMarkdownPdfPageInformationConsent(runtime, setup, plan);
         const accepted = options.confirmRequest
           ? await options.confirmRequest()

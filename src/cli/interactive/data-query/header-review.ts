@@ -1,4 +1,5 @@
 import type { CodexExecutionOptions } from "../../../utils/codex-execution";
+import { showInteractiveRetention } from "../session-retention";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { confirm, input, select } from "@inquirer/prompts";
 
@@ -91,6 +92,7 @@ export async function reviewInteractiveHeaderMappings(options: {
     };
   }
 
+  showInteractiveRetention(options.runtime, options.codexExecution);
   const status = createInteractiveAnalyzerStatus(options.runtime);
   const suggestionResult = await status.wait("Waiting for Codex header suggestions", () =>
     suggestDataHeaderMappingsWithCodex({

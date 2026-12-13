@@ -14,6 +14,7 @@ import type { DataQueryInputFormat, DataQueryRelationBinding } from "../../../du
 import type { CliRuntime } from "../../../types";
 import { formatCodexTimeoutFailure } from "../../../../utils/codex-request-failure";
 import { createInteractiveAnalyzerStatus } from "../../analyzer-status";
+import { createRetentionNotice } from "../../session-retention";
 import type { InteractivePathPromptContext } from "../../shared";
 import { executeInteractiveCandidate } from "../execution";
 import type { DataQueryInteractiveScope, InteractiveQueryRunResult } from "../types";
@@ -44,6 +45,7 @@ export async function runCodexInteractiveQuery(
 ): Promise<InteractiveQueryRunResult> {
   let lastIntent = "";
   let preferMultilineEditor = false;
+  const showRetention = createRetentionNotice(runtime, options.codexExecution);
   const status = createInteractiveAnalyzerStatus(runtime, { logWhenRedirected: false });
 
   while (true) {
@@ -70,6 +72,7 @@ export async function runCodexInteractiveQuery(
             });
             const cleanedIntent = normalizeDataQueryCodexEditorIntent(intentValue);
             renderCodexIntentPreview(runtime, cleanedIntent);
+            showRetention();
             const confirmed = await confirm({
               message: "Send this intent to Codex drafting?",
               default: true,
@@ -89,6 +92,7 @@ export async function runCodexInteractiveQuery(
           }),
         );
     lastIntent = intent;
+    showRetention();
 
     while (true) {
       const draftResult = await status.wait("Drafting SQL with Codex", () =>

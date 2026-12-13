@@ -3,14 +3,10 @@ import { resolveCodexExecution, type CodexExecutionOptions } from "../../../util
 
 import { actionRenameApply, actionRenameBatch } from "../../actions";
 import { promptRequiredPathWithConfig } from "../../prompts/path";
-import {
-  type RenameInteractiveCodexFlags as InteractiveCodexFlags,
-  type RenameInteractiveCodexScope as InteractiveCodexScope,
-  resolveAutoCodexFlagsForBatchProfile,
-  resolveCodexFlagsFromScope,
-} from "../../rename-interactive-router";
+import { resolveAutoCodexFlagsForBatchProfile } from "../../rename-interactive-router";
 import type { CliRuntime } from "../../types";
 import { promptRenamePatternConfig } from "./pattern";
+import { promptRenameCodexScope } from "./codex-scope";
 import type { InteractivePathPromptContext } from "../shared";
 
 export async function handleRenameBatchInteractiveAction(
@@ -85,38 +81,12 @@ export async function handleRenameBatchInteractiveAction(
         default: "summary",
       })
     : "summary";
-  const codexEnabled = await confirm({
-    message: "Enable Codex assistant when eligible?",
-    default: false,
-  });
-  let codexFlags: InteractiveCodexFlags = { codexImages: false, codexDocs: false };
-  if (codexEnabled) {
-    const scope = await select<InteractiveCodexScope>({
-      message: "Codex assistant scope",
-      choices: [
-        {
-          name: "auto",
-          value: "auto",
-          description: "Route based on profile scope and supported extensions",
-        },
-        {
-          name: "images",
-          value: "images",
-          description: "Enable only image analyzer",
-        },
-        {
-          name: "docs",
-          value: "docs",
-          description: "Enable only document analyzer",
-        },
-      ],
-      default: "auto",
-    });
-    codexFlags = resolveCodexFlagsFromScope({
-      scope,
-      fallbackAuto: resolveAutoCodexFlagsForBatchProfile(profile),
-    });
-  }
+  const codexFlags = await promptRenameCodexScope(
+    runtime,
+    execution,
+    resolveAutoCodexFlagsForBatchProfile(profile),
+    "Route based on profile scope and supported extensions",
+  );
   const result = await actionRenameBatch(runtime, {
     directory,
     prefix,

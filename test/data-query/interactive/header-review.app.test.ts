@@ -80,6 +80,7 @@ describe("interactive mode routing: data query headers", () => {
       "select:Header suggestion review",
     );
     expect(result.stdout).toContain("Waiting for Codex header suggestions");
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.stderr).toContain(
       "Accepted header mappings. Re-inspecting shaped source before SQL authoring.",
     );

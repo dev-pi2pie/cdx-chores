@@ -1,4 +1,5 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
+import { showInteractiveRetention } from "../../session-retention";
 import { select } from "@inquirer/prompts";
 
 import { printLine } from "../../../actions/shared";
@@ -44,6 +45,8 @@ export async function collectCodexSourceShapeReview(options: {
     const sheetSnapshot =
       (await options.getSheetSnapshot()) ??
       (await collectXlsxSheetSnapshot(options.inputPath, selectedSource));
+    status.stop();
+    showInteractiveRetention(options.runtime, options.codexExecution);
     suggestionResult = await status.wait("Waiting for Codex source-shape suggestions", () =>
       suggestDataSourceShapeWithCodex({
         context: {

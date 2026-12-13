@@ -1,4 +1,5 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
+import { showInteractiveRetention } from "../../session-retention";
 import { editor, select } from "@inquirer/prompts";
 
 import {
@@ -247,6 +248,7 @@ export async function requestInteractiveStackCodexReview(
   let report: DataStackCodexReportArtifact;
   try {
     const now = runtime.now();
+    showInteractiveRetention(runtime, codexExecution);
     report = await status.wait("Waiting for Codex stack recommendations", () =>
       suggestDataStackWithCodex({
         codexExecution,

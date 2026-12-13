@@ -1,16 +1,12 @@
-import { confirm, input, select } from "@inquirer/prompts";
+import { confirm, input } from "@inquirer/prompts";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 
 import { actionRenameApply, actionRenameFile } from "../../actions";
 import { promptRequiredPathWithConfig } from "../../prompts/path";
-import {
-  type RenameInteractiveCodexFlags as InteractiveCodexFlags,
-  type RenameInteractiveCodexScope as InteractiveCodexScope,
-  resolveAutoCodexFlagsForFilePath,
-  resolveCodexFlagsFromScope,
-} from "../../rename-interactive-router";
+import { resolveAutoCodexFlagsForFilePath } from "../../rename-interactive-router";
 import type { CliRuntime } from "../../types";
 import { promptRenamePatternConfig } from "./pattern";
+import { promptRenameCodexScope } from "./codex-scope";
 import type { InteractivePathPromptContext } from "../shared";
 
 export async function handleRenameFileInteractiveAction(
@@ -35,38 +31,12 @@ export async function handleRenameFileInteractiveAction(
       })
     : undefined;
   const dryRun = await confirm({ message: "Dry run only?", default: true });
-  const codexEnabled = await confirm({
-    message: "Enable Codex assistant when eligible?",
-    default: false,
-  });
-  let codexFlags: InteractiveCodexFlags = { codexImages: false, codexDocs: false };
-  if (codexEnabled) {
-    const scope = await select<InteractiveCodexScope>({
-      message: "Codex assistant scope",
-      choices: [
-        {
-          name: "auto",
-          value: "auto",
-          description: "Route based on selected file extension and supported analyzers",
-        },
-        {
-          name: "images",
-          value: "images",
-          description: "Enable only image analyzer",
-        },
-        {
-          name: "docs",
-          value: "docs",
-          description: "Enable only document analyzer",
-        },
-      ],
-      default: "auto",
-    });
-    codexFlags = resolveCodexFlagsFromScope({
-      scope,
-      fallbackAuto: resolveAutoCodexFlagsForFilePath(path),
-    });
-  }
+  const codexFlags = await promptRenameCodexScope(
+    runtime,
+    execution,
+    resolveAutoCodexFlagsForFilePath(path),
+    "Route based on selected file extension and supported analyzers",
+  );
   const result = await actionRenameFile(runtime, {
     path,
     prefix,
