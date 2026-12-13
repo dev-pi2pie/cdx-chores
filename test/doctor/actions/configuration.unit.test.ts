@@ -1,0 +1,70 @@
+import { expect, test } from "bun:test";
+import { parseStructuredData } from "../../../src/structured-data";
+import { discover } from "../../../src/cli/configuration/discovery";
+import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
+import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
+
+test("Doctor reports platform-specific aliases and visible preferences without expanding a matrix", async () => {
+  for (const platform of ["win32", "linux"] as const) {
+    const windows = platform === "win32";
+    const env = {
+      HOME: "/private/user",
+      USERPROFILE: "C:/private/user",
+      APPDATA: "D:/private/app",
+    };
+    const { evidence } = await discover(
+      { mode: "automatic", platform, env, cwd: windows ? "D:/work" : "/work" },
+      async (path) => (path.includes("private") && path.endsWith(".json") ? "present" : "missing"),
+      true,
+    );
+    const text = JSON.stringify({
+      interactive: { "codex-model": "Model\u001b[31m\u202e", "codex-timeout": "60S" },
+      "codex-bench": { "codex-model": ["A", "B"], "codex-speed": ["Fast", "Standard"] },
+    });
+    const alias = evidence.sources[0]!.selected!.alias;
+    const snapshot = resolveConfiguration({
+      discovery: evidence,
+      files: [{ source: "user", alias, text, result: parseStructuredData(text, "json") }],
+    });
+    const render = (json: boolean) => {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({
+        colorEnabled: false,
+        displayPathStyle: "absolute",
+      });
+      runtime.configuration = snapshot;
+      expect(showDoctorConfiguration(runtime, json)).toBe(0);
+      expectNoStderr();
+      for (const unsafe of ["private", "\u001b", "\u202e"])
+        expect(stdout.text).not.toContain(unsafe);
+      expect(stdout.text).toContain("XDG_CONFIG_HOME");
+      if (windows) {
+        expect(stdout.text).toContain("%USERPROFILE%");
+        expect(stdout.text).toContain("%APPDATA%");
+        expect(stdout.text).not.toContain("~/");
+      } else {
+        expect(stdout.text).toContain("~/.config");
+        expect(stdout.text).not.toMatch(/USERPROFILE|APPDATA/);
+      }
+      return stdout.text;
+    };
+    const report = JSON.parse(render(true)).configuration;
+    expect(report.sections.interactive.effective["codex-model"].value).toBe(
+      "Model\u001b[31m\u202e",
+    );
+    expect(report.sections.interactive.effective["codex-timeout"]).toEqual({
+      value: "1m",
+      source: "user",
+    });
+    expect(Object.keys(report.sections)).toEqual(["cli", "interactive", "codex-bench"]);
+    expect(report.sections["codex-bench"]).toMatchObject({
+      selection: "matrix",
+      workload: { pairs: 4, measured: 12, total: 16 },
+    });
+    const output = render(false);
+    expect(output).toContain("shadowed");
+    expect(output).toContain("1m (user)");
+    expect(output).toContain("matrix · pairs 4");
+    expect(snapshot.sections.interactive.effective?.["codex-timeout"]?.value).toBe(60000);
+  }
+});

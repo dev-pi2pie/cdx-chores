@@ -1,0 +1,101 @@
+import { expect, spyOn, test } from "bun:test";
+import { writeFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { runCli } from "../../../src/command";
+import * as loader from "../../../src/cli/configuration/loader";
+import * as inspection from "../../../src/cli/doctor/inspect";
+import { createCapturedRuntime, withTempFixtureDir } from "../../helpers/cli-test-utils";
+
+async function invoke(cwd: string, ...args: string[]) {
+  const { runtime, stdout, stderr } = createCapturedRuntime({ cwd, colorEnabled: false });
+  const previous = process.exitCode;
+  try {
+    process.exitCode = 0;
+    await runCli(["node", "cdx-chores", ...args], runtime);
+    return { status: process.exitCode, out: stdout.text, err: stderr.text };
+  } finally {
+    process.exitCode = previous ?? 0;
+  }
+}
+
+test("configuration help and invalid usage skip discovery, inspection skips dependency checks", () =>
+  withTempFixtureDir("doctor-config", async (cwd) => {
+    const read = spyOn(loader, "loadConfiguration");
+    const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
+      Error("unexpected dependency check"),
+    );
+    try {
+      const help = await invoke(cwd, "--config", "missing.toml", "doctor", "config", "--help");
+      expect(help.status).toBe(0);
+      expect(help.out).toContain("doctor config");
+      for (const args of [
+        ["config", "interactive"],
+        ["--json", "config"],
+        ["config", "--details"],
+        ["--terminal-theme", "config"],
+        ["config", "--codex-model", "M"],
+        ["config", "--no-config"],
+      ]) {
+        expect(await invoke(cwd, "doctor", ...args)).toMatchObject({
+          status: 2,
+          out: "",
+          err: expect.stringContaining("Usage:"),
+        });
+      }
+      expect(read).not.toHaveBeenCalled();
+      const result = await invoke(cwd, "--no-config", "doctor", "config", "--json");
+      expect(result).toMatchObject({ status: 0, err: "" });
+      expect(JSON.parse(result.out).configuration).toMatchObject({
+        mode: "disabled",
+        status: "healthy",
+        issueCount: 0,
+        sources: [{ state: "skipped" }, { state: "skipped" }],
+      });
+      expect(inspect).not.toHaveBeenCalled();
+      expect(await readdir(cwd)).toEqual([]);
+    } finally {
+      read.mockRestore();
+      inspect.mockRestore();
+    }
+  }));
+
+test("dedicated views agree on conflicts, definition sites and failures without positions", () =>
+  withTempFixtureDir("doctor-issues", async (cwd) => {
+    const path = join(cwd, "test.toml");
+    async function report(data: string | Uint8Array) {
+      await writeFile(path, data);
+      const args = ["--config", "test.toml", "doctor", "config"];
+      const json = await invoke(cwd, ...args, "--json");
+      const text = await invoke(cwd, ...args);
+      for (const result of [json, text]) expect(result).toMatchObject({ status: 2, err: "" });
+      const config = JSON.parse(json.out).configuration;
+      expect(config.issueCount).toBe(1);
+      expect(text.out).toContain("1 issue · 1 action");
+      const [issue] = config.issues;
+      for (const { line, column } of issue.locations ?? [])
+        expect(text.out).toContain(line + ":" + column);
+      return { config, issue, output: text.out };
+    }
+    const conflict = await report('[codex-bench]\ncodex-speed=["fast"]\ncase=["A=Fast"]');
+    expect(conflict.issue).toMatchObject({
+      code: "CONFIG_OPTION_CONFLICT",
+      keys: ["codex-speed", "case"],
+      lines: [2, 3],
+    });
+    expect(conflict.issue.action).not.toContain("codex-model");
+    expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
+    expect(conflict.config.sections.interactive.status).toBe("valid");
+    const duplicate = await report("a=1\na=2");
+    expect(duplicate.issue.locations).toEqual([
+      { line: 1, column: 1 },
+      { line: 2, column: 1 },
+    ]);
+    expect(duplicate.config.sections.interactive.status).toBe("blocked");
+    const invalid = await report('[interactive]\ncodex-speed="private-value"');
+    expect(invalid.issue.locations).toEqual([{ line: 2, column: 13 }]);
+    expect(invalid.output).not.toContain("private-value");
+    const decode = await report(new Uint8Array([255]));
+    expect(decode.issue.code).toBe("CONFIG_INVALID_UTF8");
+    expect(decode.issue).not.toHaveProperty("locations");
+    expect(decode.output).not.toContain("1:1");
+  }));

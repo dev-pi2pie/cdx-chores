@@ -41,6 +41,24 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       normalized.push(...args.slice(index));
       break;
     }
+    if (command === program && arg === "doctor") {
+      // Check placement before global normalization can remove a misplaced flag.
+      const tail = args.slice(index + 1);
+      const target = tail.indexOf("config");
+      const end = tail.indexOf("--");
+      if (target >= 0 && (end < 0 || target < end)) {
+        if (
+          target !== 0 ||
+          tail.slice(1).some((token) => token !== "--json" && token !== "--help")
+        ) {
+          usage("Usage: cdx-chores [global options] doctor config [--json] [--help]");
+        }
+        // Both root and parent must stop parsing at their child for --json to reach config.
+        program.enablePositionalOptions();
+        normalized.push(arg, ...tail);
+        break;
+      }
+    }
     if (isConfigPath(arg) || arg === "--no-config") {
       // Commander maps both flags to the same attribute, so check occurrences here.
       if (arg === "--no-config") {
