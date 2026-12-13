@@ -14,10 +14,18 @@ export type Container = Entry & {
   depth: number;
 };
 
-export function attach(parent: Container, key: string | number, child: Entry) {
-  if (Array.isArray(parent.value)) parent.value.push(child.value);
-  else parent.value[key] = child.value;
+export function attach(parent: Container, key: string, child: Entry) {
+  if (Array.isArray(parent.value) || typeof key !== "string")
+    throw new TypeError("Expected an object member");
+  parent.value[key] = child.value;
   parent.children.set(key, child);
+}
+
+export function append(parent: Container, child: Entry) {
+  if (!Array.isArray(parent.value)) throw new TypeError("Expected an array");
+  const index = parent.value.length;
+  parent.value.push(child.value);
+  parent.children.set(index, child);
 }
 
 class ParseFailure {

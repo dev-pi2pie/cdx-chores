@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createPositionLookup, decodeStructuredData } from "../../src/structured-data";
-import { Budget, attach, fail, readDocument } from "../../src/structured-data/document";
+import { Budget, append, attach, fail, readDocument } from "../../src/structured-data/document";
 
 describe("source decoding", () => {
   test("removes exactly one leading BOM and preserves all other text", () => {
@@ -56,7 +56,9 @@ test("origins use typed segments, preserve literal dots and ignore inherited nam
   const list = budget.container("array", 2, at);
   const obj = budget.container("object", 3, at);
   obj.origin.value = at;
-  attach(list, 0, obj);
+  append(list, obj);
+  append(list, { value: 42, origin: { kind: "integer" } });
+  attach(root, "1", { value: "member", origin: { kind: "string" } });
   attach(root, "a.b", list);
   attach(root, "__proto__", { value: false, origin: { kind: "boolean" } });
   const result = readDocument(() => root);
@@ -65,6 +67,13 @@ test("origins use typed segments, preserve literal dots and ignore inherited nam
   expect(Object.hasOwn(root.value, "__proto__")).toBe(true);
   expect(result.origin([])?.kind).toBe("object");
   expect(result.origin(["a.b", 0])?.value).toEqual(at);
+  expect(list.value).toEqual([obj.value, 42]);
+  expect(result.origin(["a.b", 1])?.kind).toBe("integer");
+  expect(result.value).toMatchObject({ "1": "member" });
+  expect(result.origin(["1"])?.kind).toBe("string");
+  expect(result.origin([1])).toBeUndefined();
+  expect(() => attach(list, "0", obj)).toThrow(TypeError);
+  expect(() => append(root, obj)).toThrow(TypeError);
   expect(result.origin(["a.b", "0"])).toBeUndefined();
   expect(result.origin(["a", "b"])).toBeUndefined();
   expect(result.origin(["constructor"])).toBeUndefined();
