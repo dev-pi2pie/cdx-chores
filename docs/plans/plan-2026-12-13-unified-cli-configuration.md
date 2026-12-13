@@ -12,7 +12,11 @@ Let users open Interactive with their usual preferences, override individual set
 ## Related Research
 
 - [Unified CLI configuration and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md) defines the supported behavior and [verification scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) for all eight phases.
-- Settle the [internal parsing API](../researches/research-2026-12-13-internal-structured-data-parsing.md) before starting this plan. Phase 1 needs to know how validators distinguish an integer from a rounded fraction. Phase 2 integrates the parser and its file-level diagnostics.
+- The [internal parsing API](../researches/research-2026-12-13-internal-structured-data-parsing.md) preserves numeric token kinds, definition locations and file-level diagnostics.
+
+## Prerequisite
+
+Start this plan only after the [structured parsing plan](plan-2026-12-13-internal-structured-data-parsing.md#implementation-order-and-ownership) is complete. Reference its verified revision, conformance results and limits in the CLI job record. This plan owns file handling, preference validation, command behavior and Doctor presentation.
 
 ## Implementation principles
 
@@ -29,7 +33,7 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 ## Phase 1. Configuration schema and value normalization
 
-- [ ] Map the [flag support matrix](../researches/research-2026-12-13-unified-cli-configuration.md#flag-support-matrix) to canonical sections, value types and repetition rules. Separate scalar helper options, benchmark lists and invocation-only controls. Reject unknown keys, including a root `version`.
+- [ ] Map the [flag support matrix](../researches/research-2026-12-13-unified-cli-configuration.md#flag-support-matrix) to canonical sections, value types and repetition rules. Separate scalar helper options, benchmark lists and invocation-only controls. Reject unknown keys, including a root `version`. For file-based `runs`, require an integer token and a positive safe value. Preserve decimal-only CLI syntax.
 - [ ] Share [normalization](../researches/research-2026-12-13-unified-cli-configuration.md#value-normalization-policy) for theme, speed, reasoning effort and retention. Preserve IDs and paths. Split benchmark cases at the last `=` and accept `inherit` only for a case's speed. Replace the lowercase-only effort rule in the [execution guide](../guides/codex-execution-configuration.md).
 - [ ] Accept mixed-case `ms`, `s` and `m` in the [shared timeout parser](../../src/cli/options/codex-timeout.ts), including both rename analyzer flags. Update the [duration guide](../guides/codex-timeouts-retries-and-recovery.md#duration-syntax) and [parser tests](../../test/cli-foundations/options/codex-timeout.unit.test.ts).
 - [ ] Verify accepted and rejected CLI inputs against the installed SDK types, existing timeout limits and analyzer overrides. Check that legacy numeric flags and unrelated duration parsers retain their behavior.
@@ -38,15 +42,15 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 - [ ] Implement [platform discovery](../researches/research-2026-12-13-unified-cli-configuration.md#user-directory-priority) using Node's runtime platform. Select at most one user file and one working-directory file. Apply directory priority before extension priority and read overlapping selections once.
 - [ ] Support explicit and disabled modes without probing automatic candidates. Preserve discovery evidence and [aliased paths](../researches/research-2026-12-13-unified-cli-configuration.md#explain-discovery-and-effective-settings) for diagnostics. If an error prevents selecting or reading the winning file, stop that search without fallback. Ignore errors probing shadowed candidates. Keep other readable sources available to Doctor.
-- [ ] Verify the internal parser on Node.js against the [parsing criteria](../researches/research-2026-12-13-internal-structured-data-parsing.md#verification-criteria), including full TOML 1.1.0 support. Check bundle impact and confirm the dependency graph is unchanged. Reject comments and trailing commas in strict JSON and accept both in JSONC. Detect duplicate definitions before values can be overwritten.
-- [ ] Exercise synthetic Unix, Windows and WSL roots, XDG replacement, missing and inaccessible paths, shadowed files and explicit path failures. Compare equivalent files across formats and verify private paths stay out of errors.
+- [ ] Read only [regular file targets](../researches/research-2026-12-13-unified-cli-configuration.md#unavailable-roots-and-inspection-errors). Enforce the [recommended file size limit](plan-2026-12-13-internal-structured-data-parsing.md#phase-7-resource-limits-compatibility-and-completion) with bounded reads. Count original bytes including the BOM and read at most one extra byte to detect overflow. Use the shared decoder once, then pass its text and the filename format to the private parser. Retain kinds, spans and diagnostics for validation and Doctor.
+- [ ] Exercise synthetic Unix, Windows and WSL roots, XDG replacement, missing and inaccessible paths, shadowed files and explicit path failures. Test just below, at and above the byte cap with and without a BOM. Check format selection and path masking. Verify that a selected directory or named pipe with no writer fails promptly without fallback, using a time-bounded test where supported.
 
 ## Phase 3. Preference resolution and validation
 
 - [ ] Validate each selected file independently. Apply [validation scope](../researches/research-2026-12-13-unified-cli-configuration.md#validation-scope) to file, global, parent and command errors, including aliases. File-wide and global failures suppress all effective settings. Namespace and command errors leave unrelated sections usable. Retain all issues for inspection.
 - [ ] Resolve [source priority](../researches/research-2026-12-13-unified-cli-configuration.md#source-priority) per setting. Preserve explicit `false`, omitted keys, inherited values and the winning source even when normalized values match.
 - [ ] Resolve the benchmark comparison as one selection. Reject conflicts within each source and replace the entire comparison across sources. Calculate [workload counts](../researches/research-2026-12-13-unified-cli-configuration.md#benchmark-workload-counts) after valid overrides without expanding pairs.
-- [ ] Test the resolver independently of Commander and terminal output. Cover malformed namespaces and leaves, invalid lower-priority files, duplicate cases and unsafe products and sums. Verify a smaller override can repair an unsafe total while a malformed input still fails.
+- [ ] Test the resolver independently of Commander and terminal output. Verify that duplicate definitions block the file while a valid float or date in `runs` invalidates only `codex-bench`. Cover malformed namespaces and leaves, invalid lower-priority files, duplicate cases and unsafe products and sums. Verify a smaller override can repair an unsafe total while a malformed input still fails.
 
 ## Phase 4. CLI startup and global options
 
@@ -60,7 +64,7 @@ For each phase, record the changes and decisions, tested revision, checks and re
 - [ ] Add [`doctor config`](../researches/research-2026-12-13-unified-cli-configuration.md#doctor-configuration-inspection) with only `--json` and `--help` as local options. Reject positional targets and misplaced options. Serve help without discovery.
 - [ ] Report the package version, applicable platform roots, selected sources, effective settings, workload estimates and corrective actions. Distinguish [overall health and section validity](../researches/research-2026-12-13-unified-cli-configuration.md#separate-overall-health-from-section-validity). Count each issue once.
 - [ ] Extend general Doctor summary, details and JSON while preserving existing fields and exit behavior. Add an Interactive Configuration view that reads the startup snapshot and returns to the menu.
-- [ ] Check text and JSON parity, path masking even with `--absolute` and a single JSON document on stdout with `--json`. Verify `doctor config` exits 0 for healthy configuration and 2 for errors.
+- [ ] Compare text and JSON locations with the shared lookup for option errors and both sites of a definition conflict. Show decoding failures without invented positions. Mask paths even with `--absolute` and omit raw tokens and exception text. Verify one JSON document on stdout with `--json` and exit 0 for healthy configuration or 2 for errors.
 - [ ] Confirm that neither `doctor config` nor the Interactive Configuration view writes files, runs dependency checks or workflows, starts Codex or contacts providers. Preserve the existing dependency checks in general Doctor.
 
 ## Phase 6. Interactive and direct Codex Helpers
@@ -82,5 +86,5 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 - [ ] Publish a unified configuration guide with examples for discovery, overrides, inspection and recovery. Connect it to CLI help, Doctor usage, [environment controls](../guides/environment-variables.md), [terminal color](../guides/cli-output-and-color.md), execution, timeout and benchmark guides. Show how to inspect unfamiliar projects, force `keep` or bypass files.
 - [ ] Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) with the research scenarios. Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and the [managed regression suites](../guides/testing.md#choose-a-suite).
-- [ ] Rebuild with `bun run build` and exercise `node dist/esm/bin.mjs` with isolated configurations and synthetic workloads. Distinguish simulated platforms from native checks.
+- [ ] Rebuild with `bun run build`. On each [supported Node.js line](../guides/testing.md#platform-requirements-and-verification-coverage), exercise `node dist/esm/bin.mjs` with isolated files in all three formats, both Doctor outputs and synthetic workloads. Record exact versions and distinguish simulated platforms from native checks. Compare bundle size with the pre-integration build and measure startup with and without configuration loading. Confirm the dependency graph is unchanged.
 - [ ] Review help, examples, links, metadata and the full implementation range against recorded behavior. Resolve findings and reconcile the checklists and evidence before marking the plan, research and job record complete under the [documentation policy](../../DOCUMENTATION_POLICY.md).

@@ -133,6 +133,8 @@ On Windows, use a valid `APPDATA` even if the profile is unavailable. If `APPDAT
 
 Continue past absent files and directories. If a permission or I/O error prevents checking a higher-priority candidate, stop that search and fail normal execution. Doctor reports the affected scope, aliased path and error. Once a file is selected, errors checking shadowed candidates cannot change that selection.
 
+The CLI loader accepts regular files, including links to regular files. Reject a selected directory, pipe or other non-regular target promptly without waiting for input or falling back to another candidate. Apply the same rule to explicit paths.
+
 ### Flag support matrix
 
 **User, project and explicit files support the same keys and values.** Global preferences apply across commands. A dash means the section rejects the key. Use arrays for lists, even with one entry. The final column summarizes the [value normalization policy](#value-normalization-policy).

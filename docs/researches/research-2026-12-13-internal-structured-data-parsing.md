@@ -1,7 +1,7 @@
 ---
 title: "Internal parsing API for JSON, JSONC and TOML"
 created-date: 2026-12-13
-status: draft
+status: in-progress
 agent: codex
 ---
 
@@ -32,12 +32,16 @@ Flattening and [text conversion](../../src/markdown/toml/values.ts) serve [Markd
 
 ## Proposed internal API
 
-Pass decoded text and an explicit format to one pure function. The caller can supply internal limits for the document.
+Decode bytes once, then pass the text and format to a pure parser. Callers with decoded text can use the parser directly. The same position lookup works for successful values and parse failures.
 
 ```ts
 type Format = "json" | "jsonc" | "toml";
 type Path = readonly (string | number)[];
 type Span = { start: number; end: number };
+type Position = { line: number; column: number };
+type DecodeResult =
+  | { ok: true; text: string }
+  | { ok: false; code: "invalid-utf8" | "unsupported-encoding" | "repeated-bom" };
 type ParsedFloat = { kind: "float"; raw: string };
 type ParsedTemporal = {
   kind: "offset-date-time" | "local-date-time" | "local-date" | "local-time";
@@ -56,20 +60,22 @@ type Result =
   | { ok: true; value: unknown; origin(path: Path): Origin | undefined }
   | { ok: false; diagnostic: Diagnostic };
 
+declare function decodeStructuredData(bytes: Uint8Array): DecodeResult;
 declare function parseStructuredData(text: string, format: Format, limits?: ParserLimits): Result;
+declare function createPositionLookup(text: string): (offset: number) => Position;
 ```
 
 - **Values.** Use records with a null prototype and own-key lookup. Treat `__proto__` and `constructor` as ordinary input keys. Preserve case, array order and repeated elements. Use `origin(path)?.kind` to distinguish tagged scalars from user objects that happen to contain `kind` and `raw`.
-- **Locations.** Use `[]` for the root, `["rename", "batch"]` for a nested table and `["codex-bench", "case", 1]` for the second case. Store the key and value spans separately where present. A missing path returns `undefined`.
-- **Failure.** Return the first fatal error and no partial value. Report both locations for [duplicate and incompatible definitions](#definition-diagnostics). Keep source excerpts, raw exception messages and file paths out of parser diagnostics.
+- **Locations.** Use `[]` for the root, `["rename", "batch"]` for a nested table and `["codex-bench", "case", 1]` for the second case. A missing path returns `undefined`. Build the lookup from the exact parser input. It maps key, value and error offsets through the end of the text to one-based positions.
+- **Failure.** Decoding failures return only a code, with no fabricated text position. A parse failure returns the first fatal error and no partial value. Map `at.start` and, for [definition errors](#definition-diagnostics), `firstDefinition.start` through the same lookup. Keep source excerpts, raw exception messages and file paths out of diagnostics.
 
-The loader owns discovery, bounded reads, UTF-8 decoding and file identity. The parser owns syntax, types and source locations. Configuration validators check shapes, option types and [normalization](research-2026-12-13-unified-cli-configuration.md#value-normalization-policy). The resolver applies precedence across validated sources. Doctor adds the aliased path and converts spans to display locations.
+The [implementation plans divide ownership](../plans/plan-2026-12-13-internal-structured-data-parsing.md#implementation-order-and-ownership) at the byte and text interfaces. The CLI loader discovers and reads the file, then calls the shared UTF-8 decoder. The parser accepts decoded text and provides values, spans and position lookup. The CLI validates and [normalizes](research-2026-12-13-unified-cli-configuration.md#value-normalization-policy) preferences, resolves precedence and uses the lookup to display diagnostics with aliased paths.
 
 ## Settled decisions
 
 ### Decoding and source locations
 
-For all three formats, count the original bytes against the file limit. Accept one optional UTF-8 byte order mark (BOM) at byte zero.[^bom] Decode with `new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })` so the loader sees the mark.[^decoder] Remove it once and reject a second leading mark. Reject malformed UTF-8 and UTF-16 or UTF-32 signatures. Preserve U+FEFF inside strings. The parser receives the resulting text with its original line endings.
+For all three formats, the CLI loader counts the original bytes against the file limit. The shared decoder rejects UTF-16 and UTF-32 signatures as `unsupported-encoding`. Decode with `new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })` to expose any leading mark and report malformed input as `invalid-utf8`.[^decoder] Remove one optional UTF-8 byte order mark (BOM) at byte zero and reject a second leading mark as `repeated-bom`.[^bom] Preserve U+FEFF inside strings and keep the original line endings.
 
 Spans use zero-based UTF-16 offsets with an exclusive end in that text. The first character after a BOM starts at offset zero, line 1, column 1. Doctor counts columns in UTF-16 code units and treats LF, CRLF and lone CR as one line break each. The scanner uses the same positions while applying each format's grammar.
 
@@ -157,19 +163,25 @@ A file failure never triggers fallback to a lower-priority candidate. Doctor can
 
 ## Verification criteria
 
-- **TOML conformance.** The pinned TOML 1.1.0 manifest lists 214 valid documents with typed JSON expectations and 467 invalid documents.[^manifest] Accept every valid document. Reject malformed UTF-8 in the loader and invalid TOML in the parser. Run these checks with enough capacity to prevent resource limits from masking errors.
+### Structured parsing
+
+- **TOML conformance.** The pinned TOML 1.1.0 manifest lists 214 valid documents with typed JSON expectations and 467 invalid documents.[^manifest] Accept every valid document. Reject malformed UTF-8 in the decoder and invalid TOML in the parser. Run these checks with enough capacity to prevent resource limits from masking errors.
 - **Fixture comparisons.** Compare types and semantic values with the fixture expectations. Normalize only in the test harness. For example, `+inf` and `-nan` match the expected `inf` and `nan`.[^special] Separately assert that `raw` matches each original token exactly, including its sign.
-- **JSON and JSONC.** Check the acceptance, rejection and implementation-defined cases in JSONTestSuite.[^suite] Record deliberate differences such as duplicate JSON names. Exercise JSONC comments inside and outside strings, trailing commas, missing values and unterminated comments. Pin fixture revisions and check redistribution terms before using test data. Add no packages.
-- **Definition locations.** Check both spans in the [TOML examples](#definition-diagnostics), escaped JSON duplicates, quoted dots, sealed inline tables and legal array appends. Compare Doctor's locations with the original key segments.
+- **JSON and JSONC.** Compare JSONTestSuite expectations with actual outcomes.[^suite] Distinguish decoding, grammar, duplicate and limit failures. A depth limit can stop scanning before a grammar error becomes observable. Use a smaller malformed case to verify that error separately. Test JSONC comments, trailing commas, missing values and unterminated comments.
+- **Definition locations.** Check both spans in the [TOML examples](#definition-diagnostics), escaped JSON duplicates, quoted dots, sealed inline tables and legal array appends. Verify that the shared lookup maps each span to the original key segment.
 - **Scalar values.** Check safe integer boundaries, rounded fractions, extreme exponents, signed zero and TOML special floats. Verify that a user object with `kind` and `raw` remains an object.
 - **Dates and times.** Exercise all four temporal kinds, omitted seconds, invalid dates and fractional digits beyond the suite's millisecond checks.[^precision] Accept the RFC 3339 leap second `1990-12-31T23:59:60Z` and its equivalent `1990-12-31T15:59:60-08:00`.[^leap] Preserve both spellings in `raw`. Reject a seconds field of `61`.
-- **Decoding and positions.** Test absent, single and repeated leading BOMs, embedded U+FEFF, invalid bytes and file limits including BOM bytes. Check LF, CRLF, lone CR and non-BMP characters. In JSONC, `// note` followed by a lone CR and `{}` must place the object at line 2, column 1.
-- **Configuration.** Compare equivalent documents and repeated cases across formats. Verify the [validation scope](research-2026-12-13-unified-cli-configuration.md#validation-scope) of wrong types in global, parent and command sections.
-- **Resource measurements.** Test just below, at and above each proposed maximum while keeping the other dimensions within bounds. Measure startup time and peak memory on realistic files, deep nesting, long dotted paths, large numbers and repeated prefixes. Record the results and adjust the thresholds before adopting defaults.
-- **Integration.** Run parser fixtures on supported Node.js versions. After integration, exercise the built CLI and both Doctor output modes. Verify that failures disclose no raw values, private paths or terminal controls. Confirm unchanged Markdown and rename behavior, package exports, dependency graph and lockfile.
+- **Decoding and positions.** Test absent, single and repeated leading BOMs, embedded U+FEFF and invalid bytes. Check LF, CRLF, lone CR and non-BMP characters. In JSONC, `// note` followed by a lone CR and `{}` must place the object at line 2, column 1.
+- **Resource measurements.** Measure decoding and parsing time and peak memory on realistic inputs, deep nesting, long dotted paths, large numbers and repeated prefixes. Test each parser limit just below, at and above its maximum. Record the chosen defaults and recommend a byte cap for file loading.
+- **Compatibility.** Run parser fixtures on supported Node.js versions. Compare values and repeated cases across formats. Confirm unchanged Markdown and rename behavior, package exports, dependency graph and lockfile.
+
+### Unified CLI integration
+
+The [CLI plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-2-file-discovery-and-parsing) owns bounded file reads, byte-limit tests including BOM bytes, [validation scope](research-2026-12-13-unified-cli-configuration.md#validation-scope) and startup measurements. Compare [Doctor’s rendered locations](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-5-doctor-configuration-inspection) with the shared lookup in text and JSON. Verify that failures disclose no raw values, private paths or terminal controls.
 
 ## Related Plans
 
+- [Internal structured data parsing](../plans/plan-2026-12-13-internal-structured-data-parsing.md) covers the private API, format conformance and resource measurements.
 - [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) will use the parser’s value types and source locations to validate settings and report errors.
 
 ## References
