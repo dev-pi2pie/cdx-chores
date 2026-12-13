@@ -11,7 +11,7 @@ Let users open Interactive with their usual preferences, override individual set
 
 ## Related Research
 
-- [Unified CLI configuration and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md) defines the supported behavior and [verification scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) for all eight phases.
+- [Unified CLI configuration and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md) defines the supported behavior and [verification scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios).
 - The [internal parsing API](../researches/research-2026-12-13-internal-structured-data-parsing.md) preserves numeric token kinds, definition locations and file-level diagnostics.
 
 ## Prerequisite
@@ -31,7 +31,7 @@ The [structured parsing plan](plan-2026-12-13-internal-structured-data-parsing.m
 
 ## Unified job record
 
-The [implementation record](jobs/2026-12-13-unified-cli-configuration.md) tracks all eight phases, including the parser handoff, verification and reviews.
+The [implementation record](jobs/2026-12-13-unified-cli-configuration.md) tracks each phase, including the parser handoff, verification and reviews.
 
 For each phase, record the changes and decisions, tested revision, checks and results, exact reviewed `base..tip` range, findings and remaining limits. Use eight-character commit IDs. Verify and review each phase before checking it off. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later evidence updates from the revision tested.
 
@@ -80,6 +80,8 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 ## Phase 5. Doctor configuration inspection
 
+The checked items record the original behavior. [Phase 7.2](#phase-72-doctor-configuration-presentation-and-interactive-behavior) revises how Doctor presents that information and finishes an Interactive inspection.
+
 - [x] Add [`doctor config`](../researches/research-2026-12-13-unified-cli-configuration.md#doctor-configuration-inspection) with only `--json` and `--help` as local options. Reject positional targets and misplaced options. Serve help without discovery.
 - [x] Report the package version, applicable platform roots, selected sources, effective settings, workload estimates and corrective actions. Distinguish [overall health and section validity](../researches/research-2026-12-13-unified-cli-configuration.md#separate-overall-health-from-section-validity). Count each issue once.
 - [x] Extend general Doctor summary, details and JSON while preserving existing fields and exit behavior. Add an Interactive Configuration view that reads the startup snapshot and returns to the menu.
@@ -105,6 +107,17 @@ For each phase, record the changes and decisions, tested revision, checks and re
 - [x] In detailed and compact output, show the [retention mode and source](../researches/research-2026-12-13-unified-cli-configuration.md#session-retention-presentation) once on stderr immediately below the workload summary, before the first warm-up. Check the full label at exact fit or unknown width, the short label one column below exact fit and both values after wrapping. Omit the line with `--json`. Preserve the report, transient progress, cleanup safeguards and failure reporting. Document project workload, provider and retention risks in the [benchmark guide](../guides/codex-benchmark.md).
   - Update exact stderr expectations in [progress](../../test/codex-benchmark/progress.unit.test.ts), [presentation](../../test/codex-benchmark/benchmark-presentation.app.test.ts) and [installed CLI](../../test/codex-benchmark/benchmark-cli.codex.test.ts) tests. Run the installed checks in Phase 8.
 - [x] Let `startCliBenchmark` omit `--runs`. Include `[codex-bench]` so Doctor shows its estimate. Compare it with [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs) trials for identical file settings. Expect three measured trials per pair occurrence when `runs` is absent and two with `runs = 2`. With `runs = 2` still set, verify separately that `--runs 1` gives one measured trial per occurrence. Keep one warm-up per occurrence. Cover matrices, ordered duplicates and missing axes.
+
+## Phase 7.2. Doctor configuration presentation and Interactive behavior
+
+This phase supersedes the [Phase 5](#phase-5-doctor-configuration-inspection) menu return and the placement of routine discovery evidence in compact text. Keep the startup snapshot, discovery rules, validation, JSON contracts and exit statuses unchanged.
+
+- [ ] End [Interactive Configuration](../../src/cli/interactive/index.ts) after the [final report](../researches/research-2026-12-13-unified-cli-configuration.md#present-configuration-as-a-final-result), as Summary does. Update the [picker description](../../src/cli/interactive/doctor.ts) and [routing tests](../../test/doctor/interactive/routing.app.test.ts). In the [session test](../../test/doctor/commands/configuration.app.test.ts), expect one command selection, one output selection, no further prompt or cancellation message and an unchanged exit status. Verify one startup load and the original settings and CLI overrides even after the file changes.
+- [ ] Share the [human report](../../src/cli/doctor/configuration/render.ts) between Interactive and `doctor config`. Lead with the command title and issue/action counts, then show version, platform, discovery mode, relevant files and ordered settings with their sources. Keep invalid and blocked sections visible and give each issue one corrective action. Preserve benchmark estimates.
+- [ ] Apply the [discovery display rules](../researches/research-2026-12-13-unified-cli-configuration.md#explain-discovery-and-effective-settings) to [Summary](../../src/cli/doctor/render.ts) and the dedicated report. Reserve the no-files message for a completed automatic search. Distinguish unavailable scopes, failed selections and parsed files with section errors. Keep usable settings visible. Preserve full discovery evidence in Details and both JSON reports.
+- [ ] Prepare the [stdout palette](../guides/cli-output-and-color.md#choose-a-palette) before rendering [standalone text](../../src/cli/commands/doctor.ts). Skip palette detection for JSON. Check `auto` with controlled theme evidence, Light and Dark styling, narrow and unknown widths, redirected stdout, `NO_COLOR` and `--no-color`. Keep masked aliases and escaped terminal controls in all views.
+- [ ] Use small Unix and Windows fixtures in the [report tests](../../test/doctor/actions/configuration.unit.test.ts). Check automatic, explicit and disabled modes, active XDG, shadowed files and a missing explicit file. Retain [text and JSON checks](../../test/doctor/commands/configuration.app.test.ts) for masked paths, line and column, both definition sites, failures without positions and [exit codes](../researches/research-2026-12-13-unified-cli-configuration.md#separate-overall-health-from-section-validity).
+- [ ] Exercise packaged `doctor config` and `doctor config --json` with isolated files. Verify that standalone and Interactive configuration inspection write no files, run no workflows or dependency checks, start no Codex process and contact no provider. Use [fixture inspectors](../../test/doctor/actions/report-projections.unit.test.ts) for general Doctor to check issue counts and JSON compatibility. Update affected usage guidance and record verification and review in the [unified job](jobs/2026-12-13-unified-cli-configuration.md).
 
 ## Phase 8. Documentation and final verification
 

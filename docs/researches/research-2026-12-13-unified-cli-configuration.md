@@ -139,7 +139,7 @@ The session keeps the file's speed and timeout. Doctor [formats the same 60-seco
 
 Accept absolute Unix roots and fully qualified Windows drive or UNC roots.[^paths] Without a valid XDG override, use `HOME` on Unix or `USERPROFILE` on Windows. If the variable is missing, empty or unusable, try the operating system's home directory through Node.[^home] If that lookup also fails, omit home-based candidates. Never resolve an unavailable root relative to the working directory.
 
-On Windows, use a valid `APPDATA` even if the profile is unavailable. If `APPDATA` is missing, empty or unusable, try `AppData\Roaming` under the resolved profile. Doctor identifies whether a root came from an environment variable, the operating system or the conventional roaming path. If no user root is available, report that state and continue project discovery.
+On Windows, use a valid `APPDATA` even if the profile is unavailable. If `APPDATA` is missing, empty or unusable, try `AppData\Roaming` under the resolved profile. Doctor Details and JSON identify whether a root came from an environment variable, the operating system or the conventional roaming path. If no user root is available, report that state and continue project discovery.
 
 Continue past absent files and directories. If a permission or I/O error prevents checking a higher-priority candidate, stop that search and fail normal execution. Doctor reports the affected scope, aliased path and error. Once a file is selected, errors checking shadowed candidates cannot change that selection.
 
@@ -392,31 +392,80 @@ When this ships, warn in the [execution guide](../guides/codex-execution-configu
 
 | Entry point | Report |
 | --- | --- |
-| `doctor` | Selected file aliases and health, with configuration issues and actions included once in the summary |
+| `doctor` | Compact configuration health and selected file aliases, with issues and actions counted once in the overall summary |
 | `doctor --details` | Runtime platform, applicable roots, discovery order, selected formats, issues and fixes alongside existing dependency evidence |
 | `doctor --json` | Preserve the [current fields](../../src/cli/doctor/json.ts) and add a `configuration` object with health, source states and issues |
 | `doctor config` | Configuration-wide report with discovery, effective settings by section, issue count and corrective actions |
-| `doctor config --json` | The same report as one unstyled JSON document on stdout |
+| `doctor config --json` | Preserve all discovery evidence, effective settings and issues in one unstyled JSON document on stdout |
 | `doctor config --help` | Show usage without discovering or validating files, even when configuration is broken |
-| Interactive → Doctor → **Configuration** | Show the same sections from the active session snapshot, including explicit Interactive startup options |
+| Interactive → Doctor → **Configuration** | Print the dedicated report from the startup snapshot, including explicit Interactive options, then end the session |
 
 Keep global options such as `--config` and `--no-config` before `doctor`. Place report options after `config`. Reject `doctor --json config` and keep `doctor --json` as the general report. Reject command names, aliases, workflow flags and parent-only options such as `--details` or `--terminal-theme` on either side of `config` as usage errors. Keep [terminal theme inspection](../guides/cli-output-and-color.md#inspect-a-terminal-theme) separate. Inspection runs locally without simulating an invocation, executing workflows, writing files, checking dependencies, starting Codex or contacting providers.
 
+### Present configuration as a final result
+
+[Phase 7.2](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-72-doctor-configuration-presentation-and-interactive-behavior) replaces the original return to the menu. Like Summary, Interactive Configuration ends with the report. Reopening the picker immediately pushes the result up the screen and suggests another selection is required. Render once from the original startup snapshot, including Interactive flags, even if a file has changed. Leave the session exit status unchanged. Standalone `doctor config` inspects a fresh invocation and keeps its own exit codes.
+
+Use the same human layout for both entry points. Start with the command title and the issue and action counts, followed by configuration metadata, files, settings and any issues with their corrective actions. Show counts once. A healthy automatic search without files can look like this.
+
+```text
+cdx-chores doctor config
+
+0 issues · 0 actions
+
+Configuration
+  Version       0.2.3-canary.4
+  Platform      darwin
+  Discovery     automatic
+  Files         none
+
+[cli]
+  color-theme             auto (default)
+
+[interactive]
+  codex-model             inherited
+  codex-provider          inherited
+  codex-speed             inherited
+  codex-reasoning-effort  low (default)
+  codex-timeout           30s (default)
+  session-retention       keep (default)
+```
+
+Follow [Doctor Summary](../../src/cli/doctor/render.ts) and the [terminal color guide](../guides/cli-output-and-color.md#diagnostic-presentation). Prepare the stdout palette for standalone text so `auto` uses available theme evidence. Reuse the session palette in Interactive. Skip theme detection for JSON. Use bold headings, plain setting names, readable values and subdued source labels and inherited values. Use the existing Light and Dark diagnostic styles for failures. Keep status words meaningful without color. Respect stdout styling, `--no-color` and `NO_COLOR`. Redirected output and JSON stay unstyled. Wrap long paths, values and sources at the available display width without losing information. Use a stable plain layout when the width is unknown.
+
 ### Explain discovery and effective settings
 
-Show the runtime platform and the applicable roots, even when a selected file is invalid. In text and JSON, omit Windows diagnostics on macOS and Linux and omit Unix home diagnostics on Windows. Report XDG availability on both. Show whether variables are available without printing their values.
+General Doctor Summary shows configuration health and selected file aliases. Use `Configuration: healthy · no config files` only after both automatic searches finish without a selection. If a scope is unavailable or a search fails, identify that scope in both Summary and the dedicated report, even when another scope succeeds. Count each issue and action once across all checks. General Doctor retains its dependency checks.
+
+The dedicated report shows file discovery separately from the source of each setting. A loaded file can supply no winning values. Keep the following distinctions in human output.
+
+| Situation | Presentation |
+| --- | --- |
+| Both automatic searches complete without a selection | Show `Files  none` in the dedicated report. Omit missing optional scopes and routine environment availability. |
+| One or more files parsed | Under `Loaded files`, show the scope and aliased path of each file. If both scopes select the same file, identify the shared selection and attribute its preferences to the project. |
+| Valid XDG override in automatic mode | Identify the active `XDG_CONFIG_HOME` root by its platform alias even when it yields no file. |
+| No usable user root | Show `User discovery unavailable` and the project result. The unavailable root alone adds no issue. |
+| Shadowed candidate or overridden preference | Identify shadowed paths separately in the dedicated report. Keep ordinary overrides out of the issue list. |
+| Explicit file | Show only the named file. Treat a missing explicit file as a failure. |
+| Disabled discovery | Show `Discovery  disabled` and `Files  skipped`. Use `Configuration: healthy · discovery disabled` in a healthy Summary. |
+| Discovery, read or parse failure | Identify the affected scope, alias and failure separately from loaded files. Include the corrective action. |
+| Parsed file with validation errors | Keep the file under `Loaded files` with a `validation errors` label. Mark affected sections according to [validation scope](#validation-scope) and show settings for every section that remains valid. |
+
+Keep full root availability, origin, search order, formats, selection and validation evidence in `doctor --details` and both JSON reports. Report XDG availability on both platforms there. Show only applicable platform roots, including on failures. Omit Windows diagnostics on macOS and Linux and Unix home diagnostics on Windows. Never print raw environment values.
 
 Use `~`, `%USERPROFILE%`, `%APPDATA%`, the platform's XDG variable or a working-directory prefix such as `./` or `.\` for configuration paths. Display `<external>` outside known roots. Apply these aliases even with `--absolute`, including in JSON, warnings and errors. Exclude credentials, raw file contents and filesystem errors containing expanded private paths.
 
 Escape terminal controls in file-derived keys, identifiers and aliased paths. Use [`safeTerminalText`](../../src/cli/terminal-text.ts) for human output and [`serializeCliJson`](../../src/cli/json.ts) for JSON so parsed values retain their original spelling.
 
-List selected files and their validation states separately from shadowed candidates. In automatic mode, `doctor config` may check whether lower-priority files exist without parsing them. Missing optional files, shadowed files, intentional overrides and disabled discovery contribute zero issues. This Windows excerpt illustrates directory priority over format.
+In automatic mode, `doctor config` may check for lower-priority files without parsing them. Missing optional files, shadowed files, intentional overrides and disabled discovery contribute zero issues. This Windows excerpt illustrates user root priority over format.
 
 ```text
-Platform   win32
-User       %USERPROFILE%\.config\cdx-chores.json       loaded
-           %APPDATA%\cdx-chores\cdx-chores.toml       shadowed
-Project    .\cdx-chores.jsonc                        loaded
+Loaded files
+  User       %USERPROFILE%\.config\cdx-chores.json
+  Project    .\cdx-chores.jsonc
+
+Shadowed files
+  User       %APPDATA%\cdx-chores\cdx-chores.toml
 ```
 
 Show the running package version from the [same resolver as `--version`](../../src/cli/program/version.ts) in `doctor --details` and `doctor config` and as `configuration.packageVersion` in JSON. Include it even when validation fails so users can check which release rejected a setting. Keep this separate from the existing Node.js version.
@@ -433,26 +482,13 @@ Report the file mode as `automatic`, `explicit` or `disabled` in text and in `co
 
 ### Report settings by section
 
-Always show discovery, global preferences (`cli`), Interactive preferences (`interactive`) and the total issue count. Show corrective actions when applicable. Standalone inspection describes a fresh session. Interactive Doctor uses the startup snapshot even if files change later.
+Always include `[cli]` and `[interactive]`. Omit repetitive `valid` labels in human output. Mark `invalid` and `blocked` sections explicitly and omit their effective settings.
 
 Include benchmark and direct helper sections present in a successfully parsed file, even if empty or invalid. Also show the configurable descendants of a malformed parent. List each section once under its canonical path, such as `rename.batch`.
 
 For each valid section, show safe effective values, including defaults, and their sources. Follow the [normalization policy](#value-normalization-policy) and label delegated settings as inherited. Leave model and tier availability checks to Codex.
 
-This excerpt uses the [example user file](#keep-helper-and-benchmark-settings-independent) without project overrides.
-
-```text
-Global
-  color-theme              auto       (user)
-
-Interactive
-  codex-model              model-a    (user)
-  codex-provider           inherited
-  codex-speed              fast       (user)
-  codex-reasoning-effort   low        (user)
-  codex-timeout            1m         (user)
-  session-retention        archive    (user)
-```
+Use the setting order shown in the [healthy report](#present-configuration-as-a-final-result) for Interactive and the same relative order for direct helpers. Group benchmark comparison settings before run and display preferences. With the [example user file](#keep-helper-and-benchmark-settings-independent), Interactive shows `model-a (user)`, `fast (user)`, `1m (user)` and `archive (user)`.
 
 For a valid benchmark section, show selection mode, pairs, reasoning effort, run count and [scheduled workload](#benchmark-workload-counts). Describe a matrix by its two axes without expanding the product. The [two-case example](#benchmark-selection-compatibility) schedules two warm-ups and two measured trials.
 
@@ -469,23 +505,33 @@ case = ["model-c=fast"]
 
 Normal `codex-bench` execution stops before reading a prompt or starting inference. Its short stderr diagnostic names the file, section and conflicting keys and directs the user to `cdx-chores doctor config`. The configuration report groups the three keys into one issue with one corrective action.
 
+This excerpt omits unaffected sections and version information.
+
 ```text
-Configuration    invalid
-User             ~/.config/cdx-chores.toml    invalid
-Project          missing
-
-CONFIG_OPTION_CONFLICT    [codex-bench]
-  Line 2    codex-model
-  Line 3    codex-speed
-  Line 4    case
-
-Choose one comparison. Remove case to keep the matrix, or remove
-codex-model and codex-speed to keep the explicit pairs.
+cdx-chores doctor config
 
 1 issue · 1 action
+
+Configuration
+  Discovery     automatic
+
+Loaded files
+  User          ~/.config/cdx-chores.toml · validation errors
+
+[codex-bench]  invalid
+
+Issues
+  CONFIG_OPTION_CONFLICT    [codex-bench]
+  User    ~/.config/cdx-chores.toml
+    2:1    codex-model
+    3:1    codex-speed
+    4:1    case
+
+Actions
+  Remove case or remove codex-model and codex-speed.
 ```
 
-Report the affected scope, aliased path, section, keys and one-based locations where available. Include only keys actually involved. This example shows one entry in `configuration.issues` for `doctor config --json`.
+For each issue, identify the affected scope, masked file path, section and relevant keys where available. Keep the same one-based `line:column` positions as JSON, including both sites of a conflicting definition. Omit positions when none exist, such as decoding failures. This excerpt shows the corresponding fields of one `configuration.issues` entry in `doctor config --json`.
 
 ```json
 {
@@ -496,7 +542,12 @@ Report the affected scope, aliased path, section, keys and one-based locations w
   "section": "codex-bench",
   "keys": ["codex-model", "codex-speed", "case"],
   "lines": [2, 3, 4],
-  "action": "Remove case or remove both codex-model and codex-speed."
+  "locations": [
+    { "line": 2, "column": 1 },
+    { "line": 3, "column": 1 },
+    { "line": 4, "column": 1 }
+  ],
+  "action": "Remove case or remove codex-model and codex-speed."
 }
 ```
 
@@ -522,7 +573,7 @@ Keep discovery evidence and issues visible. In the conflict example, only `codex
 | `doctor config --help` | Print help and exit 0 |
 | Unsupported arguments to `doctor config` | Exit 2 with a usage diagnostic |
 | General Doctor views | Preserve existing exit behavior and include configuration issues in the report |
-| Interactive Doctor → **Configuration** | Return to the menu without changing the session's exit status. The [existing Doctor views](../../src/cli/interactive/index.ts) still end the session. |
+| Interactive Doctor → **Configuration** | End the [session](../../src/cli/interactive/index.ts) after printing the report. Preserve the session's exit status even if another section is invalid. |
 
 ## Implementation Direction
 
@@ -554,13 +605,13 @@ Run these checks through the packaged Node CLI where applicable, using synthetic
 | [Benchmarks](#benchmark-selection-compatibility) | Reject conflicts. Compare replacements and duplicate pairs with generated trials. Test [overflow](#benchmark-workload-counts) at each step and recovery with smaller overrides. With `--json` and redirected stderr, unsafe counts exit 2 before prompt I/O or Codex startup. |
 | [Validation](#validation-scope) | Malformed files, namespaces and sections affect only the documented commands and aliases. Doctor distinguishes invalid sections from blocked ones. |
 | [Session retention](#session-retention-presentation) | Check mode, source, consent timing and one-time display across retries. Cover exact fit, one column less, wrapping, both palettes, plain output and JSON. |
-| [Doctor](#doctor-configuration-inspection) | Check option placement, help without discovery, text and JSON parity, issue counts, exit codes and session snapshots. Inspection never starts workflows, dependency checks or Codex. |
+| [Doctor](#doctor-configuration-inspection) | Check option placement, help without discovery, issue counts and exit codes. Compare compact text with the full evidence in Details and JSON. Verify the Interactive snapshot and final return without another prompt. Configuration-only inspection never starts workflows, dependency checks or Codex. |
 
 Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and [testing guide](../guides/testing.md) to place checks. Reuse the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts), [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts) and [helper](../../test/codex-adapters/direct/execution-transport.app.test.ts) fixtures.
 
 ## Related Plans
 
-- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers implementation and verification in eight phases. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) includes the [Doctor presentation revision](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-72-doctor-configuration-presentation-and-interactive-behavior) before final verification. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
 
 These completed plans describe the existing command contracts.
 
