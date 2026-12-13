@@ -450,6 +450,7 @@ numeric `timeoutMs` seams instead of introducing another timeout policy.
 
 ## Related Research
 
+- [Follow-up on tool-owned configuration files and Doctor diagnostics](research-2026-12-13-unified-cli-configuration.md)
 - [Codex timeout configuration](./research-2026-07-05-codex-timeout-configuration.md)
 
 ## Related Plans

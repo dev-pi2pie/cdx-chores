@@ -168,3 +168,7 @@ JSON uses `schemaVersion: 1` and curated fields for context, configured selectio
 - [Codex Timeouts, Retries, And Recovery](./codex-timeouts-retries-and-recovery.md)
 - [CLI Output And Color](./cli-output-and-color.md)
 - [Rename Scope And Codex Capability Guide](./rename-scope-and-codex-capability-guide.md)
+
+## Related Research
+
+- [Proposed file preferences for helpers and benchmarks](../researches/research-2026-12-13-unified-cli-configuration.md#keep-helper-and-benchmark-settings-independent)

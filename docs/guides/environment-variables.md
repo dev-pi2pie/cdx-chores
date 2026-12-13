@@ -109,3 +109,7 @@ The tool reads trimmed `HOME`, falling back to Node's home-directory lookup, to 
 - [Shared color policy](../../src/cli/colors.ts)
 - [Path-prompt environment parsing](../../src/cli/prompts/path-config.ts) and [prompt selection](../../src/cli/prompts/path.ts)
 - [DuckDB path display](../../src/cli/duckdb/extensions.ts)
+
+## Related Research
+
+- [Proposed user and project configuration files and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md)

@@ -168,5 +168,6 @@ Both callers require child close for successful shutdown. For a separately owned
 
 ## Related Research
 
+- [Proposed configuration for benchmark matrices and cases](../researches/research-2026-12-13-unified-cli-configuration.md#benchmark-selection-compatibility)
 - [Interpreting Speed in Codex Benchmark Reports](../researches/research-2026-12-02-codex-benchmark-speed-reporting.md)
 - [Evidence for Codex benchmark lifecycle decisions](../researches/research-2026-11-20-codex-benchmark-lifecycle-evidence.md)
