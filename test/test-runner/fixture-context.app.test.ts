@@ -418,10 +418,15 @@ describe("fixture signal cancellation", () => {
         const { startFixtureProcess } = await import(${JSON.stringify(join(REPO_ROOT, "scripts/testing/fixtures/fixture-process.ts"))});
         const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
         const callerSignal = new AbortController();
-        const child = startFixtureProcess({ executable: process.execPath, args: ["-e", ${JSON.stringify(childProgram)}], cwd: process.cwd(), env: { PATH: process.env.PATH }, signal: callerSignal.signal, timeoutMs: 3000, graceMs: 250, cleanupMs: 1500 });
+        const options = { executable: process.execPath, args: ["-e", ${JSON.stringify(childProgram)}], cwd: process.cwd(), env: { PATH: process.env.PATH }, signal: callerSignal.signal, timeoutMs: 3000, graceMs: 250, cleanupMs: 1500 };
+        const child = startFixtureProcess(options);
         child.child.stdin.end();
         child.child.stdout.once("data", () => process.stdout.write("ready\\n"));
         const result = await child.completion;
+        if (${mode === "focused"}) {
+          const { default: assert } = await import("node:assert/strict");
+          assert.throws(() => startFixtureProcess({ ...options, args: ["-e", ""] }), /Focused fixture run was interrupted/);
+        }
         process.stdout.write(JSON.stringify({ stopped: result.stopped, reason: result.reason, removedListeners: JSON.stringify(before) === JSON.stringify([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]) }) + "\\n");
         process.exitCode = result.stopped ? 0 : 1;
       `;
