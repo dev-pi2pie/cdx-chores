@@ -9,7 +9,7 @@ agent: codex
 
 Let users start `cdx-chores` with their usual Interactive preferences, override individual settings for a project and inspect where each value came from. Keep helper preferences independent of benchmark comparisons.
 
-This proposal extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). CLI value normalization is available. File-based startup and Doctor inspection are pending.
+This design extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Startup, Doctor, helpers and benchmarks share the [configuration snapshot](../../src/cli/configuration/resolution.ts). Final verification remains in the [implementation plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification).
 
 ## Current Behavior
 
@@ -25,7 +25,7 @@ The [option definitions](../../src/cli/options/codex-execution-option.ts) and [b
 
 The [execution validators](../../src/utils/codex-execution.ts) receive canonical lowercase speed and reasoning values from the [input parsers](../../src/cli/configuration/values.ts). The accepted efforts match the `ModelReasoningEffort` type in [`@openai/codex-sdk` 0.177.4](../../bun.lock) at the time of review. Neither `--codex-reasoning-effort` nor `--codex-speed` accepts the literal `inherit`. In `--case model-a=inherit` it applies only to that case's speed.[^cases]
 
-The [benchmark CLI tests](../../test/codex-benchmark/benchmark-cli.codex.test.ts) cover conflicts before inference. A parser check with the benchmark action replaced by a capture function confirmed that the CLI rejects `--case` with either matrix flag in both argument orders, even for identical model IDs or speeds. The parser accepted repeated cases with a single provider, effort and run count.
+[CLI validation tests](../../test/codex-benchmark/benchmark-validation.app.test.ts) check that `--case` conflicts with either matrix flag before Codex starts. [Simulated trials](../../test/codex-benchmark/benchmark-configuration.app.test.ts) verify ordered duplicates and overrides across sources.
 
 The [theme parser](../../src/cli/palette.ts) and [Codex option handlers](../../src/cli/options/codex-execution-option.ts) accept mixed capitalization according to the [normalization policy](#value-normalization-policy).
 
@@ -173,14 +173,14 @@ Keep options outside the matrix on the CLI, including these controls.
 
 | Scope | CLI-only controls | Reason |
 | --- | --- | --- |
-| Startup | Proposed `--config` and `--no-config` | Select files before reading preferences. |
+| Startup | `--config` and `--no-config` | Select files before reading preferences. |
 | Global output and inspection | `--absolute` (`--abs`), `--no-color`, `--help`, `--version`, Doctor's `--details` and `--terminal-theme` | Choose how to display or inspect this invocation. |
 | Benchmark prompt | `--prompt-file`, `--show-prompt` | Keep prompt input and disclosure explicit. The [built-in sample](../guides/codex-benchmark.md#set-the-workload) stays fixed. |
 | Machine output | `--json` | Request machine-readable output explicitly. Benchmark JSON still takes priority over `compact`. |
 | Workflow actions | Inputs, outputs, approvals, write and cleanup options, helper activation such as `--codex` or `--codex-assist` | Choose the work to perform on each invocation. |
 | Rename analyzers | [Analyzer-specific timeouts, retries and batch sizes](../../src/cli/commands/rename/codex-options.ts) | Keep these controls local to the rename invocation. |
 
-Use the positive boolean key in files. The proposed `--no-compact` and `--no-show-token-usage` flags turn off the corresponding benchmark preferences for one invocation. Reject simultaneous positive and negative forms of the same flag. An omitted flag leaves the configured value intact.
+Use the positive boolean key in files. The `--no-compact` and `--no-show-token-usage` flags turn off the corresponding benchmark preferences for one invocation. Reject simultaneous positive and negative forms of the same flag. An omitted flag leaves the configured value intact.
 
 ### Value normalization policy
 
@@ -328,7 +328,7 @@ For example, start with the [user matrix](#keep-helper-and-benchmark-settings-in
 
 ### Benchmark workload counts
 
-The [run-count parser](../../src/cli/commands/codex-bench.ts) checks an individual count, but the [progress display](../../src/cli/codex-bench/progress.ts) currently multiplies and adds counts without checking the results. Use one calculation for Doctor, benchmark execution and progress, including execution with JSON output.
+The [run-count parser](../../src/cli/commands/codex-bench.ts) checks each CLI count. Doctor, execution and the [progress display](../../src/cli/codex-bench/progress.ts) share the [checked workload calculation](../../src/cli/configuration/workload.ts), including for JSON output.
 
 Validate individual inputs in each source. For `runs`, require a positive safe integer. Files must use a [native integer token](research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens). The CLI continues to accept decimal digits only. After resolving the comparison and run count (default 3), calculate the following counts from the [workload rules](../../src/adapters/codex/benchmark/types.ts) without generating pairs or trials.
 
@@ -388,7 +388,7 @@ When this ships, warn in the [execution guide](../guides/codex-execution-configu
 
 ## Doctor Configuration Inspection
 
-The proposed `doctor config` reports file failures, validates every section of successfully parsed files and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
+`doctor config` reports file failures, validates every section of successfully parsed files and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
 
 | Entry point | Report |
 | --- | --- |
@@ -542,7 +542,7 @@ Resolve settings once per invocation. Execution and Doctor share the file mode, 
 
 ## Verification Scenarios
 
-These checks guide future implementation. Run them through the packaged Node CLI where applicable, using synthetic sessions and workloads.
+Run these checks through the packaged Node CLI where applicable, using synthetic sessions and workloads.
 
 | Area | Expected verification |
 | --- | --- |

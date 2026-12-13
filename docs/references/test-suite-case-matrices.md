@@ -54,6 +54,8 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 
 ### Codex Benchmark
 
+[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation before spawning. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
+
 Application tests cover [rejection before launch](../../test/codex-benchmark/benchmark-validation.app.test.ts), [multi-model trial rotation](../../test/codex-benchmark/benchmark-runner.app.test.ts) and [synthetic SDK failures, cancellation and worker cleanup](../../test/codex-benchmark/sdk-retention.app.test.ts). Unit tests cover tier rejection and malformed replies.
 
 The Codex suite checks [CLI requests and persisted rollouts](../../test/codex-benchmark/benchmark-cli.codex.test.ts), [SDK retention](../../test/codex-benchmark/sdk-retention.codex.test.ts) and service tiers through both the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts) and [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts). These checks use the installed CLI with [predetermined loopback responses](../guides/testing.md#codex-test-isolation).

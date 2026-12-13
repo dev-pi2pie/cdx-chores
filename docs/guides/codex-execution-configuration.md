@@ -8,7 +8,7 @@ agent: codex
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Helper commands take settings from flags and files. The benchmark currently uses flags and its own defaults for execution, even when `doctor config` shows `[codex-bench]` preferences.
+Helper commands and `codex-bench` take preferences from their own configuration sections. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
@@ -17,7 +17,7 @@ Helper commands take settings from flags and files. The benchmark currently uses
 | `--codex-reasoning-effort <effort>` | Helpers request `low`. `codex-bench` inherits from Codex. | Request the supplied recognized effort |
 | `--codex-speed <speed>`              | Inherit the configured speed           | Request `standard`, `fast`, or `ultrafast` |
 
-Inheritance means the configuration loaded by the helper's Codex process. A selection in another terminal or desktop session is not automatically forwarded. A model-only override leaves provider resolution to Codex; a provider-only override leaves model resolution to Codex. These options do not rewrite configuration or enable a Codex workflow by themselves.
+Inheritance means the configuration loaded by the Codex process for this invocation. A selection in another terminal or desktop session is not automatically forwarded. Changing the model leaves the provider setting intact. Changing the provider leaves the model setting intact. These options do not rewrite configuration or enable a Codex workflow by themselves.
 
 The helper default `low` overrides an inherited reasoning value; it is not a cap. Accepted efforts are `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and `persistent`. Effort, speed and session retention accept mixed case without surrounding whitespace. `inherit` and `none` are not accepted effort options. Acceptance by this CLI does not establish support by the chosen model or provider.
 

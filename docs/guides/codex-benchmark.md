@@ -11,6 +11,7 @@ agent: codex
 `cdx-chores codex-bench` runs the same prompt in fresh Codex sessions and reports timing for each model and speed. Add `--show-token-usage` for reported token counts. Use a working Codex configuration and select models and tiers your provider supports.
 
 ```sh
+cdx-chores doctor config
 cdx-chores doctor --details
 cdx-chores codex-info models --details
 cdx-chores codex-bench --runs 1
@@ -19,6 +20,27 @@ cdx-chores codex-bench --runs 1
 `--runs 1` schedules one warm-up and one measured trial for each model and speed combination. The first request can take longer, so only the second counts toward the timing results. Each request starts a fresh Codex session with no conversation history.
 
 `doctor` checks that the app-server starts, reports a Codex version of at least 0.170.0, and shuts down. If shutdown fails, the check reports `failed` and keeps any version it read. `codex-info models --details` lists the tiers and defaults Codex advertises.
+
+### Configure A Comparison
+
+Run `cdx-chores doctor config` before benchmarking an unfamiliar project. A project file can increase the number of requests, change which provider receives your prompt or permanently delete new benchmark sessions, including warm-ups. Inspect the selected files, sources and estimated workload before running. Use `cdx-chores --no-config codex-bench --runs 1` to bypass files or add `--session-retention keep` to preserve sessions.
+
+For example, this `cdx-chores.toml` schedules two warm-ups and four measured trials. Replace the model IDs with ones your provider supports.
+
+```toml
+[codex-bench]
+case = ["model-a=fast", "model-b=standard"]
+runs = 2
+compact = true
+show-token-usage = true
+session-retention = "archive"
+```
+
+To use a matrix, replace `case` with `codex-model = ["model-a", "model-b"]` and `codex-speed = ["standard", "fast"]`. Combining cases and matrix settings in one file or one command is an error.
+
+The first comparison found in CLI flags, the project file or the user file wins as a whole. With the example above, `cdx-chores codex-bench --codex-speed fast` runs Fast with the inherited model and keeps the two measured trials, compact output, token counts and archive policy. Use `cdx-chores --config ./alternative.toml codex-bench --runs 1` to load only the named file and override its run count.
+
+Other preferences resolve independently. Use `--no-compact` or `--no-show-token-usage` to turn off a file setting. Supplying both forms of the same switch is an error. Prompt selection, prompt disclosure and JSON output remain CLI-only.
 
 ### Compare A Model And Speed Matrix
 
@@ -29,7 +51,7 @@ cdx-chores codex-bench --codex-model model-a --codex-model model-b \
   --codex-speed standard --codex-speed fast --runs 1
 ```
 
-The warm-up and first measured round use the speeds in the order you list them. Each later round starts with the next speed in that list, wrapping around as needed. Omit model, speed, provider, or reasoning effort to use Codex settings. Use `standard` to request Standard explicitly.
+The warm-up and first measured round use the speeds in the order you list them. Each later round starts with the next speed in that list, wrapping around as needed. Codex supplies any missing matrix axis. It also supplies the provider and reasoning effort when neither files nor flags set them. Use `standard` to request Standard explicitly.
 
 ### Compare Specific Pairs
 
@@ -50,11 +72,13 @@ Measured round 2   model-a=fast -> model-b=ultrafast
 
 Choose either `--case` or the matrix flags for each command. `SPEED` accepts `standard`, `fast`, `ultrafast`, or `inherit`. Speed values are case-insensitive, including `inherit`. The value splits at the last `=`, so `--case "model=a=inherit"` selects the model ID `model=a` and inherits its speed. Repeating an identical case adds trials to the same summary row.
 
-Pass `--codex-reasoning-effort` at most once. It applies to every trial regardless of where you put it. Omit it to let Codex choose the effort for each trial. In `--case MODEL=inherit`, `inherit` applies only to speed. To compare Low and High effort, run the same workload once per effort.
+Pass `--codex-reasoning-effort` at most once. It applies to every trial regardless of where you put it. In `--case MODEL=inherit`, `inherit` applies only to speed. To compare Low and High effort, run the same workload once per effort.
 
 ### Set The Workload
 
-Pass `--runs` once with a positive integer. It defaults to three measured trials per matrix combination or per `--case` flag, plus one warm-up for each. Only measured trials count toward completion and timing statistics. Warm-ups use tokens. `--show-token-usage` includes them in the total and shows a warm-up subtotal in detailed terminal output.
+Pass `--runs` once with a positive integer. Without a flag or file setting, the benchmark schedules three measured trials and one warm-up per matrix combination or case occurrence. Only measured trials count toward completion and timing statistics. Warm-ups use tokens. `--show-token-usage` includes them in the total and shows a warm-up subtotal in detailed terminal output.
+
+The benchmark checks the total including warm-ups before reading a prompt file, expanding trials or starting Codex. If the count exceeds `Number.MAX_SAFE_INTEGER`, it exits with status 2 and leaves stdout empty even with `--json`. Reduce the comparison or override the file's run count with `--runs 1`.
 
 The built-in prompt asks Codex to explain an LRU cache. Use `--prompt-file` to supply your own UTF-8 text. Markdown (`.md`), plain text (`.txt`), and files without an extension all work. The file must contain at least one non-whitespace character. Codex receives Markdown as written. Add `--show-prompt` to include the prompt in the report.
 
@@ -74,7 +98,7 @@ cdx-chores codex-bench --prompt-file examples/playground/codex-bench-prompt/summ
 
 ## Read The Results
 
-The benchmark marks a trial completed when Codex confirms completion for its thread and turn. The **Requested speed** column shows the speed selected through `--case MODEL=SPEED` or `--codex-speed`. Codex does not report which speed served the request.
+The benchmark marks a trial completed when Codex confirms completion for its thread and turn. The **Requested speed** column shows the speed selected by the winning comparison. Codex does not report which speed served the request.
 
 The report groups trials by model and requested speed. The speed and reasoning columns show inherited values when available from completed measured trials. For example, `Inherited (configured Fast)` describes the configured thread tier and `Inherited (Low)` describes the reported effort. Unavailable values show as `Inherited`. A `partial` label means only some completed measured trials supplied the same reported value. `Mixed` means the reported values differ.
 
@@ -107,7 +131,7 @@ cdx-chores codex-bench --prompt-file ./task.txt --runs 1 \
 
 If the prompt file is unreadable or invalid, the CLI exits with status 2 before the benchmark starts. It writes an error to stderr and leaves stdout empty.
 
-Terminal stderr shows trial position and elapsed time as soon as a trial starts. While waiting for output, Braille appears after 250 ms where the row fits. The first matching text removes the glyph and changes the status to `Streaming` where there is room. Narrow terminals prioritize the count and elapsed time. The row clears before the report, including JSON. Redirected stderr carries diagnostics only in JSON mode. In human mode, stderr also carries the startup workload and, in detailed mode with usage enabled, per-request token totals. `--no-color` and `NO_COLOR` disable color styling and keep terminal progress active.
+Terminal stderr shows trial position and elapsed time as soon as a trial starts. While waiting for output, Braille appears after 250 ms where the row fits. The first matching text removes the glyph and changes the status to `Streaming` where there is room. Narrow terminals prioritize the count and elapsed time. The row clears before the report, including JSON. Redirected stderr carries diagnostics only in JSON mode. Detailed output with usage enabled adds per-request token totals to stderr. `--no-color` and `NO_COLOR` disable color styling and keep terminal progress active.
 
 JSON request fields use `null` for inherited selections.
 
@@ -125,6 +149,8 @@ JSON timing values use milliseconds. If conflicting start evidence invalidates a
 Both report formats preserve a relative prompt path as supplied and abbreviate paths inside the user's home as `~` on macOS and Unix-like systems or `%USERPROFILE%` on Windows. Use the global `--absolute` or `--abs` option before `codex-bench` to show literal absolute paths, resolving a relative prompt path from the invocation directory.
 
 ## Manage Benchmark Sessions
+
+Detailed and compact output show the retention mode and source once on stderr, just below the workload summary and before the first warm-up. For example, `Codex session retention: archive (project)` shortens to `Retention: archive (project)` on narrow terminals. JSON mode omits this notice and records the mode in `run.sessionRetention`.
 
 The benchmark keeps its sessions by default, including warm-ups. Use `--session-retention archive` to move them out of active history while preserving the rollout. `--session-retention delete` permanently removes them. Both options require a nonempty thread ID that is fresh for the invocation and a live `turn/completed` event matching that thread and its known turn. The benchmark applies retention after rollout readback or its deadline and after resolving any pending `turn/start` reply. A matching live terminal event can authorize retention even when the saved `task_complete` needed for timing is missing. A cleanup failure preserves the report and ordinarily returns exit status 1. If Ctrl-C also interrupted the invocation, the CLI reports the cleanup error and exits with status 130. See the [shared retention guidance](codex-execution-configuration.md#retain-codex-sessions) for compatibility.
 
@@ -168,6 +194,6 @@ Both callers require child close for successful shutdown. For a separately owned
 
 ## Related Research
 
-- [Proposed configuration for benchmark matrices and cases](../researches/research-2026-12-13-unified-cli-configuration.md#benchmark-selection-compatibility)
+- [Configuration for benchmark matrices and cases](../researches/research-2026-12-13-unified-cli-configuration.md#benchmark-selection-compatibility)
 - [Interpreting Speed in Codex Benchmark Reports](../researches/research-2026-12-02-codex-benchmark-speed-reporting.md)
 - [Evidence for Codex benchmark lifecycle decisions](../researches/research-2026-11-20-codex-benchmark-lifecycle-evidence.md)
