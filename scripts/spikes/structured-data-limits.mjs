@@ -12,6 +12,7 @@ const checkPath = fileURLToPath(new URL("./structured-data-limits/checks.mjs", i
 async function run(bundle, work, mode, signal) {
   const output = await runChild(process.execPath, [childPath, bundle, mode, work.format], {
     input: work.text,
+    capture: true,
     signal,
   });
   const row = JSON.parse(output);

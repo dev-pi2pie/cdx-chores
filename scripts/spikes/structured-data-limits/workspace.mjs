@@ -16,6 +16,17 @@ import { runChild } from "./process.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
 
+function checkDirectory(path, owner) {
+  const current = lstatSync(path);
+  if (
+    !current.isDirectory() ||
+    current.dev !== owner.dev ||
+    current.ino !== owner.ino ||
+    realpathSync(path) !== path
+  )
+    throw Error("Workspace ownership changed. Inspect " + relative(root, path));
+}
+
 async function createRun(signal) {
   let parent = root;
   for (const part of ["examples", "playground", ".tmp-smoke", "structured-data-limits"]) {
@@ -24,11 +35,13 @@ async function createRun(signal) {
     if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
       throw Error("Expected a regular playground directory.");
   }
+  const parentOwner = lstatSync(parent);
   await runChild(
     "git",
     ["check-ignore", "--quiet", "--", join(parent, "run-example", "summary.json")],
     { cwd: root, timeout: 5000, signal },
   );
+  checkDirectory(parent, parentOwner);
   return mkdtempSync(join(parent, "run-"));
 }
 
@@ -38,21 +51,13 @@ export async function withBundle(keepResults, verify, signal) {
   const owner = lstatSync(dir);
   const bundle = join(dir, "parser.mjs");
   const summary = join(dir, "summary.json");
-  function checkOwner() {
-    const current = lstatSync(dir);
-    if (
-      !current.isDirectory() ||
-      current.dev !== owner.dev ||
-      current.ino !== owner.ino ||
-      realpathSync(dir) !== dir
-    )
-      throw Error("Workspace ownership changed. Inspect " + relative(root, dir));
-  }
+  const checkOwner = () => checkDirectory(dir, owner);
   let retained = false;
   let created;
   let report;
   const errors = [];
   try {
+    checkOwner();
     await runChild(
       "bun",
       [
@@ -68,6 +73,7 @@ export async function withBundle(keepResults, verify, signal) {
         signal,
       },
     );
+    checkOwner();
     report = await verify(bundle);
     signal?.throwIfAborted();
     if (keepResults) {
