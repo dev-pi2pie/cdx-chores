@@ -66,7 +66,6 @@ export function startFixtureProcess(
   observer?: ProcessObserver,
 ): OwnedProcess {
   const receipt = registerFixtureProcess();
-  if (!receipt) return startOwnedProcess(options, observer);
   const cancellation = new AbortController();
   const cancel = () => cancellation.abort();
   const removeListeners = () => {
@@ -74,7 +73,7 @@ export function startFixtureProcess(
     process.off("SIGTERM", cancel);
     options.signal?.removeEventListener("abort", cancel);
   };
-  // Bun owns the outer group; these detached children need its cancellation forwarded.
+  // Detached children need cancellation in focused runs too. Only managed runs write receipts.
   process.on("SIGINT", cancel);
   process.on("SIGTERM", cancel);
   options.signal?.addEventListener("abort", cancel, { once: true });
@@ -88,7 +87,7 @@ export function startFixtureProcess(
     throw error;
   }
   try {
-    receipt.started(owned.child.pid);
+    receipt?.started(owned.child.pid);
   } catch {
     owned.shutdown();
     // Keep pending unresolved if the handoff itself cannot be persisted.
@@ -110,7 +109,7 @@ export function startFixtureProcess(
       .then((result) => {
         try {
           const { pid, groupId, stopped, reason } = result;
-          receipt.complete({ pid, groupId, stopped, reason });
+          receipt?.complete({ pid, groupId, stopped, reason });
           return result;
         } catch {
           return {
