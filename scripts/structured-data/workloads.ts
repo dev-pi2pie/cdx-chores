@@ -5,6 +5,7 @@ export type Workload = {
   format: Format;
   text: string;
   limit?: keyof ParserLimits;
+  endLine?: number;
 };
 
 function cases(count: number) {
@@ -35,6 +36,16 @@ export function* workloads(): Generator<Workload> {
   };
   // Include the BOM in the wire size. The CLI loader owns byte enforcement.
   const payload = "\ufeff" + JSON.stringify(cases(40000));
+  // A root array and 65,535 empty objects exhaust the node budget. Use
+  // the remaining bytes for line breaks to exercise position indexing.
+  const objects = "\ufeff[" + "{},".repeat(65534) + "{}]";
+  const breaks = 1048576 - Buffer.byteLength(objects);
+  yield {
+    name: "combined",
+    format: "json",
+    text: objects + "\n".repeat(breaks),
+    endLine: breaks + 1,
+  };
   for (const delta of [-1, 0, 1]) {
     const depth = 32 + delta,
       nodes = 65536 + delta,

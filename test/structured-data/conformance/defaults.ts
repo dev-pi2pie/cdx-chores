@@ -52,7 +52,7 @@ export function checkDefaults() {
       }
       const number =
         format === "toml" ? "0x" + "f".repeat(length - 2) : "-" + "9".repeat(length - 1);
-      boundary(
+      const numeric = boundary(
         format,
         prefix + number,
         "numericTokenLength",
@@ -60,6 +60,17 @@ export function checkDefaults() {
         prefix.length,
         prefix.length + length,
       );
+      if (numeric.ok) {
+        const path = format === "toml" ? ["v"] : [];
+        const value =
+          format === "toml" ? (numeric.value as Record<string, unknown>).v : numeric.value;
+        assert.equal(value, BigInt(number));
+        assert.deepEqual(numeric.origin(path)?.value, {
+          start: prefix.length,
+          end: prefix.length + length,
+        });
+        assert.equal(numeric.origin(path)?.kind, "integer");
+      }
     }
     const dotted = "a.".repeat(depth - 1) + "v=0";
     boundary("toml", dotted, "depth", depth, (depth - 2) * 2);

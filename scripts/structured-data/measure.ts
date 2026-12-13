@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { decodeStructuredData, parseStructuredData, type Format } from "../../src/structured-data";
+import {
+  createPositionLookup,
+  decodeStructuredData,
+  parseStructuredData,
+  type Format,
+} from "../../src/structured-data";
 import { workloads, type Workload } from "./workloads";
 
 function sample(format: Format, baseline: boolean) {
@@ -14,11 +19,20 @@ function sample(format: Format, baseline: boolean) {
   const result = decoded?.ok ? parseStructuredData(decoded.text, format) : undefined;
   const end = process.hrtime.bigint();
   const peakKiB = process.resourceUsage().maxRSS;
+  const beforeLookup = process.hrtime.bigint();
+  const endPosition = decoded?.ok
+    ? createPositionLookup(decoded.text)(decoded.text.length)
+    : undefined;
+  const lookupMs = Number(process.hrtime.bigint() - beforeLookup) / 1e6;
+  const lookupPeakKiB = process.resourceUsage().maxRSS;
   return {
     bytes: bytes.byteLength,
     decodeMs: Number(middle - start) / 1e6,
     parseMs: Number(end - middle) / 1e6,
     peakKiB,
+    lookupMs,
+    lookupPeakKiB,
+    endPosition,
     outcome: baseline
       ? "baseline"
       : result?.ok
@@ -33,11 +47,16 @@ function run(work: Workload, mode: "baseline" | "parse") {
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), mode, work.format], {
     input: work.text,
     encoding: "utf8",
+    timeout: 30000,
   });
   if (child.error) throw child.error;
   assert.equal(child.status, 0, child.stderr);
   const row = JSON.parse(child.stdout) as ReturnType<typeof sample>;
   assert.equal(row.bytes, Buffer.byteLength(work.text));
+  if (work.endLine && mode === "parse") {
+    assert.equal(row.bytes, 1048576);
+    assert.deepEqual(row.endPosition, { line: work.endLine, column: 1 });
+  }
   assert.equal(row.outcome, mode === "baseline" ? "baseline" : (work.limit ?? "ok"), work.name);
   return row;
 }
@@ -62,6 +81,8 @@ function measure(work: Workload) {
     parseMs: median(parsed.map((row) => row.parseMs)),
     baselineMiB: peak(baseline),
     peakMiB: peak(parsed),
+    lookupMs: median(parsed.map((row) => row.lookupMs)),
+    lookupPeakMiB: Math.max(...parsed.map((row) => row.lookupPeakKiB)) / 1024,
   };
 }
 
