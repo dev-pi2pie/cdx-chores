@@ -48,8 +48,10 @@ export interface Issue {
 export const sectionNames = Object.keys(sections) as Section[];
 export const comparisonKeys = ["codex-model", "codex-speed", "case"] as const;
 
-export function comparisonConflict(values: object) {
-  const keys = comparisonKeys.filter((key) => Object.hasOwn(values, key));
+export function comparisonConflict(values: Record<string, unknown>) {
+  const keys = comparisonKeys.filter(
+    (key) => Object.hasOwn(values, key) && values[key] !== undefined,
+  );
   return keys.includes("case") && keys.length > 1 ? keys : undefined;
 }
 
