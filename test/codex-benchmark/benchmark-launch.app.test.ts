@@ -17,6 +17,7 @@ test("Bun and Node reject unsafe benchmark fixtures before launching a child", a
     };
 
     reject();
+    reject(Object.create(options.env!));
     for (const key of ["HOME", "CODEX_HOME", "CDX_CHORES_CODEX_PATH"]) {
       const env = { ...options.env };
       delete env[key];

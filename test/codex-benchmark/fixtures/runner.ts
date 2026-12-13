@@ -163,11 +163,12 @@ const fixtureKeys = new Set([
   "CODEX_INTERNAL_ORIGINATOR_OVERRIDE",
 ]);
 
-function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEnv {
+function fixtureEnvironment({ cwd, env: supplied }: CliBenchmarkOptions): NodeJS.ProcessEnv {
+  const env = { ...supplied };
   const home = join(cwd, "codex-home");
   const executable = join(cwd, "codex-fixture.mjs");
   if (
-    env?.HOME !== cwd ||
+    env.HOME !== cwd ||
     (env.USERPROFILE !== undefined && env.USERPROFILE !== cwd) ||
     env.CODEX_HOME !== home ||
     env.CDX_CHORES_CODEX_PATH !== executable ||
@@ -180,7 +181,7 @@ function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEn
     throw new Error("Expected an isolated synthetic benchmark fixture.");
   }
   accessSync(executable, constants.X_OK);
-  return { ...env };
+  return env;
 }
 
 export function startCliBenchmark(
