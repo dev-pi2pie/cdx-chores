@@ -54,7 +54,7 @@ Use an up-to-date Node.js release in one of these supported ranges.
 
 | Command group | Important subcommands                                                                                                                                         | Purpose                                                                                                         | Capability notes                                                                                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor`      | `doctor`, `doctor --details`, `doctor --json`                                                                                                                 | Inspect current tool and feature readiness                                                                      | Run this first on a new machine or after environment changes                                                                                                                                                                                                                                                    |
+| `doctor`      | `doctor`, `doctor --details`, `doctor --json`, `doctor config`                                                                                                                 | Inspect configuration, tools and feature readiness                                                                      | Run this first on a new machine or after environment changes                                                                                                                                                                                                                                                    |
 | `codex-bench` | `codex-bench` | Compare Codex model and speed selections on the same prompt | Run `doctor` to check local app-server readiness |
 | `data`        | `preview`, `extract`, `query`, `query codex`, `stack`, `stack replay`, `parquet preview`, `duckdb doctor`, `duckdb extension install`, `(conversion actions)` | Tabular conversion, preview, extraction, multi-source stacking, DuckDB-backed SQL query, and Codex SQL drafting | lightweight `csv` / `tsv` / `json` preview and conversion stay on the in-memory PapaParse-backed path; `extract` is best suited to shaping one clean table, `stack` assembles many matching local sources before later work, and `query` is the expressive lane for filtering, projection, and output selection |
 | `md`          | `to-docx`, `to-pdf`, `pdf-profile init`, `pdf-profile codex`, `pdf-template init`, `pdf-template codex`, `pdf-project codex`, `frontmatter-to-json`           | Markdown conversion, PDF profile/template/project generation, and metadata extraction                           | `to-docx` requires Pandoc. See [WeasyPrint compatibility](docs/guides/markdown-pdf-usage.md#weasyprint-compatibility) for PDF rendering requirements. |
@@ -106,9 +106,7 @@ helpers remain available as direct CLI flows. Interactive mode also provides
 `md -> to-pdf` for guided rendering and `md -> pdf-recipes` for durable recipe
 authoring with an optional render handoff.
 
-The default doctor view is a compact workflow summary with detected actions.
-Use `--details` for complete human-readable evidence and `--json` for
-automation or machine-readable checks.
+The default Doctor view summarizes workflow readiness and configuration health. Use `--details` for discovery order, selected files and dependency evidence. General `doctor --json` includes a `configuration` object and keeps its existing exit behavior.
 
 Video frames availability requires both FFmpeg and FFprobe. Doctor separately reports advertised PNG, JPG, still-WebP, and WebP lossless support; unknown assessments remain visible. These checks inspect encoder information without reading media or generating images. Successful export still depends on the source.
 
@@ -139,6 +137,20 @@ Machine-readable evidence:
 ```bash
 cdx-chores doctor --json
 ```
+
+Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Put global options before `doctor`. The report covers all configured sections in one invocation.
+
+```bash
+cdx-chores doctor config
+cdx-chores doctor config --json
+cdx-chores doctor config --help
+cdx-chores --config ./alternative.toml doctor config
+cdx-chores --no-config doctor config
+```
+
+The dedicated report exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the session's startup settings and returns to the menu.
+
+Startup applies the [color preference](docs/guides/cli-output-and-color.md) and validates relevant sections. Codex Helper and benchmark preferences are available for inspection. Continue using explicit command flags to control those workflows until execution integration is complete.
 
 Focused terminal theme inspection:
 

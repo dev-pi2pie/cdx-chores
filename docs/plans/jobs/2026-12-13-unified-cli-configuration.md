@@ -66,3 +66,17 @@ The CLI accepts the updated flag values. File discovery and resolution remain in
 The managed run started at `e23ab144` passed 2,837 application cases. Review of `7e97a1f0..e23ab144` identified flag-shaped values consumed as global selectors after a subcommand and a lost cancellation status during palette preparation. The [argument scanner](../../../src/cli/program/argv.ts) now respects ancestor options. Version and diagnostic styling preserve exit 130 on cancellation. Regression checks cover Dark fallback and distinguish top-level Doctor from DuckDB Doctor.
 
 At `e342c944`, 2,830 unit cases, 25 focused application cases and recurring checks passed. The packaged Node.js CLI exercised all three file modes, user and project theme precedence, automatic fallback, recovery, selector conflicts, non-TTY startup and masking of external paths with `--absolute`. Re-review of `7e97a1f0..e342c944` found no outstanding issues. Helper and benchmark execution still await integration.
+
+## Phase 5. Doctor configuration inspection
+
+[`doctor config`](../../../README.md#doctor) reports [effective settings and their sources](../../../src/cli/doctor/configuration/report.ts), benchmark counts and corrective actions without running dependency checks. [General Doctor](../../../src/cli/actions/doctor.ts) includes configuration health alongside its existing checks. [Interactive Configuration](../../../src/cli/interactive/index.ts) reads the startup snapshot and returns to the menu.
+
+Review of `74228ded..43eda23f` found that Commander could dispatch a misplaced `config` after `--` and that a format conflict left one selection without a validation status. The [argument scanner](../../../src/cli/program/argv.ts) now rejects misplaced targets before discovery. When two selections refer to the same file with different formats, Doctor marks both invalid and reports one issue with one action.
+
+The first application run overlapped edits and failed against inconsistent source files. At `983c8c04`, the full rerun passed 2,843 application cases. All 2,832 unit cases and recurring checks passed. The unrestricted type check still reports the six baseline playground errors. Re-review of `74228ded..983c8c04` and the combined range `a0bd1341..983c8c04` found no outstanding issues.
+
+Packaged Node.js checks covered all three file modes, text and JSON, package version, masked paths, terminal controls, workload counts and exit codes. General Doctor retained its usual exit status and JSON fields with an invalid configuration. [Report tests](../../../test/doctor/actions/configuration.unit.test.ts) verified root labels and aliases with simulated Linux and Windows inputs.
+
+### Handoff to workflow integration
+
+Startup applies the theme and checks relevant sections. Doctor can inspect helper and benchmark settings. Execution still uses command flags and existing defaults until [helper integration](../plan-2026-12-13-unified-cli-configuration.md#phase-6-interactive-and-direct-codex-helpers) and [benchmark integration](../plan-2026-12-13-unified-cli-configuration.md#phase-7-codex-benchmark-integration) are complete.

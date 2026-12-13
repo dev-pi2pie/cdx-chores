@@ -79,13 +79,13 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 ## Phase 5. Doctor configuration inspection
 
-- [ ] Add [`doctor config`](../researches/research-2026-12-13-unified-cli-configuration.md#doctor-configuration-inspection) with only `--json` and `--help` as local options. Reject positional targets and misplaced options. Serve help without discovery.
-- [ ] Report the package version, applicable platform roots, selected sources, effective settings, workload estimates and corrective actions. Distinguish [overall health and section validity](../researches/research-2026-12-13-unified-cli-configuration.md#separate-overall-health-from-section-validity). Count each issue once.
-- [ ] Extend general Doctor summary, details and JSON while preserving existing fields and exit behavior. Add an Interactive Configuration view that reads the startup snapshot and returns to the menu.
-- [ ] Compare text and JSON locations with the shared lookup for option errors and both sites of a definition conflict. Show decoding failures without invented positions. Verify one JSON document on stdout with `--json` and exit 0 for healthy configuration or 2 for errors.
-- [ ] Check [Doctor text and JSON](../researches/research-2026-12-13-unified-cli-configuration.md#explain-discovery-and-effective-settings) with representative Unix and Windows inputs. Show only applicable root labels and aliases, report XDG availability on both platforms and keep paths masked even with `--absolute`.
-- [ ] Omit raw tokens and exception text. Verify that text and JSON output escape terminal controls in keys, identifiers and aliased paths without changing decoded JSON values.
-- [ ] Confirm that neither `doctor config` nor the Interactive Configuration view writes files, runs dependency checks or workflows, starts Codex or contacts providers. Preserve the existing dependency checks in general Doctor.
+- [x] Add [`doctor config`](../researches/research-2026-12-13-unified-cli-configuration.md#doctor-configuration-inspection) with only `--json` and `--help` as local options. Reject positional targets and misplaced options. Serve help without discovery.
+- [x] Report the package version, applicable platform roots, selected sources, effective settings, workload estimates and corrective actions. Distinguish [overall health and section validity](../researches/research-2026-12-13-unified-cli-configuration.md#separate-overall-health-from-section-validity). Count each issue once.
+- [x] Extend general Doctor summary, details and JSON while preserving existing fields and exit behavior. Add an Interactive Configuration view that reads the startup snapshot and returns to the menu.
+- [x] Compare text and JSON locations with the shared lookup for option errors and both sites of a definition conflict. Show decoding failures without invented positions. Verify one JSON document on stdout with `--json` and exit 0 for healthy configuration or 2 for errors.
+- [x] Check [Doctor text and JSON](../researches/research-2026-12-13-unified-cli-configuration.md#explain-discovery-and-effective-settings) with representative Unix and Windows inputs. Show only applicable root labels and aliases, report XDG availability on both platforms and keep paths masked even with `--absolute`.
+- [x] Omit raw tokens and exception text. Verify that text and JSON output escape terminal controls in keys, identifiers and aliased paths without changing decoded JSON values.
+- [x] Confirm that neither `doctor config` nor the Interactive Configuration view writes files, runs dependency checks or workflows, starts Codex or contacts providers. Preserve the existing dependency checks in general Doctor.
 
 ## Phase 6. Interactive and direct Codex Helpers
 
