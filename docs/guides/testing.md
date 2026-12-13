@@ -168,6 +168,20 @@ node scripts/spikes/structured-data-limits.mjs --keep-results
 
 The spike builds its own private parser bundle and prints a JSON report. Each run owns a unique directory under `examples/playground/.tmp-smoke/structured-data-limits/`. By default it removes the bundle and run directory on success, failure or cancellation. On success, `--keep-results` saves only `summary.json` and reports its location on stderr. If ownership changes, cleanup stops for inspection. See the [measurements and limits](../plans/jobs/2026-12-13-internal-structured-data-parsing.md#resource-measurements).
 
+### Configuration loader resource checks
+
+Run the [configuration spike](../../scripts/spikes/cli-configuration-limits.mjs) from the repository root with Node.js, Bun and Git on `PATH`. It checks the loader's 1 MiB limit on disk. The [parser spike](#structured-data-resource-checks) measures parsing in memory. Neither runs in the managed suites or CI.
+
+```sh
+node scripts/spikes/cli-configuration-limits.mjs --help
+node scripts/spikes/cli-configuration-limits.mjs
+node scripts/spikes/cli-configuration-limits.mjs --keep-results
+```
+
+The spike builds the private loader in memory and writes one padded JSON file at a time. The report on stdout lists the total bytes, BOM presence and outcome. Only inputs one byte over the limit should report `bytes`. The [job record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks the results.
+
+Each invocation uses a unique directory under `examples/playground/.tmp-smoke/cli-configuration-limits/`. The spike cleans up on success, failure and cancellation. If ownership is uncertain, it stops and reports the directory for inspection. On success, `--keep-results` saves only `summary.json` and prints its path to stderr.
+
 ### DuckDB fixtures and regressions
 
 Routine DuckDB fixtures use the installed Node API engine's default storage. The playground generator retains its `seed`, `clean` and `reset` commands. Product tests use their existing seeders and `withTempFixtureDir`, which removes temporary files after database resources close. One older-format smoke case uses a DuckDB 2 writer with `STORAGE_VERSION 'v1.5.6'` to check read-only attachment, schema/rows and unchanged bytes. Routine tests require no old engine or preserved database binary.

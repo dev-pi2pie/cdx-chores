@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 export function runChild(
   executable,
   args,
-  { signal, cwd, input, timeout = 30000, capture = false },
+  { signal, cwd, input, timeout = 30000, capture = false, maxOutputBytes = 16384 },
 ) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -38,8 +38,8 @@ export function runChild(
     });
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk) => {
-      if (Buffer.byteLength(output) + Buffer.byteLength(chunk) > 16384)
-        return stop(Error("Sample output exceeded 16 KiB"));
+      if (Buffer.byteLength(output) + Buffer.byteLength(chunk) > maxOutputBytes)
+        return stop(Error("Child output exceeded " + maxOutputBytes + " bytes"));
       output += chunk;
     });
     child.on("error", (error) => {

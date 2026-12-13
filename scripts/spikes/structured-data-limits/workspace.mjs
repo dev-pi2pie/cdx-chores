@@ -16,7 +16,7 @@ import { runChild } from "./process.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
 
-function checkDirectory(path, owner) {
+export function checkDirectory(path, owner) {
   const current = lstatSync(path);
   if (
     !current.isDirectory() ||
@@ -27,9 +27,10 @@ function checkDirectory(path, owner) {
     throw Error("Workspace ownership changed. Inspect " + relative(root, path));
 }
 
-async function createRun(signal) {
+export async function createRun(signal, name = "structured-data-limits") {
+  if (!/^[a-z0-9-]+$/.test(name)) throw Error("Invalid spike directory name");
   let parent = root;
-  for (const part of ["examples", "playground", ".tmp-smoke", "structured-data-limits"]) {
+  for (const part of ["examples", "playground", ".tmp-smoke", name]) {
     parent = join(parent, part);
     mkdirSync(parent, { recursive: true });
     if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
