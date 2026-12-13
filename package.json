@@ -1,6 +1,6 @@
 {
   "name": "cdx-chores",
-  "version": "0.2.3-canary.3",
+  "version": "0.2.3-canary.4",
   "keywords": [
     "automation",
     "cli",
@@ -56,7 +56,7 @@
     "@inquirer/figures": "3.0.0",
     "@inquirer/prompts": "9.0.0",
     "@inquirer/search": "5.0.0",
-    "@openai/codex-sdk": "^0.177.3",
+    "@openai/codex-sdk": "^0.177.4",
     "@shikijs/transformers": "^4.6.1",
     "commander": "^15.1.0",
     "dingbat-to-unicode": "1.0.2",
