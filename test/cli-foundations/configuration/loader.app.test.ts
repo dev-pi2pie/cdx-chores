@@ -1,0 +1,147 @@
+import { expect, test } from "bun:test";
+import { link, mkdir, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { loadConfiguration } from "../../../src/cli/configuration/loader";
+import { startFixtureProcess } from "../../../scripts/testing/fixtures/fixture-process";
+import { withTempFixtureDir } from "../../helpers/cli-test-utils";
+
+async function fixture(cwd: string) {
+  const user = join(cwd, "user");
+  await mkdir(user);
+  return { cwd, env: { XDG_CONFIG_HOME: user, HOME: cwd }, mode: "automatic" } as const;
+}
+
+test("a failed winner never falls back or suppresses inspection of the other file", () =>
+  withTempFixtureDir("config", async (cwd) => {
+    const input = await fixture(cwd);
+    await writeFile(join(input.env.XDG_CONFIG_HOME, "cdx-chores.jsonc"), '{"interactive":{},}');
+    await writeFile(join(cwd, "cdx-chores.json"), "{}");
+    await writeFile(join(cwd, "cdx-chores.toml"), "x=1\nx=2");
+    const load = await loadConfiguration(input, { inspectShadowed: true });
+    expect(load.discovery.sources[1]?.shadowed[0]?.format).toBe("json");
+    expect(load.files).toMatchObject([
+      { source: "user", result: { ok: true } },
+      { source: "project", result: { ok: false, diagnostic: { code: "duplicate" } } },
+    ]);
+    const blocked = await loadConfiguration(input, {
+      probe: async (f) => (f.startsWith(input.env.XDG_CONFIG_HOME) ? "inaccessible" : "present"),
+    });
+    expect(blocked.files).toContainEqual({
+      source: "user",
+      alias: "$XDG_CONFIG_HOME/cdx-chores/cdx-chores.toml",
+      failure: { code: "inspection" },
+    });
+    expect(blocked.files).toHaveLength(2);
+  }));
+
+test("same-file selections are processed once using open file identities", () =>
+  withTempFixtureDir("config", async (cwd) => {
+    const input = await fixture(cwd);
+    const project = join(cwd, "cdx-chores.json");
+    await writeFile(project, "{}");
+    const identical = await loadConfiguration({ ...input, env: { XDG_CONFIG_HOME: cwd } });
+    expect(identical.files).toMatchObject([{ source: "project", result: { ok: true } }]);
+    await link(project, join(input.env.XDG_CONFIG_HOME, "cdx-chores.json"));
+    const hard = await loadConfiguration(input);
+    expect(hard.files).toHaveLength(1);
+    expect(hard.discovery.sources.map((s) => s.state)).toEqual(["shared", "selected"]);
+    if (process.platform === "win32") return;
+    const linked = join(cwd, "linked");
+    await mkdir(linked);
+    await symlink(project, join(linked, "cdx-chores.json"));
+    const same = await loadConfiguration({ ...input, env: { XDG_CONFIG_HOME: linked } });
+    expect(same.files).toHaveLength(1);
+    expect(same.files[0]?.source).toBe("project");
+    await symlink(project, join(input.env.XDG_CONFIG_HOME, "cdx-chores.toml"));
+    const conflict = await loadConfiguration(input);
+    expect(conflict.files).toMatchObject([
+      { source: "project", failure: { code: "format-conflict", other: { format: "toml" } } },
+    ]);
+    expect(conflict.files).toHaveLength(1);
+    expect(JSON.stringify(conflict)).not.toContain(cwd);
+  }));
+
+test("explicit files enforce byte limits including BOM before decoding", () =>
+  withTempFixtureDir("config", async (cwd) => {
+    const input = { ...(await fixture(cwd)), mode: "explicit", path: "alternative.json" } as const;
+    async function read(bytes: Uint8Array) {
+      await writeFile(join(cwd, input.path), bytes);
+      return (await loadConfiguration(input, { byteLimit: 5 })).files[0];
+    }
+    expect(await read(Buffer.from("\ufeff{}"))).toMatchObject({ text: "{}", result: { ok: true } });
+    expect(await read(Buffer.from([0xff, 1, 2, 3, 4, 5]))).toMatchObject({
+      failure: { code: "bytes", maximum: 5 },
+    });
+    expect(await read(Buffer.from([0xff]))).toMatchObject({ failure: { code: "invalid-utf8" } });
+    for (const [path, code] of [
+      ["missing.toml", "unavailable"],
+      ["file.ini", "unsupported-format"],
+    ] as const) {
+      expect((await loadConfiguration({ ...input, path })).files[0]).toMatchObject({
+        failure: { code },
+      });
+    }
+  }));
+
+test(
+  "selected directories and dangling links block a lower-ranked file",
+  () =>
+    withTempFixtureDir("config", async (cwd) => {
+      const input = await fixture(cwd);
+      await writeFile(join(cwd, "cdx-chores.json"), "{}");
+      await mkdir(join(cwd, "cdx-chores.jsonc"));
+      expect((await loadConfiguration(input)).files[0]).toMatchObject({
+        failure: { code: "not-regular" },
+      });
+      if (process.platform !== "win32") {
+        await symlink("absent", join(cwd, "cdx-chores.toml"));
+        expect((await loadConfiguration(input)).files[0]).toMatchObject({
+          failure: { code: "unavailable" },
+        });
+      }
+    }),
+  5000,
+);
+
+test.skipIf(process.platform === "win32" || !Bun.which("mkfifo"))(
+  "Node rejects a named pipe without a writer before reading",
+  async () => {
+    let stopped = true;
+    await withTempFixtureDir(
+      "config-pipe",
+      async (cwd) => {
+        const file = join(cwd, "cdx-chores.toml");
+        expect(Bun.spawnSync(["mkfifo", file], { timeout: 2000 }).exitCode).toBe(0);
+        await writeFile(join(cwd, "cdx-chores.json"), "{}");
+        const bundle = join(cwd, "loader.mjs");
+        const build = await Bun.build({
+          entrypoints: [join(import.meta.dir, "../../../src/cli/configuration/loader.ts")],
+          target: "node",
+        });
+        expect(build.success).toBe(true);
+        await Bun.write(bundle, build.outputs[0]!);
+        const child = startFixtureProcess({
+          executable: "node",
+          args: [
+            "--input-type=module",
+            "-e",
+            'import {loadConfiguration} from "./loader.mjs"; const r=await loadConfiguration({mode:"automatic",cwd:process.cwd(),env:{XDG_CONFIG_HOME:process.cwd()+"/missing"}});console.log(r.files[0].failure.code);',
+          ],
+          cwd,
+          env: { PATH: process.env.PATH },
+          timeoutMs: 3000,
+          graceMs: 500,
+          cleanupMs: 3000,
+          maxOutputBytes: 2048,
+        });
+        stopped = false;
+        const result = await child.completion;
+        stopped = result.stopped;
+        expect(result.ok, result.stderr).toBe(true);
+        expect(result.stdout.trim()).toBe("not-regular");
+      },
+      () => stopped,
+    );
+  },
+  10000,
+);
