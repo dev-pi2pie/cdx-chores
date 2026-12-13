@@ -1,7 +1,7 @@
 ---
 title: "Internal structured data parsing"
 created-date: 2026-12-13
-status: draft
+status: active
 agent: codex
 ---
 
@@ -28,7 +28,7 @@ Implement structured parsing first. Keep the [unified CLI plan](plan-2026-12-13-
 
 ## Verification and job record
 
-When implementation begins, mark this plan `active` and create one `docs/plans/jobs/YYYY-MM-DD-internal-structured-data-parsing.md` with the actual UTC start date and `in-progress` status. Link the record, plan and parsing research in both directions. Use the same record through all seven phases.
+Use the [implementation record](jobs/2026-12-13-internal-structured-data-parsing.md) for all seven phases.
 
 For each phase, run focused tests and the [affected managed suites](../guides/testing.md#focused-local-testing). Commit verified changes in meaningful groups. Record the tested revision, checks, results, decisions and exact reviewed `base..tip` range using eight-character commit IDs. Assess findings, fix confirmed issues, rerun affected checks and review the widened range before checking off the work. Identify later evidence-only updates separately.
 
