@@ -44,3 +44,17 @@ At `f37506f1`, the [loader spike](../../guides/testing.md#configuration-loader-r
 | 1,048,577 | Rejected before decoding | Rejected before decoding |
 
 Default runs, simulated cancellation and a failed summary write left no run artifacts. A replaced fixture stopped cleanup and reported its relative path. `--keep-results` saved only `summary.json` and printed its path to stderr. Verification removed its own retained report and replacement fixture. Help, invalid arguments and a smoke check of shared parser workspace cleanup also passed.
+
+## Phase 3. Preference resolution and validation
+
+The [validator](../../../src/cli/configuration/validation.ts) collects issues from each selected file and maps diagnostic positions on demand. The [resolver](../../../src/cli/configuration/resolution.ts) applies precedence, preserves sources and distinguishes invalid sections from blocked ones. It replaces benchmark comparisons as a unit and [checks workload counts](../../../src/cli/configuration/workload.ts) without generating pairs or trials.
+
+Review of `40b99e81..39cb75c1` found that hiding an unconfigured benchmark from Doctor also removed the default counts needed for execution. Reusing a caller's CLI list could also change the snapshot after counting. The resolver now keeps counts for every valid benchmark and copies CLI inputs. A default comparison schedules one warm-up and three measured trials.
+
+The application run started at `39cb75c1` had one failure in the [stalled peer shutdown fixture](../../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts). The case passed in isolation. At `26dec831`, the full application rerun passed all 2,834 cases. All 2,828 unit cases and recurring checks passed. The unrestricted type check still reports the six baseline playground errors.
+
+Node.js checks of the private loader and resolver covered all three formats and file modes, source attribution, changes after startup and snapshot isolation. Re-review of `40b99e81..26dec831` and the combined range `a0bd1341..26dec831` found no outstanding issues.
+
+### Handoff to CLI startup
+
+The CLI accepts the updated flag values. File discovery and resolution remain internal. [CLI startup](../plan-2026-12-13-unified-cli-configuration.md#phase-4-cli-startup-and-global-options) will supply explicit CLI preferences, load the selected files and share the resulting snapshot. Doctor and workflow integration remain open.
