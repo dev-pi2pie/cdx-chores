@@ -27,7 +27,7 @@ test.each([
   "SDK retention preserves helper outcome when $scenario occurs",
   async ({ scenario, result, cancelled }) => {
     const keep = scenario === "default-keep";
-    const trackGroup = !keep && !cancelled && process.platform !== "win32";
+    const trackGroup = process.platform !== "win32";
     let stopped = true;
     const exercise = async ({ start, home, options }: RunnerFixture) => {
       const { cwd, env } = options;
@@ -61,6 +61,7 @@ test.each([
           // Observe the explicit SDK override even though the environment selects a different path.
           FIXTURE_SECOND_HOME: trackGroup ? home : undefined,
           FIXTURE_SECOND_EXECUTABLE: trackGroup ? executable : undefined,
+          FIXTURE_ALLOW_NO_APP_SERVER: keep || cancelled ? "1" : undefined,
           CDX_RETENTION_EVENTS: events,
           CDX_RETENTION_CANCEL: cancelled ? "1" : "0",
           FIXTURE_ESCALATION: closeFailure ? "fail-term" : undefined,
@@ -93,6 +94,7 @@ test.each([
               ],
       );
       expect(timeline.every((entry) => entry.home === home && entry.cwd === cwd)).toBe(true);
+      if (trackGroup && (keep || cancelled)) expect(await readSpawnedLeader(home)).toBeUndefined();
       if (keep) {
         expect(processResult.stderr).toBe("");
         return;

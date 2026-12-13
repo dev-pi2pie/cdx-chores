@@ -33,11 +33,19 @@ if (process.env.FIXTURE_RECORD_APP_SERVER === "1") {
   // Bun's named spawn import sees the patch when the built-in is loaded through require.
   const childProcess = createRequire(import.meta.url)("node:child_process");
   const spawn = childProcess.spawn;
+  // A normal exit without a spawn must be distinguishable from missing evidence.
+  const recordNoSpawn = () => {
+    writeFileSync(join(process.env.CODEX_HOME, "app-server-spawn"), "not-started\n", {
+      flag: "wx",
+    });
+  };
+  if (process.env.FIXTURE_ALLOW_NO_APP_SERVER === "1") process.once("exit", recordNoSpawn);
   childProcess.spawn = (executable, args, options) => {
     const owner = servers.find(
       (server) => executable === server.executable || executable === server.executable?.trim(),
     );
     if (!owner || args?.[0] !== "app-server") return spawn(executable, args, options);
+    process.off("exit", recordNoSpawn);
     const receipt = join(owner.home, "app-server-spawn");
     writeFileSync(receipt, "starting", { flag: "wx" });
     const child = spawn(executable, args, options);
