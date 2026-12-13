@@ -41,10 +41,10 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 2. Strict JSON and JSONC
 
-- [ ] Use one structural reader with [explicit format rules](../researches/research-2026-12-13-internal-structured-data-parsing.md#strict-json-and-jsonc). Accept any valid root value, consume the entire document and reject malformed strings, numbers and separators.
-- [ ] Detect duplicate decoded names within each object before assignment. Test escaped equivalents, identical names in sibling objects, repeated array values and both key spans.
-- [ ] Preserve exact integers and tagged floats. Exercise unsafe integers, rounded fractions and extreme exponents. Keep objects containing `kind` and `raw` distinguishable from tagged values.
-- [ ] Run paired inputs through both modes. Only JSONC accepts comments and a single trailing comma in a nonempty container. Check comment markers inside strings, lone CR after `//`, unterminated comments and tokens split by comments.
+- [x] Use one structural reader with [explicit format rules](../researches/research-2026-12-13-internal-structured-data-parsing.md#strict-json-and-jsonc). Accept any valid root value, consume the entire document and reject malformed strings, numbers and separators.
+- [x] Detect duplicate decoded names within each object before assignment. Test escaped equivalents, identical names in sibling objects, repeated array values and both key spans.
+- [x] Preserve exact integers and tagged floats. Exercise unsafe integers, rounded fractions and extreme exponents. Keep objects containing `kind` and `raw` distinguishable from tagged values.
+- [x] Run paired inputs through both modes. Only JSONC accepts comments and a single trailing comma in a nonempty container. Check comment markers inside strings, lone CR after `//`, unterminated comments and tokens split by comments.
 
 ## Phase 3. TOML keys, strings and scalar values
 

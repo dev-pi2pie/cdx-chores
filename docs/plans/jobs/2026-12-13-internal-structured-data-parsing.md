@@ -24,3 +24,11 @@ Established the private types, byte decoder, position lookup, origin tree and pr
 Verified `3d1e53fc` with 8 focused and 2,770 managed unit cases. The Node.js check exercised BOM removal, malformed bytes and UTF-16 positions.
 
 Review of `63e4b59f..55245a0b` identified that array positions and object keys could diverge from their origins. Deriving append indices and requiring string member keys fixed both cases. Re-review of `63e4b59f..3d1e53fc` found no outstanding issues.
+
+## Phase 2. Strict JSON and JSONC
+
+Implemented one iterative JSON and JSONC reader with decoded-key checks, exact integers, tagged floats and source spans. Comments and trailing commas are enabled only in JSONC.
+
+Verified `218c4068` with 15 focused and 2,777 managed unit cases. The Node.js check covered exact numbers, duplicates and format differences. A preliminary pass over all 318 JSON inputs found two intentional duplicate-key rejections among upstream acceptance cases. Formal conformance reporting remains in Phase 6.
+
+Review of `3aa970aa..218c4068` found no actionable issues.
