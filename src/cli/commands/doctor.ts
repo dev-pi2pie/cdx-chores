@@ -28,7 +28,8 @@ export function registerDoctorCommand(
     .description("Inspect configuration sources, preferences and issues without running workflows")
     .helpOption("--help", "Display help for configuration inspection")
     .option("--json", "Output one JSON configuration report")
-    .action((options: { json?: boolean }) => {
+    .action(async (options: { json?: boolean }) => {
+      if (!options.json) await runtime.preparePalette?.(runtime.stdout);
       process.exitCode = showDoctorConfiguration(runtime, options.json);
     });
 }

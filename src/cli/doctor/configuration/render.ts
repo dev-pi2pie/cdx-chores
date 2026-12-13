@@ -56,7 +56,7 @@ export function renderConfigurationHealth(
     for (const { label, path } of failed) line("  " + label + ": " + path + " · failed");
   }
   for (const issue of report.issues) {
-    line("  " + issue.code + " · " + issue.scope + " · " + issue.message);
+    output.diagnostic(issue.code, issue.scope + " · " + issue.message);
     line("    " + issue.action);
   }
 }
@@ -86,7 +86,10 @@ function renderDiscovery(
   }
 }
 
-function renderIssues({ line, heading }: ConfigurationOutput, report: ConfigurationHealth) {
+function renderIssues(
+  { line, heading, diagnostic }: ConfigurationOutput,
+  report: ConfigurationHealth,
+) {
   if (!report.issueCount) return;
   line();
   heading("Issues");
@@ -96,13 +99,13 @@ function renderIssues({ line, heading }: ConfigurationOutput, report: Configurat
       issue.keys &&
       issue.locations?.length === issue.keys.length
     ) {
-      line("  " + issue.code + "    [" + issue.section + "]");
+      diagnostic(issue.code, "[" + issue.section + "]");
       line("  " + issue.source + "    " + issue.path);
       for (const [i, location] of issue.locations.entries()) {
         line("    " + location.line + ":" + location.column + "    " + issue.keys[i]);
       }
     } else {
-      line("  " + issue.code + " · " + issue.source + " · " + issue.message);
+      diagnostic(issue.code, issue.source + " · " + issue.message);
     }
   }
   line();

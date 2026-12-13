@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { stripVTControlCharacters } from "node:util";
+import { getDisplayWidth } from "../../../src/cli/text-display-width";
 import { parseStructuredData } from "../../../src/structured-data";
 import { discover } from "../../../src/cli/configuration/discovery";
 import { renderConfigurationHealth } from "../../../src/cli/doctor/configuration/render";
@@ -71,6 +73,46 @@ test("Doctor reports platform-specific aliases and visible preferences without e
     expect(output).toContain("1m (user)");
     expect(output).toContain("matrix · pairs 4");
     expect(snapshot.sections.interactive.effective?.["codex-timeout"]?.value).toBe(60000);
+  }
+});
+
+test("configuration wraps escaped paths, wide values and sources without dropping content", async () => {
+  const { evidence } = await discover({
+    mode: "explicit",
+    path: "sub/測試-\u001bname.toml",
+    platform: "linux",
+    cwd: "/work",
+    env: {},
+  });
+  const text = '[interactive]\ncodex-model="模型模型-1234567890"';
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      {
+        source: "explicit",
+        alias: evidence.sources[0]!.selected!.alias,
+        text,
+        result: parseStructuredData(text, "toml"),
+      },
+    ],
+  });
+  const render = (columns?: number) => {
+    const { runtime, stdout } = createActionTestRuntime();
+    Object.assign(stdout, { isTTY: true, columns });
+    runtime.configuration = snapshot;
+    showDoctorConfiguration(runtime);
+    return stripVTControlCharacters(stdout.text);
+  };
+  const wide = render();
+  expect(wide).toContain("./sub/測試-\\u001bname.toml");
+  expect(wide).toContain("模型模型-1234567890 (explicit)");
+  const keyLine = wide.split("\n").find((line) => line.includes("codex-model"))!;
+  const fit = getDisplayWidth(keyLine);
+  expect(render(fit)).toContain(keyLine);
+  for (const columns of [fit - 1, 23, 8]) {
+    const narrow = render(columns);
+    expect(narrow.split("\n").every((line) => getDisplayWidth(line) <= columns)).toBe(true);
+    expect(narrow.replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
   }
 });
 
