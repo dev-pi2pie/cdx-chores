@@ -3,6 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli as invoke } from "../../../src/command";
 import * as interactive from "../../../src/cli/interactive";
+import * as actions from "../../../src/cli/actions";
+import * as hints from "../../../src/cli/terminal-theme/ghostty/hint";
 import type { CliRuntime } from "../../../src/cli/types";
 import { createCapturedRuntime, runCli, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
@@ -14,6 +16,7 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       '[cli]\ncolor-theme="light"\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
     );
     const calls: CliRuntime[] = [];
+    const hint = spyOn(hints, "ghosttyLaunchHint").mockReturnValue(undefined);
     const menu = spyOn(interactive, "runInteractiveMode").mockImplementation(async (runtime) => {
       calls.push(runtime);
     });
@@ -34,6 +37,7 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       expect(calls).toHaveLength(3);
       expect(calls[0]!.configuration).toEqual(calls[1]!.configuration);
       expect(calls[0]!.palette).toEqual({ theme: "light", origin: "explicit" });
+      expect(calls[2]!.palette).toEqual({ theme: "dark", origin: "fallback" });
       expect(calls[2]!.configuration?.sections.cli.effective?.["color-theme"]).toEqual({
         value: "auto",
         source: "cli",
@@ -45,6 +49,7 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       });
     } finally {
       menu.mockRestore();
+      hint.mockRestore();
       process.exitCode = exitCode ?? 0;
     }
   }));
@@ -70,6 +75,27 @@ test("invalid automatic files block work before writes while recovery and explic
       expect(runCli(recovery, cwd, env).exitCode).toBe(0);
     }
     expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(true);
+  }));
+
+test("only top-level Doctor can inspect a broken file without being blocked", () =>
+  withTempFixtureDir("config-doctor", async (cwd) => {
+    await writeFile(join(cwd, "broken.json"), "{");
+    const doctor = spyOn(actions, "actionDoctor").mockResolvedValue(undefined);
+    const exitCode = process.exitCode;
+    try {
+      const { runtime, stderr } = createCapturedRuntime({ cwd });
+      const args = ["node", "cdx-chores", "--config", "broken.json"];
+      await invoke([...args, "doctor"], runtime);
+      expect(doctor).toHaveBeenCalledTimes(1);
+      expect(doctor.mock.calls[0]?.[0].configuration?.status).toBe("invalid");
+      expect(stderr.text).toBe("");
+      await invoke([...args, "data", "duckdb", "doctor"], runtime);
+      expect(process.exitCode).toBe(2);
+      expect(stderr.text).toContain("broken.json");
+    } finally {
+      doctor.mockRestore();
+      process.exitCode = exitCode ?? 0;
+    }
   }));
 
 test("the blocking diagnostic selects the relevant issue for an alias and masks external paths", () =>

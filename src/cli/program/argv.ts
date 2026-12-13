@@ -30,6 +30,8 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
   let files: FileMode = { mode: "automatic" };
   let themeError: string | undefined;
   let command = program;
+  // Commander consumes ancestor options before dispatching to the leaf.
+  const options = [...program.options];
 
   const args = argv.slice(2);
   for (let index = 0; index < args.length; index += 1) {
@@ -83,11 +85,9 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       continue;
     }
 
-    const option = command.options.find(
-      (candidate) => candidate.required && (candidate.long === arg || candidate.short === arg),
-    );
+    const option = options.find((candidate) => candidate.long === arg || candidate.short === arg);
     const value = args[index + 1];
-    if (option && value !== undefined) {
+    if (option?.required && value !== undefined) {
       // Bind flag-shaped data to its option before the root parser can consume it.
       if (
         option.long &&
@@ -106,9 +106,13 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
         continue;
       }
     }
-    command =
-      command.commands.find((child) => child.name() === arg || child.aliases().includes(arg)) ??
-      command;
+    const child = command.commands.find(
+      (next) => next.name() === arg || next.aliases().includes(arg),
+    );
+    if (child) {
+      command = child;
+      options.push(...child.options);
+    }
     normalized.push(arg);
   }
 

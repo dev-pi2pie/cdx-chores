@@ -29,6 +29,16 @@ export async function runCli(
   runtime: RunCliOptions = {},
 ): Promise<void> {
   const cliRuntime = createRuntime(runtime);
+  try {
+    await runProgram(argv, cliRuntime, runtime);
+  } catch (error) {
+    const cliError = toCliError(error);
+    cliRuntime.stderr.write(`${cliError.message}\n`);
+    process.exitCode = cliError.exitCode;
+  }
+}
+
+async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCliOptions) {
   const program = new Command().exitOverride();
   const { stdout, stderr } = cliRuntime;
   let collected = false;
@@ -90,18 +100,13 @@ export async function runCli(
     if (opensMenu) await program.parseAsync(["interactive"], { from: "user" });
     else await program.parseAsync(normalized.argv);
   } catch (error) {
-    if (error instanceof CommanderError) {
-      if (error.code === "commander.version") {
-        await preparePalette(stdout);
-        stdout.write(`${getFormattedVersionLabel(cliRuntime)}\n`);
-      } else {
-        await flushDiagnostic();
-        if (error.exitCode) process.exitCode = error.exitCode;
-      }
-      return;
+    if (!(error instanceof CommanderError)) throw error;
+    if (error.code === "commander.version") {
+      await preparePalette(stdout);
+      stdout.write(`${getFormattedVersionLabel(cliRuntime)}\n`);
+    } else {
+      await flushDiagnostic();
+      if (error.exitCode) process.exitCode = error.exitCode;
     }
-    const cliError = toCliError(error);
-    stderr.write(`${cliError.message}\n`);
-    process.exitCode = cliError.exitCode;
   }
 }

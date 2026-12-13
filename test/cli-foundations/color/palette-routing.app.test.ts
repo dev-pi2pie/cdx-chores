@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { runCli as runCliInProcess } from "../../../src/command";
+import { CliError } from "../../../src/cli/errors";
 import * as collector from "../../../src/cli/terminal-theme/collect";
 import {
   createCapturedRuntime,
@@ -64,6 +65,31 @@ test("plain stdout can coexist with a palette-sensitive stderr diagnostic", asyn
     expect(warning.stdout).toContain("Dry run only.");
     expect(warning.stdout).toBe(stripVTControlCharacters(warning.stdout));
   });
+});
+
+test("cancelled palette lookup preserves exit 130 for version and parser diagnostics", async () => {
+  const lookup = spyOn(collector, "collectTerminalTheme").mockRejectedValue(
+    new CliError("Operation cancelled.", { code: "PROCESS_CANCELLED", exitCode: 130 }),
+  );
+  const noColor = process.env.NO_COLOR;
+  const exitCode = process.exitCode;
+  try {
+    delete process.env.NO_COLOR;
+    for (const arg of ["--version", "--invalid"]) {
+      const { runtime, stdout, stderr } = createCapturedRuntime();
+      Object.assign(stdout, { isTTY: true });
+      Object.assign(stderr, { isTTY: true });
+      process.exitCode = 0;
+      await runCliInProcess(["node", "cdx-chores", arg], runtime);
+      expect(process.exitCode).toBe(130);
+      expect(stderr.text).toBe("Operation cancelled.\n");
+    }
+  } finally {
+    lookup.mockRestore();
+    process.exitCode = exitCode ?? 0;
+    if (noColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = noColor;
+  }
 });
 
 test("only an automatic styled version badge needs a reader", async () => {

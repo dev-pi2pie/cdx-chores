@@ -5,6 +5,7 @@ import { normalizeCliArgv } from "../../../src/cli/program/argv";
 function parse(...args: string[]) {
   const program = new Command();
   program.command("rename").command("file").option("-p, --prefix <prefix>");
+  program.command("data").command("query").option("-o, --output <path>").command("codex");
   return normalizeCliArgv(["node", "cdx-chores", ...args], program);
 }
 
@@ -22,6 +23,9 @@ test("global file selectors reject missing paths, repetition and conflicts in ei
 
 test("local option values and the positional tail cannot change file mode", () => {
   for (const value of ["--config", "--config=private.toml", "--no-config"]) {
+    const nested = parse("data", "query", "codex", "--output", value, "--print-sql");
+    expect(nested.files).toEqual({ mode: "automatic" });
+    expect(nested.argv.slice(-2)).toEqual(["--output=" + value, "--print-sql"]);
     const result = parse(
       "--config",
       "named.toml",
