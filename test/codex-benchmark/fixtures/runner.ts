@@ -153,6 +153,7 @@ type CliBenchmarkOptions = Pick<BenchmarkOptions, "cwd" | "env"> & { runs?: numb
 const fixtureKeys = new Set([
   "PATH",
   "HOME",
+  "USERPROFILE",
   "CODEX_HOME",
   "CDX_CHORES_CODEX_PATH",
   "NO_COLOR",
@@ -167,6 +168,7 @@ function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEn
   const executable = join(cwd, "codex-fixture.mjs");
   if (
     env?.HOME !== cwd ||
+    (env.USERPROFILE !== undefined && env.USERPROFILE !== cwd) ||
     env.CODEX_HOME !== home ||
     env.CDX_CHORES_CODEX_PATH !== executable ||
     Object.keys(env).some((key) => !fixtureKeys.has(key)) ||
