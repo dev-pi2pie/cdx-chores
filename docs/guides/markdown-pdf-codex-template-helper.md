@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Template Helper"
 created-date: 2026-06-25
-modified-date: 2026-12-06
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -32,9 +32,11 @@ Common options:
 - `--codex-report-output <path>`: explicit diagnostic report JSON path.
 - `--overwrite`: allow selected generated artifacts to be replaced.
 - `--codex-timeout <duration>`: command-local deadline for each Codex template request attempt.
-- `--codex-model <model>`: override the inherited Codex model.
-- `--codex-provider <provider-id>`: override the inherited Codex provider.
-- `--codex-reasoning-effort <effort>`: requested effort; defaults to `low`.
+- `--codex-model <model>` selects the model for this invocation.
+- `--codex-provider <provider-id>` selects the provider for this invocation.
+- `--codex-reasoning-effort <effort>` selects the requested effort.
+
+Explicit flags override `[md.pdf-template.codex]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 The initial request and any application-repair request use the same execution selection. Settings are not saved in generated artifacts and do not enable an additional Codex path. See [Codex Execution Configuration](codex-execution-configuration.md) for accepted efforts, inheritance, and failure behavior.
 

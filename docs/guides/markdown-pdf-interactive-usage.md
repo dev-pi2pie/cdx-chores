@@ -1,7 +1,7 @@
 ---
 title: "Interactive Markdown PDF Usage"
 created-date: 2026-07-22
-modified-date: 2026-12-06
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -30,7 +30,7 @@ To select execution settings for Codex-backed preparation in the session:
 cdx-chores interactive --codex-reasoning-effort medium
 ```
 
-The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. Omitted model/provider inherit Codex configuration; omitted effort requests `low`. One session selection applies to Profile, Template, Project, repair, and regeneration requests. Existing consent still controls whether Codex runs. Execution settings are not stored in recipes or recovery artifacts; rendering or saving prepared outputs needs no new Codex request. See [Codex Execution Configuration](codex-execution-configuration.md).
+The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. When neither flags nor file settings specify them, model and provider inherit from Codex and reasoning effort defaults to `low`. One session selection applies to Profile, Template, Project, repair, and regeneration requests. Existing consent still controls whether Codex runs. Execution settings are not stored in recipes or recovery artifacts; rendering or saving prepared outputs needs no new Codex request. See [Codex Execution Configuration](codex-execution-configuration.md).
 
 To use a longer per-attempt deadline for Codex-backed work throughout this Interactive session, pass the option to the `interactive` command.
 
@@ -46,7 +46,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
+The root-level form is rejected. Without a flag or `[interactive]` file setting, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
 
 Choose `md`, then choose `to-pdf` or `pdf-recipes`.
 

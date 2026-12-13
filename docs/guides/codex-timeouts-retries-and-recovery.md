@@ -54,7 +54,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and does not prompt for timeout configuration.
+The root-level form is rejected. Without a flag or `[interactive]` file setting, Interactive mode uses the 30-second default and does not prompt for timeout configuration.
 
 ## Duration Syntax
 
@@ -102,6 +102,7 @@ The image timeout resolves in this order:
 --codex-images-timeout
   -> --codex-images-timeout-ms
   -> --codex-timeout
+  -> codex-timeout in the applicable file section
   -> 30-second default
 ```
 
@@ -111,6 +112,7 @@ The document timeout uses the equivalent document options:
 --codex-docs-timeout
   -> --codex-docs-timeout-ms
   -> --codex-timeout
+  -> codex-timeout in the applicable file section
   -> 30-second default
 ```
 

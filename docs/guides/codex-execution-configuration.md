@@ -8,9 +8,9 @@ agent: codex
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-The Codex helper commands in the table below accept these execution options. The benchmark also accepts them with the differences described under Command Scope.
+Helper commands take settings from flags and files. The benchmark currently uses flags and its own defaults for execution, even when `doctor config` shows `[codex-bench]` preferences.
 
-| Option                              | When omitted                          | When supplied                          |
+| Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
 | `--codex-model <model>`             | Inherit model selection from Codex    | Request the supplied model ID          |
 | `--codex-provider <provider-id>`    | Inherit provider selection from Codex | Request the supplied provider ID       |
@@ -24,6 +24,24 @@ The helper default `low` overrides an inherited reasoning value; it is not a cap
 Model and provider IDs are case-sensitive. The CLI trims surrounding whitespace and rejects empty IDs. On helper commands, each option may appear only once. For benchmark repetition rules, see [Command Scope](#command-scope). The CLI rejects invalid explicit values before running the command.
 
 Speed selects the requested service tier. Use `standard` to override an inherited Fast or Ultrafast setting. Tier availability depends on the model, provider, and account or workspace. Reasoning effort is configured independently.
+
+## Helper file settings
+
+Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` before the command to load only that file, or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
+
+Both `cdx-chores` and `cdx-chores interactive` use `[interactive]` for all helper selections in that session. Direct helpers use their command path with dots between words. For example, `rename batch` and `batch-rename` both use `[rename.batch]`. Settings never enable assistance or grant consent.
+
+```toml
+[interactive]
+codex-timeout = "60s"
+session-retention = "archive"
+
+[rename.batch]
+codex-timeout = "2m"
+session-retention = "keep"
+```
+
+**Inspect unfamiliar projects before sending a request.** A project file can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
 
 ## Command Scope
 
@@ -67,9 +85,11 @@ cdx-chores interactive --codex-model model-a \
   --codex-provider company-proxy --codex-reasoning-effort medium
 ```
 
-Existing consent prompts still control whether Codex runs. A new session resolves its own settings; starting Interactive mode without a command uses the defaults. Selections are not saved in generated profiles, templates, data plans, or recovery artifacts. Writing an already prepared result does not require a new Codex request merely because execution options are present.
+Existing consent prompts still control whether Codex runs. A new session reads its own startup settings. Selections are not saved in generated profiles, templates, data plans, or recovery artifacts. Writing an already prepared result does not require a new Codex request merely because execution options are present.
 
 ## Retain Codex Sessions
+
+When you select a Codex Helper, Interactive shows the mode and its source on stderr before separate request consent or execution. For example, `Codex session retention: archive (project)` shortens to `Retention: archive (project)` in a narrow terminal. Retries do not repeat the line. Direct helper commands keep their existing output.
 
 Use `--session-retention keep|archive|delete` after an adopted command, including the explicit `interactive` command. The default, `keep`, leaves its sessions in active history. `archive` moves them out of active history and keeps their rollouts. `delete` permanently removes the sessions and any descendant threads. The policy applies to threads created by the command. One-shot helpers release a thread after capturing its result, and multi-turn helpers release it after its final use, including retries, repairs, and regeneration. Benchmark warm-ups and measured trials follow the same policy after the completed turn's rollout readback or its deadline.
 
@@ -171,4 +191,4 @@ JSON uses `schemaVersion: 1` and curated fields for context, configured selectio
 
 ## Related Research
 
-- [Proposed file preferences for helpers and benchmarks](../researches/research-2026-12-13-unified-cli-configuration.md#keep-helper-and-benchmark-settings-independent)
+- [File preferences for helpers and benchmarks](../researches/research-2026-12-13-unified-cli-configuration.md#keep-helper-and-benchmark-settings-independent)

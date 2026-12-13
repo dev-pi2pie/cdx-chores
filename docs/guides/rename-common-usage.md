@@ -1,7 +1,7 @@
 ---
 title: "Rename Common Usage"
 created-date: 2026-02-27
-modified-date: 2026-09-05
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -295,7 +295,7 @@ cdx-chores rename batch ./docs --codex-docs --dry-run
 cdx-chores rename batch ./images --codex-images --dry-run
 ```
 
-`rename file`, `rename batch`, and `batch-rename` also accept `--codex-model <model>`, `--codex-provider <provider-id>`, and `--codex-reasoning-effort <effort>`. One selection applies to both enabled analyzers, including their batches and retries. Omitted model/provider inherit Codex configuration; omitted effort requests `low`. These options do not enable analyzers by themselves.
+`rename file`, `rename batch`, and `batch-rename` also accept `--codex-model <model>`, `--codex-provider <provider-id>`, and `--codex-reasoning-effort <effort>`. One selection applies to both enabled analyzers, including their batches and retries. When neither flags nor file settings specify them, model and provider inherit from Codex and reasoning effort defaults to `low`. These options do not enable analyzers by themselves.
 
 ```bash
 cdx-chores rename batch ./mixed-folder --codex \

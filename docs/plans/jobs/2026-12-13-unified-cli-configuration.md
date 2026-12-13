@@ -79,4 +79,12 @@ Packaged Node.js checks covered all three file modes, text and JSON, package ver
 
 ### Handoff to workflow integration
 
-Startup applies the theme and checks relevant sections. Doctor can inspect helper and benchmark settings. Execution still uses command flags and existing defaults until [helper integration](../plan-2026-12-13-unified-cli-configuration.md#phase-6-interactive-and-direct-codex-helpers) and [benchmark integration](../plan-2026-12-13-unified-cli-configuration.md#phase-7-codex-benchmark-integration) are complete.
+At the end of Phase 5, startup applied the theme and checked relevant sections. Doctor reported helper and benchmark settings. Execution still used flags and defaults pending [helper integration](../plan-2026-12-13-unified-cli-configuration.md#phase-6-interactive-and-direct-codex-helpers) and [benchmark integration](../plan-2026-12-13-unified-cli-configuration.md#phase-7-codex-benchmark-integration).
+
+## Phase 6. Interactive and direct Codex Helpers
+
+[Startup](../../../src/cli/program/configuration.ts) applies file preferences to the selected helper after parsing explicit options. Bare and explicit Interactive sessions share one snapshot. Direct commands and aliases retain their activation rules and scoped timeouts. [Interactive retention](../../../src/cli/interactive/session-retention.ts) reports the mode and source once per helper selection. The [execution guide](../../guides/codex-execution-configuration.md#helper-file-settings) covers project risks and overrides.
+
+Review of `3bec3380..adeec0a2` found that the recorder check stopped at the child environment, configured timeouts and retention lacked request-level evidence, and rename could show retention with no eligible candidates. `ff0c1c53` guards the actual SDK spawn and [checks deadlines and retention requests](../../../test/cli-foundations/configuration/helper-execution.app.test.ts) using a recorder and simulated cleanup. `777301c0` delays the rename notice until candidate filtering succeeds. Empty batches and GIF-only selections stay quiet.
+
+At `777301c0`, 2,836 unit cases, 2,867 application cases and the recurring checks passed. The built Node.js CLI matched Doctor for SQL drafting and honored the model override and the configured request deadline. Synthetic tests covered both entry points, alias scope, cancellation, consent, retries, palettes, wrapping and all three retention modes. Both reviews of `3bec3380..777301c0` found no remaining actionable issues. The unrestricted type check still reported the six baseline playground errors. Installed Codex checks remain in Phase 8.

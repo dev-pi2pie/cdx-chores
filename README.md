@@ -88,7 +88,7 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 
 The Codex SDK baseline for `v0.2.3-canary.4` is `@openai/codex-sdk` `0.177.4`.
 
-Adopted helper commands and explicit `interactive` sessions accept `--codex-model`, `--codex-provider`, `--codex-reasoning-effort`, and `--codex-speed`. Model, provider, and speed inherit Codex configuration when omitted, and helper reasoning defaults to `low`. Use `--session-retention` to keep, archive, or permanently delete sessions created by the command. See [Codex execution configuration](docs/guides/codex-execution-configuration.md) for command scope and failure behavior.
+Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Bare and explicit Interactive sessions use `[interactive]`. Direct helpers use their own sections. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
 
 Inspect the configuration and reported catalog without drafting a helper result:
 
