@@ -1,6 +1,7 @@
 // Bundle this test entry point for Node. Run from the repository root.
 import { resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkDefaults } from "./conformance/defaults";
 import { checkExamples, checkLexemes } from "./conformance/examples";
 import { checkJson, checkJsonc } from "./conformance/json";
 import { checkToml } from "./conformance/toml";
@@ -11,6 +12,7 @@ const json = checkJson(directory);
 checkJsonc();
 checkExamples();
 checkLexemes();
+checkDefaults();
 console.log(
   JSON.stringify({
     node: process.version,
@@ -19,5 +21,6 @@ console.log(
     jsonc: "passed",
     examples: "passed",
     lexemes: "passed",
+    defaults: "passed",
   }),
 );

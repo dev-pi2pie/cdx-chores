@@ -57,7 +57,7 @@ export function readDocument(read: () => Entry): Result {
   }
 }
 
-// Provisional until resource measurements are complete.
+// Inclusive per-document budgets. The loader owns any cap on encoded bytes.
 const defaults: ParserLimits = { depth: 32, numericTokenLength: 256, nodes: 65536 };
 
 export class Budget {
