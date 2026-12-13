@@ -54,9 +54,9 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 4. TOML arrays and inline tables
 
-- [ ] Parse empty, mixed, nested and multiline arrays. Preserve order, repeated values and element spans. Check comment placement, trailing commas, missing elements and mismatched delimiters.
-- [ ] Support TOML 1.1 inline tables, including multiline entries, dotted keys and trailing commas. Reject duplicate or incompatible definitions within a table and retain its closed state for later document checks.
-- [ ] Test arrays inside inline tables and inline tables inside arrays. Verify indexed origins and charge each container and element once against the shared limits.
+- [x] Parse empty, mixed, nested and multiline arrays. Preserve order, repeated values and element spans. Check comment placement, trailing commas, missing elements and mismatched delimiters.
+- [x] Support TOML 1.1 inline tables, including multiline entries, dotted keys and trailing commas. Reject duplicate or incompatible definitions within a table and retain its closed state for later document checks.
+- [x] Test arrays inside inline tables and inline tables inside arrays. Verify indexed origins and charge each container and element once against the shared limits.
 
 ## Phase 5. TOML documents, tables and definition conflicts
 

@@ -40,3 +40,11 @@ Implemented TOML keys, four string forms, exact integers, tagged floats and temp
 Verified `08640a2b` with 20 focused and 2,782 managed unit cases. The Node.js check covered dotted keys, escapes, Unicode, numeric precision and an offset leap second.
 
 Review of `6434e503..6ac80e1b` found that direct string input could admit lone surrogates in quoted keys and values. The reader now checks raw Unicode scalars. Re-review of `6434e503..08640a2b` found no outstanding issues.
+
+## Phase 4. TOML arrays and inline tables
+
+Added an iterative reader for mixed arrays and multiline inline tables. Dotted assignments reuse their parents and reject attempts to extend closed values.
+
+Verified `2053727c` with 26 focused and 2,788 managed unit cases. Tests exercised 12,000 nested arrays with raised limits and smaller depth and node boundaries. The Node.js check covered nested values and conflicts.
+
+Review of `3296380e..701e2260` identified missing coverage for where a value ends. Tests now check the cursor and span before comments and line breaks. Re-review of `3296380e..2053727c` found no outstanding issues.
