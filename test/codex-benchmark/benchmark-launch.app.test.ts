@@ -24,6 +24,7 @@ test("Bun and Node reject unsafe benchmark fixtures before launching a child", a
       reject({ ...env, [key]: join(options.cwd, "unexpected") });
     }
     reject({ ...options.env, CODEX_API_KEY: "synthetic-caller-secret" });
+    reject({ ...options.env, NODE_OPTIONS: "--require=unexpected-loader" });
     await unlink(options.env!.CDX_CHORES_CODEX_PATH!);
     reject(options.env, "ENOENT");
     expect(start).not.toHaveBeenCalled();

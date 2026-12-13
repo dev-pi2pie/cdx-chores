@@ -29,6 +29,7 @@ interface Scenario {
   withholdInterruptReply?: boolean;
   withholdStartReplyThread?: number;
   omitTurnStart?: boolean;
+  traceStartup?: boolean;
   traceLifecycle?: boolean;
   mismatchedCompletion?: "thread" | "turn";
   holdTurnStart?: boolean;
@@ -149,6 +150,18 @@ export async function withRunnerFixture<T>(
 
 type CliBenchmarkOptions = Pick<BenchmarkOptions, "cwd" | "env"> & { runs?: number };
 
+const fixtureKeys = new Set([
+  "PATH",
+  "HOME",
+  "CODEX_HOME",
+  "CDX_CHORES_CODEX_PATH",
+  "NO_COLOR",
+  "FIXTURE_LATE_TURN",
+  "FIXTURE_LIFECYCLE_GATE",
+  "FIXTURE_SHORT_ROLLOUT_TURN",
+  "CODEX_INTERNAL_ORIGINATOR_OVERRIDE",
+]);
+
 function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEnv {
   const home = join(cwd, "codex-home");
   const executable = join(cwd, "codex-fixture.mjs");
@@ -156,8 +169,7 @@ function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEn
     env?.HOME !== cwd ||
     env.CODEX_HOME !== home ||
     env.CDX_CHORES_CODEX_PATH !== executable ||
-    env.CODEX_API_KEY ||
-    env.OPENAI_API_KEY ||
+    Object.keys(env).some((key) => !fixtureKeys.has(key)) ||
     !lstatSync(cwd).isDirectory() ||
     !lstatSync(home).isDirectory() ||
     !lstatSync(executable).isFile() ||
@@ -166,7 +178,7 @@ function fixtureEnvironment({ cwd, env }: CliBenchmarkOptions): NodeJS.ProcessEn
     throw new Error("Expected an isolated synthetic benchmark fixture.");
   }
   accessSync(executable, constants.X_OK);
-  return env;
+  return { ...env };
 }
 
 export function startCliBenchmark(

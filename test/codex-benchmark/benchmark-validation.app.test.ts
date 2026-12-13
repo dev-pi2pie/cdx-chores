@@ -78,7 +78,7 @@ test("benchmark CLI rejects invalid runs, speed, retention and prompt files befo
 }, 25_000);
 
 test("unsafe totals block prompt reads and startup until a smaller override wins", async () => {
-  await withRunnerFixture({}, async ({ options, trace }) => {
+  await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
     await writeFile(
       join(options.cwd, "cdx-chores.toml"),
       `[codex-bench]\nruns = ${Number.MAX_SAFE_INTEGER}\n`,
@@ -96,6 +96,7 @@ test("unsafe totals block prompt reads and startup until a smaller override wins
     expect(await trace()).toEqual([]);
     const recovered = await startCliBenchmark(options, ["--json"]).completion;
     expect(recovered.ok, recovered.stderr).toBe(true);
+    expect((await trace())[0]?.method).toBe("fixture/start");
     expect(JSON.parse(recovered.stdout).run).toMatchObject({
       warmupTrials: 1,
       completedMeasuredTrials: 1,

@@ -111,11 +111,6 @@ runs=1`,
     });
     expect(report.tokenUsage).toBeDefined();
     expect(report.trials[0].sessionRetention.status).toBe("archived");
-    const speed = await run("--codex-speed", "ultrafast", "--no-show-token-usage", "--json");
-    expect(speed.ok, speed.stderr).toBe(true);
-    const inherited = JSON.parse(speed.stdout);
-    expect(inherited.run.requested).toMatchObject({ models: [null], speeds: ["ultrafast"] });
-    expect(inherited.tokenUsage).toBeUndefined();
     const human = await run("--case", "model-a=fast", "--no-compact", "--no-show-token-usage");
     expect(human.ok, human.stderr).toBe(true);
     expect(human.stdout).toContain("Codex benchmark completed 1/1");
@@ -123,5 +118,22 @@ runs=1`,
     expect(human.stderr).toBe(
       "1 combination · 1 measured trial + 1 warm-up\nCodex session retention: archive (project)\n",
     );
+
+    await writeFile(
+      join(options.cwd, "cdx-chores.toml"),
+      `[codex-bench]
+case=["model-b=standard","model-a=fast"]
+show-token-usage=true
+runs=1`,
+    );
+    const speed = await run("--codex-speed", "ultrafast", "--no-show-token-usage", "--json");
+    expect(speed.ok, speed.stderr).toBe(true);
+    const inherited = JSON.parse(speed.stdout);
+    expect(inherited.run.requested).toMatchObject({ models: [null], speeds: ["ultrafast"] });
+    expect(inherited.trials).toEqual([
+      expect.objectContaining({ model: null, requestedSpeed: "ultrafast" }),
+      expect.objectContaining({ model: null, requestedSpeed: "ultrafast" }),
+    ]);
+    expect(inherited.tokenUsage).toBeUndefined();
   });
 }, 15000);

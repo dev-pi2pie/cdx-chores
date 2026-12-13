@@ -106,6 +106,7 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
   const { runCodexBenchmark } = await import("../../adapters/codex/benchmark");
   const cancellation = new AbortController();
   const sessionRetention = resolveCodexSessionRetention(options.sessionRetention);
+  if (!options.json) await runtime.preparePalette?.(runtime.stderr);
   const progress =
     options.json && !(runtime.stderr as NodeJS.WriteStream).isTTY
       ? undefined
