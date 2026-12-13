@@ -1,0 +1,95 @@
+import { expect, spyOn, test } from "bun:test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { runCli as invoke } from "../../../src/command";
+import * as interactive from "../../../src/cli/interactive";
+import type { CliRuntime } from "../../../src/cli/types";
+import { createCapturedRuntime, runCli, withTempFixtureDir } from "../../helpers/cli-test-utils";
+
+test("bare and explicit Interactive share startup, CLI overrides omit defaults and auto restores detection", () =>
+  withTempFixtureDir("config-menu", async (cwd) => {
+    const path = join(cwd, "named.toml");
+    await writeFile(
+      path,
+      '[cli]\ncolor-theme="light"\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
+    );
+    const calls: CliRuntime[] = [];
+    const menu = spyOn(interactive, "runInteractiveMode").mockImplementation(async (runtime) => {
+      calls.push(runtime);
+    });
+    const exitCode = process.exitCode;
+    try {
+      for (const args of [
+        [],
+        ["interactive"],
+        ["--color-theme", "AUTO", "interactive", "--codex-model", "CLI"],
+      ]) {
+        const { runtime, stderr } = createCapturedRuntime({ cwd });
+        await invoke(["node", "cdx-chores", "--config", "named.toml", ...args], {
+          ...runtime,
+          stdin: { isTTY: true } as NodeJS.ReadStream,
+        });
+        expect(stderr.text).toBe("");
+      }
+      expect(calls).toHaveLength(3);
+      expect(calls[0]!.configuration).toEqual(calls[1]!.configuration);
+      expect(calls[0]!.palette).toEqual({ theme: "light", origin: "explicit" });
+      expect(calls[2]!.configuration?.sections.cli.effective?.["color-theme"]).toEqual({
+        value: "auto",
+        source: "cli",
+      });
+      expect(calls[2]!.configuration?.sections.interactive.effective).toMatchObject({
+        "codex-model": { source: "cli", value: "CLI" },
+        "codex-timeout": { source: "explicit", value: 120000 },
+        "session-retention": { source: "explicit", value: "archive" },
+      });
+    } finally {
+      menu.mockRestore();
+      process.exitCode = exitCode ?? 0;
+    }
+  }));
+
+test("invalid automatic files block work before writes while recovery and explicit modes remain usable", () =>
+  withTempFixtureDir("config-mode", async (cwd) => {
+    const env = { XDG_CONFIG_HOME: join(cwd, "profile") };
+    await mkdir(env.XDG_CONFIG_HOME);
+    await writeFile(join(env.XDG_CONFIG_HOME, "cdx-chores.json"), "{broken");
+    await writeFile(join(cwd, "rows.csv"), "name\nsample\n");
+    await writeFile(join(cwd, "named.jsonc"), '{"interactive":{"invalid":true},}');
+    const args = ["data", "csv-to-json", "-i", "rows.csv"];
+    const blocked = runCli(args, cwd, env);
+    expect(blocked.exitCode).toBe(2);
+    expect(blocked.stderr).toContain("cdx-chores.json");
+    expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(false);
+    for (const recovery of [
+      ["--help"],
+      ["--version"],
+      ["--config=named.jsonc", ...args],
+      ["--no-config", "rename", "file", "rows.csv", "--dry-run"],
+    ]) {
+      expect(runCli(recovery, cwd, env).exitCode).toBe(0);
+    }
+    expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(true);
+  }));
+
+test("the blocking diagnostic selects the relevant issue for an alias and masks external paths", () =>
+  withTempFixtureDir("config-error", async (root) => {
+    const cwd = join(root, "work");
+    await mkdir(cwd);
+    const env = { HOME: cwd, USERPROFILE: cwd, APPDATA: cwd, XDG_CONFIG_HOME: cwd };
+    await writeFile(
+      join(root, "private.toml"),
+      '[interactive]\nwrong="hidden"\n[rename.batch]\nwrong="hidden"',
+    );
+    const result = runCli(
+      ["--absolute", "--config", "../private.toml", "batch-rename", ".", "--dry-run"],
+      cwd,
+      env,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("<external>");
+    expect(result.stderr).toContain("rename.batch");
+    expect(result.stderr).not.toMatch(/private\.toml|hidden|interactive/);
+    expect(result.stderr).not.toContain(root);
+  }));

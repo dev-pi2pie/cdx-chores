@@ -1,7 +1,9 @@
+import type { ConfigurationSnapshot } from "./configuration/resolution";
 import type { CliColorTheme, CliPalette } from "./palette";
 import type { TerminalTheme } from "./terminal-theme/reading";
 
 export interface CliRuntime {
+  configuration?: ConfigurationSnapshot;
   cwd: string;
   colorEnabled: boolean;
   colorTheme?: CliColorTheme;

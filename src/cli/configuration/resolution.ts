@@ -179,8 +179,24 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
 export type ConfigurationSnapshot = ReturnType<typeof resolveConfiguration>;
 
 // Commands without a configurable section still depend on the global configuration.
-export function canRun(snapshot: ConfigurationSnapshot, command: string) {
+export function commandSection(command: string) {
   const name =
     command === "batch-rename" ? "rename.batch" : command.replaceAll(" ", ".") || "interactive";
-  return snapshot.sections[isSection(name) ? name : "cli"].status === "valid";
+  return isSection(name) ? name : "cli";
+}
+
+export function blockingIssue(snapshot: ConfigurationSnapshot, command: string) {
+  const section = commandSection(command);
+  return snapshot.issues.find(
+    (issue) =>
+      issue.scope === "file" ||
+      issue.scope === "global" ||
+      (issue.scope === "namespace"
+        ? section.startsWith(issue.section + ".")
+        : section === issue.section),
+  );
+}
+
+export function canRun(snapshot: ConfigurationSnapshot, command: string) {
+  return !blockingIssue(snapshot, command);
 }
