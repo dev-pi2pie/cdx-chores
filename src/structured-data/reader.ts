@@ -1,5 +1,5 @@
 import { Budget, fail, type Entry } from "./document";
-import type { ParserLimits, Span } from "./types";
+import type { ParserLimits, Span, ValueKind } from "./types";
 
 export class Reader {
   pos = 0;
@@ -33,7 +33,7 @@ export function integerValue(raw: string): number | bigint {
 }
 
 export function scalar(
-  kind: "integer" | "float" | "boolean" | "null" | "string",
+  kind: Exclude<ValueKind, "object" | "array">,
   value: unknown,
   start: number,
   end: number,
