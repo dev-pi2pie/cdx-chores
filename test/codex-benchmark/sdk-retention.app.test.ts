@@ -94,7 +94,9 @@ test.each([
               ],
       );
       expect(timeline.every((entry) => entry.home === home && entry.cwd === cwd)).toBe(true);
-      if (trackGroup && (keep || cancelled)) expect(await readSpawnedLeader(home)).toBeUndefined();
+      if (trackGroup && (keep || cancelled)) {
+        expect(await readFile(join(home, "app-server-spawn"), "utf8")).toBe("not-attempted\n");
+      }
       if (keep) {
         expect(processResult.stderr).toBe("");
         return;

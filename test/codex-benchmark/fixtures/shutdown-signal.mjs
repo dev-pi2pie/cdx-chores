@@ -35,7 +35,7 @@ if (process.env.FIXTURE_RECORD_APP_SERVER === "1") {
   const spawn = childProcess.spawn;
   // A normal exit without a spawn must be distinguishable from missing evidence.
   const recordNoSpawn = () => {
-    writeFileSync(join(process.env.CODEX_HOME, "app-server-spawn"), "not-started\n", {
+    writeFileSync(join(process.env.CODEX_HOME, "app-server-spawn"), "not-attempted\n", {
       flag: "wx",
     });
   };
