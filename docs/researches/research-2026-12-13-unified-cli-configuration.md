@@ -515,7 +515,7 @@ Keep file values out of parser defaults so [Commander conflicts](../../src/cli/c
 
 Use one set of command definitions for TOML, strict JSON and JSONC. Allow comments and trailing commas in JSONC. Reject empty lists for repeatable options. Share value validators with the CLI and identify configurable options in command help.
 
-Use the [internal parsing API](research-2026-12-13-internal-structured-data-parsing.md) for full TOML 1.1.0, strict JSON and JSONC on Node.js without adding dependencies. Preserve types and source locations so [validation](#validation-scope) can distinguish file failures from command errors. The [proposed resource limits](research-2026-12-13-internal-structured-data-parsing.md#proposed-resource-limits) still need verification.
+Use the [internal parsing API](research-2026-12-13-internal-structured-data-parsing.md) for full TOML 1.1.0, strict JSON and JSONC on Node.js without adding dependencies. Preserve types and source locations so [validation](#validation-scope) can distinguish file failures from command errors. Use the [verified parser defaults](research-2026-12-13-internal-structured-data-parsing.md#resource-limits) and enforce the recommended 1 MiB file cap in the loader, including the BOM. Build the position lookup on demand and reuse it for diagnostics in the same file.
 
 ## Verification Scenarios
 

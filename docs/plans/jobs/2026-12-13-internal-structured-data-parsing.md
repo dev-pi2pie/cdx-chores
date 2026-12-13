@@ -1,7 +1,7 @@
 ---
 title: "Internal structured data parsing implementation"
 created-date: 2026-12-13
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -15,7 +15,7 @@ Baseline checks passed for lint, formatting, 2,762 unit cases and 2,830 applicat
 
 ## Recurring checks
 
-Each verified tip below passed focused unit tests with the unit isolation preload, `bun run test:unit`, lint, formatting, repository-only type checking, the package build and a separate private Node.js smoke test. The default TypeScript diagnostics stayed at baseline. Checks used Bun 1.4.5 and Node.js 26.15.0. Package dependencies, lockfile, public entry points and build configuration stayed unchanged. Each range ends at the tested code commit. Subsequent checklist and record commits contain evidence only.
+Checks used Bun 1.4.5 and Node.js 26.15.0 unless a compatibility run specifies another version. Phases 1–6 passed focused tests with the unit isolation preload, `bun run test:unit`, lint, formatting, repository-only type checking, the package build and a private Node.js smoke test. Phase 7 records the broader regression results and the separate spike checks. Checklist and record commits follow the reviewed code ranges.
 
 ## Phase 1. Internal API, decoding and shared infrastructure
 
@@ -74,3 +74,48 @@ Verified `e78a0a7d` with 38 focused and 2,800 managed unit cases on Bun 1.4.5. T
 JSON rejects both upstream duplicate-key examples to preserve the first definition. The grammar checks allow up to 512 levels so the valid 500-level input passes. Shorter versions of both over-depth malformed inputs fail on syntax.
 
 Review of `b21b1528..e18358a9` identified gaps in JSONC value checks and signed float spans. Independent assertions now catch truncated URLs, reordered elements and dropped plus signs. Re-review of `b21b1528..e78a0a7d` found no outstanding issues.
+
+## Phase 7. Resource limits, compatibility and completion
+
+Adopted the measured defaults. Routine tests use small injected limits and pinned grammar cases. The opt-in spike owns full-size boundaries, synthetic deep inputs and memory measurements.
+
+Verified the private parser and conformance suite at `0d9dd62f` with 38 focused cases on Bun 1.4.5. Lint, formatting, repository-only type checking and the package build passed. Node.js 22.23.5, 24.15.0 and 26.0.0 each passed the Phase 6 corpus, the separate default-limit checks, built CLI frontmatter extraction and ESM and CommonJS CSV checks. The package dry run matched all 66 baseline paths and both sets of 17 public exports. Dependencies, lockfile and build entries were unchanged. Fixtures and verification code stayed out of the package.
+
+The managed `bun run test:all` run passed Unit, Application and Codex. It did not pass Pandoc. An early run lost process visibility and the final run exceeded the 30-second suite deadline. All 114 Pandoc cases passed directly across the same six files in 30.09 seconds. The timeout and the six baseline TypeScript errors in ignored scripts remain unchanged. Markdown frontmatter and document rename application tests passed. The [catalog](../../references/test-suite-case-matrices.md#current-catalog) covers the seven new unit files. No historical test paths moved.
+
+### Review and verification scope
+
+- `269a7255..1eac143d` needed combined byte and node pressure, separate lookup costs and exact large-integer assertions. Re-review of `269a7255..45829ec1` confirmed the fixes.
+- `269a7255..8b7c57f7` moved synthetic peak checks out of regular tests. Review of `269a7255..e4d29226` identified cancellation and partial-report cleanup issues in the new manual spike.
+- `269a7255..0d9dd62f` addressed stalled workers and incomplete writes. Manual checks verified automatic cleanup on success, interruption and failure, preservation of unrelated files and retention of only `summary.json` with `--keep-results`. Review raised two remaining concerns about inherited pipes and workspace replacement.
+- The final change at `c60e632c` affected only spike supervision. It bounded output capture, enforced deadlines through stream closure and rechecked directory ownership. Focused checks covered pipe closure and cleanup. Review of `269a7255..c60e632c` and `63e4b59f..c60e632c` found no outstanding issues.
+
+### Resource measurements
+
+Run `node scripts/spikes/structured-data-limits.mjs` with each Node.js binary as described in the [testing guide](../../guides/testing.md#structured-data-resource-checks). The [spike](../../../scripts/spikes/structured-data-limits.mjs) checks production defaults and generates [19 workloads](../../../scripts/spikes/structured-data-limits/workloads.mjs) outside the regular suites. Each workload ran in five fresh parser processes and five matching baseline processes per version. The baseline loaded the same modules and bytes and skipped decoding, parsing and lookup.
+
+Times in milliseconds span the three per-version medians. Lookup includes building the line index and locating EOF. Memory columns show the largest process peak RSS in MiB at each stage across all runs. They include the runtime. Process startup and input generation are outside the timed stages.
+
+| Selected input | Bytes | Decode | Parse | Lookup | Baseline RSS | Parsed RSS | Indexed RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TOML settings | 123 | 0.026–0.030 | 0.509–0.551 | 0.035–0.036 | 62.2 | 62.0 | 62.0 |
+| 1,000 pairs | 23,950 | 0.026–0.031 | 1.083–2.326 | 0.327–0.483 | 61.9 | 64.3 | 67.0 |
+| 10,000 pairs | 248,950 | 0.067–0.070 | 4.875–6.162 | 0.869–1.876 | 62.4 | 73.2 | 73.3 |
+| 10,000 dotted siblings | 258,890 | 0.066–0.071 | 16.058–19.412 | 1.011–1.286 | 62.3 | 80.9 | 81.0 |
+| 100,000 dotted parents | 200,003 | 0.060–0.064 | 0.322–0.352 | 0.709–1.456 | 62.2 | 62.5 | 65.4 |
+| 100,000 digits | 100,000 | 0.036–0.081 | 2.276–3.004 | 0.415–1.085 | 62.0 | 69.7 | 69.8 |
+| 32 levels | 64 | 0.025–0.028 | 0.233–0.298 | 0.031–0.034 | 62.0 | 62.0 | 62.0 |
+| 256 digits | 258 | 0.024–0.030 | 0.398–0.424 | 0.034–0.039 | 61.8 | 62.1 | 62.1 |
+| 65,536 nodes | 196,606 | 0.063–0.088 | 30.578–36.616 | 0.913–2.047 | 62.2 | 130.5 | 130.5 |
+| 40,000 pairs, cap − 1 | 1,048,575 | 0.256–0.723 | 14.959–16.770 | 3.029–3.315 | 63.9 | 87.1 | 87.2 |
+| 40,000 pairs, cap | 1,048,576 | 0.261–0.715 | 15.807–17.501 | 3.214–3.512 | 64.0 | 86.8 | 86.9 |
+| 40,000 pairs, cap + 1 | 1,048,577 | 0.256–0.737 | 15.558–17.032 | 2.601–3.460 | 64.1 | 87.0 | 87.0 |
+| Dense lines, both limits | 1,048,576 | 0.245–0.723 | 29.391–44.315 | 6.024–8.170 | 64.0 | 134.5 | 152.8 |
+
+Full-size boundary checks used the default parser call. Depths 31 and 32, node counts 65,535 and 65,536 and numeric lengths 255 and 256 passed. The next step above each threshold failed with the expected limit and source span. Accepted integers retained the exact `bigint` and complete token span.
+
+The long path hit the depth limit and the long integer hit the numeric limit. The three 40,000-pair files included a BOM and space padding. All parsed in memory, including the file one byte above the recommended cap. The dense input combined the cap, 65,536 nodes and 851,967 line breaks.
+
+### CLI handoff
+
+Use the [private API](../../../src/structured-data/index.ts) at `c60e632c`. Keep the [parser defaults](../../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits) of 32 levels, 65,536 nodes and 256 characters per numeric token. The node budget bounds the cost of small containers while accommodating large lists. The 1 MiB loader recommendation leaves room for 10,000 formatted cases and bounds the input available for scanning and indexing. Count the BOM in bounded reads. Build the position lookup only when needed and reuse it within a file. The [CLI plan](../plan-2026-12-13-unified-cli-configuration.md) remains in draft.

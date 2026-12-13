@@ -1,7 +1,7 @@
 ---
 title: "Internal parsing API for JSON, JSONC and TOML"
 created-date: 2026-12-13
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -11,7 +11,7 @@ Design a private Node.js parser for strict JSON, JSONC and the full TOML 1.1.0 g
 
 Use the [supported Node.js versions](../../package.json) without adding direct or transitive dependencies, including development packages. Keep the runtime independent of Bun and external executables. Serialization, formatting and document editing are outside this API.
 
-The [settled decisions](#settled-decisions) cover decoding, grammar, value preservation and diagnostic locations. The API shape and [resource limits](#proposed-resource-limits) remain proposals. Implementation and conformance testing are pending.
+The [private API](#internal-api) implements the [settled decisions](#settled-decisions) and [parser limits](#resource-limits). The [implementation record](../plans/jobs/2026-12-13-internal-structured-data-parsing.md) documents the tested revision, conformance results and measurements. CLI integration remains separate.
 
 ## What the existing readers preserve
 
@@ -30,7 +30,7 @@ These results come from small inputs passed to Node's `JSON.parse` and the exist
 
 Flattening and [text conversion](../../src/markdown/toml/values.ts) serve [Markdown extraction](../../src/markdown/parse-markdown.ts) and [document rename](../../src/adapters/codex/document-rename/extractors/structured.ts). Leave those consumers, existing JSON readers and the [ESM](../../src/index.ts) and [CommonJS](../../src/index.cjs.ts) exports unchanged.
 
-## Proposed internal API
+## Internal API
 
 Decode bytes once, then pass the text and format to a pure parser. Callers with decoded text can use the parser directly. The same position lookup works for successful values and parse failures.
 
@@ -134,22 +134,24 @@ Validate each token against its format before storing the exact source spelling 
 - **Floats.** Return `ParsedFloat` for valid fractional and exponent forms, including `1e400` and `1e-400`, without converting them to JavaScript numbers. Preserve TOML signed zero and its `inf` and `nan` forms. Bare `Infinity` and `NaN` remain invalid JSON and JSONC.
 - **TOML dates and times.** Return `ParsedTemporal` with the matching kind. Check calendar and time validity. Preserve the original offset, omitted seconds and all fractional digits, including in `1979-05-27T07:32:00.123456789-07:00`. Leave local values without a time zone. Consumers can convert validated values when needed.[^time]
 
-## Proposed resource limits
+## Resource limits
 
-Use these inclusive per-document thresholds as starting points for measurement. Keep the limits internal. They do not change the benchmark workload rules or add user-facing flags, environment variables or file keys.
+The parser applies three inclusive per-document defaults when `limits` is omitted. The recommended file size applies to the future CLI loader. These limits leave the benchmark workload rules unchanged.
 
-| Resource | Candidate maximum | Enforcement |
+| Resource | Maximum | Enforcement |
 | --- | ---: | --- |
-| Configuration file | 1 MiB (1,048,576 bytes) | The loader reads at most one byte beyond the limit to detect overflow before decoding. Count all bytes, including comments. |
+| Configuration file | 1 MiB (1,048,576 bytes) recommended | The loader should read at most one byte beyond the limit to detect overflow before decoding. Count all bytes, including the BOM and comments. |
 | Container depth | 32 levels | The parser counts the root object, table or array as level 1. Count nested containers, including implicit tables created by dotted keys. |
 | Numeric token | 256 characters | Count signs, prefixes, separators and exponents before converting an integer or copying a float token. |
 | Parsed values and containers | 65,536 nodes | Count the root and each scalar or container once, including implicit tables and array elements. Exclude key names, comments and repeated references to existing tables. |
 
-The largest [TOML example](research-2026-12-13-unified-cli-configuration.md#keep-helper-and-benchmark-settings-independent) measured 338 UTF-8 bytes. Synthetic JSON with `codex-bench.case` entries numbered from `model-0=fast`, `runs` set to `3` and two-space indentation measured 23,950 bytes for 1,000 cases and 248,950 bytes for 10,000 cases. These measurements cover file size only. Startup time and peak memory still need verification.
+The [measurements](../plans/jobs/2026-12-13-internal-structured-data-parsing.md#resource-measurements) support these defaults. A 10,000-case JSON document occupied 248,950 bytes. Ordinary settings require only a few container levels and short numbers. Limiting nodes independently of bytes bounds the cost of many small objects. The depth and numeric limits stop excessive nesting and integer conversion work.
 
-With no explicit parser limits, use the internal defaults under evaluation. Check each bound before allocating the next node, descending into a container or converting a number. Keep the file size check in the loader so it can stop reading early.
+A 1 MiB input with 65,536 nodes and dense line breaks reached 134.5 MiB of peak process memory after parsing and 152.8 MiB after indexing positions in the compatibility runs. Build the position lookup once per file when a diagnostic needs it. The CLI plan owns bounded reads and integrated startup measurements.
 
 ## How parsing affects Doctor
+
+The following behavior belongs to the [CLI plan](../plans/plan-2026-12-13-unified-cli-configuration.md). The parser supplies typed values and source spans.
 
 | Input | Parser or loader result | Configuration consequence |
 | --- | --- | --- |

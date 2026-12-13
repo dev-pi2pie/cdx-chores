@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-12
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -156,6 +156,17 @@ Keep manual smoke-test artifacts under ignored paths in `examples/playground/`. 
 DOCX validation uses owned OS temporary storage for generated inputs, builds, packages, consumers, caches, and reports, with cleanup after confirmed process settlement. Only explicit `--smoke --keep-artifacts` exports inspectable smoke files to the approved ignored playground entry. See [manual commands and retention](../plans/jobs/2026-10-16-docx-reader-and-mammoth-replacement.md#manual-validation); routine product regressions remain test-owned.
 
 Video frames regular unit/application tests use controlled fixtures and injected tool behavior. Real-video, installed FFmpeg/FFprobe export checks and bounded synthetic workload measurements are explicit manual smoke checks, outside those suites and CI. Run them under the relevant implementation plan's budgets. Keep private inputs, outputs, captures and identifying details out of public records; record only the processing operation and passed/failed/not-tested outcome. Public synthetic evidence can describe reproducible cases and measured results.
+
+### Structured data resource checks
+
+The regular suite runs [pinned conformance cases](../../test/structured-data/fixtures/README.md#run-the-compatibility-checks) and small injected limits. Run the [resource spike](../../scripts/spikes/structured-data-limits.mjs) separately for full-size boundaries, deep nesting, fresh-process timings and peak memory. From the repository root, use the Node.js version under test with Bun and Git on `PATH`.
+
+```bash
+node scripts/spikes/structured-data-limits.mjs
+node scripts/spikes/structured-data-limits.mjs --keep-results
+```
+
+The spike builds its own private parser bundle and prints a JSON report. Each run owns a unique directory under `examples/playground/.tmp-smoke/structured-data-limits/`. By default it removes the bundle and run directory on success, failure or cancellation. On success, `--keep-results` saves only `summary.json` and reports its location on stderr. If ownership changes, cleanup stops for inspection. See the [measurements and limits](../plans/jobs/2026-12-13-internal-structured-data-parsing.md#resource-measurements).
 
 ### DuckDB fixtures and regressions
 

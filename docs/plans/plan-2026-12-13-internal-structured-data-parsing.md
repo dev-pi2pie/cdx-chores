@@ -1,7 +1,7 @@
 ---
 title: "Internal structured data parsing"
 created-date: 2026-12-13
-status: active
+status: completed
 agent: codex
 ---
 
@@ -16,7 +16,7 @@ Build a private Node.js API that parses strict JSON, JSONC and full TOML 1.1.0. 
 
 ## Implementation order and ownership
 
-Implement structured parsing first. Keep the [unified CLI plan](plan-2026-12-13-unified-cli-configuration.md) in draft until all seven phases are verified and reviewed. The parser job record will identify the revision, private API, conformance results and limits the CLI implementation can rely on.
+The [parser handoff](jobs/2026-12-13-internal-structured-data-parsing.md#cli-handoff) identifies the verified revision, private API and limits for the [unified CLI plan](plan-2026-12-13-unified-cli-configuration.md). That plan remains in draft until its implementation begins.
 
 | Responsibility | Structured parsing | Unified CLI configuration |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 1. Internal API, decoding and shared infrastructure
 
-- [x] Establish the [private contract](../researches/research-2026-12-13-internal-structured-data-parsing.md#proposed-internal-api) under `src/structured-data/`. Separate format readers from shared path lookup, diagnostics and resource accounting. Keep file discovery, I/O and command knowledge outside `parseStructuredData`.
+- [x] Establish the [private contract](../researches/research-2026-12-13-internal-structured-data-parsing.md#internal-api) under `src/structured-data/`. Separate format readers from shared path lookup, diagnostics and resource accounting. Keep file discovery, I/O and command knowledge outside `parseStructuredData`.
 - [x] Provide the shared decoder and position lookup. Verify [safe decoding failures](../researches/research-2026-12-13-internal-structured-data-parsing.md#decoding-and-source-locations) without fabricated positions. Check successful value and error spans against one-based positions after a BOM, CRLF, lone CR and non-BMP characters, including the end of input.
 - [x] Test null-prototype records, literal dots, array indices and missing paths. Return safe diagnostics without raw excerpts or paths. Check depth, node and numeric token limits before expensive work, using small injected limits for boundary tests.
 - [x] Establish [test ownership](../guides/testing.md#add-or-move-tests) under `test/structured-data/`. Pin the TOML and JSON fixture revisions and verify redistribution terms before copying test data into `fixtures/`. Retain attribution and a checksum inventory, protect original bytes from formatting and line-ending changes, and run tests offline without external parsers.
@@ -75,10 +75,10 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 7. Resource limits, compatibility and completion
 
-- [ ] Measure decoding and parsing time and peak memory in fresh Node.js processes. Use ordinary examples, large case lists, deep nesting, long dotted paths, repeated prefixes and large numbers. Record input sizes, runtime versions, repetitions and baseline costs.
-- [ ] Test depth, node count and numeric token length just below, at and above each [candidate maximum](../researches/research-2026-12-13-internal-structured-data-parsing.md#proposed-resource-limits) with the others within bounds. Adopt measured defaults and verify that only over-limit cases fail with the correct limit and span.
-- [ ] Measure decoding and parsing around the candidate byte cap with in-memory inputs, including BOM bytes. Record the recommended file size and supporting measurements for the CLI loader.
-- [ ] Rebuild the final private entry point and rerun the conformance suite on each supported Node.js line. Also call `parseStructuredData` without `limits` and check ordinary inputs and the adopted boundary cases. Record the final revision, versions and results.
-- [ ] Run [source and build checks](../guides/testing.md#source-checks-and-built-package-verification) and the [managed regression suites](../guides/testing.md#choose-a-suite). Confirm unchanged [Markdown frontmatter](../../test/markdown-frontmatter/actions/frontmatter-to-json.app.test.ts) and [document rename](../../test/rename/actions/batch-codex-docs.app.test.ts) results. Check the built CLI and both package entry points under Node.js.
-- [ ] Compare the package exports, dependencies, lockfile and published file list with the baseline. Confirm that fixtures and test helpers stay out of the package. Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and [path correspondence](../references/test-catalog-path-correspondence.md) with actual ownership.
-- [ ] Review the full implementation range and reconcile the record, checklists and research with the verified API and limits. Close the parsing plan, research and job under the [documentation policy](../../DOCUMENTATION_POLICY.md) once the [parser responsibilities](#implementation-order-and-ownership) are verified. Leave the CLI plan in draft until its own implementation begins.
+- [x] Use the [manual resource spike](../../scripts/spikes/structured-data-limits.mjs) for peak workloads. Measure decoding, parsing, position lookup and peak memory in fresh Node.js processes. Record sizes, versions, repetitions and baseline costs for typical settings, large lists, deep paths, repeated prefixes and long numbers.
+- [x] Keep small injected limits in routine tests. In the spike, call `parseStructuredData` without `limits` just below, at and above each [parser maximum](../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits). Verify exact values and spans on success and the offending limit and span on failure.
+- [x] Measure BOM-inclusive inputs around 1 MiB and a dense input at both the byte and node limits. Record the [loader recommendation](jobs/2026-12-13-internal-structured-data-parsing.md#cli-handoff). Verify automatic cleanup on success, failure and cancellation. Confirm that `--keep-results` retains only the summary.
+- [x] Rebuild the private entry point and run the [conformance checks](../../test/structured-data/fixtures/README.md#run-the-compatibility-checks) and [opt-in spike](../guides/testing.md#structured-data-resource-checks) separately on each supported Node.js line. Record the final revision, versions and results.
+- [x] Run [source and build checks](../guides/testing.md#source-checks-and-built-package-verification) and the [managed regression suites](../guides/testing.md#choose-a-suite). Confirm unchanged [Markdown frontmatter](../../test/markdown-frontmatter/actions/frontmatter-to-json.app.test.ts) and [document rename](../../test/rename/actions/batch-codex-docs.app.test.ts) results. Check the built CLI and both package entry points under Node.js.
+- [x] Compare the package exports, dependencies, lockfile and published file list with the baseline. Confirm that fixtures and test helpers stay out of the package. Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and [path correspondence](../references/test-catalog-path-correspondence.md) with actual ownership.
+- [x] Review the full implementation range and reconcile the record, checklists and research with the verified API and limits. Close the parsing plan, research and job under the [documentation policy](../../DOCUMENTATION_POLICY.md) once the [parser responsibilities](#implementation-order-and-ownership) are verified. Leave the CLI plan in draft until its own implementation begins.
