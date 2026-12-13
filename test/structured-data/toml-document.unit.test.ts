@@ -199,7 +199,7 @@ test("implicit tables, promotion and array elements consume exact budgets", () =
     ok: false,
     diagnostic: { code: "limit", limit: "depth" },
   });
-  expect(parse("a.".repeat(12000) + "z=1", limits)).toMatchObject({
+  expect(parse("a.b.c.d.z=1", limits)).toMatchObject({
     ok: false,
     diagnostic: { code: "limit", limit: "depth", at: { start: 6, end: 7 } },
   });

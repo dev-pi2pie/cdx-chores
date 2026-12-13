@@ -109,7 +109,7 @@ test("limits fail before conversion or deep construction", () => {
   const limits = { depth: 2, nodes: 4, numericTokenLength: 3 };
   expect(parseJson("[[100],0]", "json", limits).ok).toBe(true);
   for (const [input, limit] of [
-    ["[".repeat(100000), "depth"],
+    ["[[[]]]", "depth"],
     ["[1,2,3,4]", "nodes"],
     ["1e98", "numericTokenLength"],
   ] as const) {

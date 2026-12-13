@@ -4,7 +4,7 @@ import {
   parseStructuredData,
   type Format,
   type ParserLimits,
-} from "../../../src/structured-data";
+} from "../../src/structured-data";
 
 // Exercise the production call shape on every runtime. Keep expectations
 // independent of the internal constants and raise only one resource at a time.
@@ -31,7 +31,7 @@ function boundary(
   return result;
 }
 
-export function checkDefaults() {
+function checkDefaults() {
   for (const delta of [-1, 0, 1]) {
     const depth = maxima.depth + delta;
     const nodes = maxima.nodes + delta;
@@ -86,3 +86,33 @@ export function checkDefaults() {
     }
   }
 }
+
+// Keep large synthetic inputs out of routine tests. Exercise both early
+// rejection and successful iterative parsing above the native stack depth.
+function checkDeepInputs() {
+  const limits = { depth: 4, nodes: 5, numericTokenLength: 1 };
+  for (const [format, text, start] of [
+    ["json", "[".repeat(100000), 4],
+    ["toml", "a.".repeat(12000) + "z=1", 6],
+  ] as const) {
+    assert.deepEqual(parseStructuredData(text, format, limits), {
+      ok: false,
+      diagnostic: { code: "limit", limit: "depth", maximum: 4, at: { start, end: start + 1 } },
+    });
+  }
+  const depth = 12000;
+  const arrays = "[".repeat(depth) + "]".repeat(depth);
+  for (const format of ["json", "jsonc", "toml"] as const) {
+    const prefix = format === "toml" ? "v=" : "";
+    const result = parseStructuredData(prefix + arrays, format, {
+      ...limits,
+      depth: depth + 1,
+      nodes: depth + 1,
+    });
+    assert(result.ok, format);
+  }
+}
+
+checkDefaults();
+checkDeepInputs();
+console.log(JSON.stringify({ node: process.version, defaults: "passed", deepInputs: "passed" }));

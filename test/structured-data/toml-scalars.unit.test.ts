@@ -102,7 +102,11 @@ test("native integer bases and tagged float spellings", () => {
     expect(parse(bad).ok).toBe(false);
   expect(value("true")).toBe(true);
   expect(value("false")).toBe(false);
-  expect(parse("1".repeat(257))).toMatchObject({
+  expect(
+    readDocument(() =>
+      readScalar(new Reader("1_00", { depth: 1, nodes: 1, numericTokenLength: 3 })),
+    ),
+  ).toMatchObject({
     ok: false,
     diagnostic: { code: "limit", limit: "numericTokenLength" },
   });
