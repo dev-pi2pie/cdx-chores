@@ -1,0 +1,38 @@
+// Loaded in the fixture caller before the SDK imports node:child_process.
+import { lstatSync } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+import { join } from "node:path";
+
+// Derive the expected executable independently of the override passed to the SDK.
+const home = process.env.HOME;
+const recorder = join(home, "..", "codex-recorder.cjs");
+const codexHome = join(home, ".codex");
+const timeouts = new WeakMap();
+const timeout = AbortSignal.timeout.bind(AbortSignal);
+AbortSignal.timeout = (ms) => {
+  const signal = timeout(ms);
+  timeouts.set(signal, ms);
+  return signal;
+};
+
+const childProcess = createRequire(import.meta.url)("node:child_process");
+const spawn = childProcess.spawn;
+childProcess.spawn = (executable, args, options) => {
+  const env = options?.env ?? process.env;
+  if (
+    executable !== recorder ||
+    !lstatSync(recorder).isFile() ||
+    env.HOME !== home ||
+    env.CODEX_HOME !== codexHome ||
+    env.CODEX_API_KEY ||
+    env.OPENAI_API_KEY
+  ) {
+    throw new Error("Refusing a launch outside the synthetic SDK recorder.");
+  }
+  const timeoutMs = timeouts.get(options?.signal) ?? null;
+  return spawn(executable, args, {
+    ...options,
+    env: { ...env, FIXTURE_SDK_TIMEOUT: JSON.stringify(timeoutMs) },
+  });
+};
+syncBuiltinESMExports();

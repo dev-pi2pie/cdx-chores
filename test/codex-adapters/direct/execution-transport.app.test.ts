@@ -4,7 +4,7 @@ import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { REPO_ROOT } from "../../helpers/cli-test-utils";
-import { withSdkRecorder, type SdkRecorder } from "./fixtures/sdk-recorder";
+import { sdkRecorderPreload, withSdkRecorder, type SdkRecorder } from "./fixtures/sdk-recorder";
 
 // A fresh process prevents another suite's SDK module mock from hiding transport bugs.
 function runTransportProbe(recorder: SdkRecorder, source: string, explicitPath?: string) {
@@ -18,7 +18,7 @@ function runTransportProbe(recorder: SdkRecorder, source: string, explicitPath?:
   const previous = process.env.CODEX_API_KEY;
   try {
     process.env.CODEX_API_KEY = "synthetic-caller-secret";
-    return execFileSync(process.execPath, ["--eval", probe], {
+    return execFileSync(process.execPath, ["--preload", sdkRecorderPreload, "--eval", probe], {
       cwd: recorder.cwd,
       env: recorder.env(explicitPath),
       encoding: "utf8",
@@ -110,6 +110,19 @@ describe("Codex execution SDK transport", () => {
 
   test("rejects mismatched or missing recorders before launch", async () => {
     await withSdkRecorder(async (recorder) => {
+      // Simulate the SDK receiving the wrong path after the parent already validated the fixture.
+      const message = runTransportProbe(
+        recorder,
+        `
+        process.env.CDX_CHORES_CODEX_PATH = "./unexpected-synthetic-executable";
+        const thread = await startCodexReadOnlyThread(process.cwd());
+        try {
+          await thread.run("synthetic transport check");
+          process.exitCode = 1;
+        } catch (error) { process.stdout.write(error.message); }
+      `,
+      );
+      expect(message).toContain("Refusing a launch outside the synthetic SDK recorder");
       expect(() => captureArguments(recorder, [null], process.execPath)).toThrow(
         "synthetic SDK recorder",
       );

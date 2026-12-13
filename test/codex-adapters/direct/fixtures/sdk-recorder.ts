@@ -1,14 +1,20 @@
 import { accessSync, constants, lstatSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { withTempFixtureDir } from "../../../helpers/cli-test-utils";
+
+export const sdkRecorderPreload = fileURLToPath(
+  new URL("./sdk-recorder-preload.mjs", import.meta.url),
+);
 
 export interface SdkRecorder {
   cwd: string;
   executable: string;
   env(explicitPath?: string): NodeJS.ProcessEnv;
   readArgs(): string[][];
+  readTimeouts(): Array<number | null>;
 }
 
 export function withSdkRecorder<T>(
@@ -21,6 +27,12 @@ export function withSdkRecorder<T>(
     const codexHome = join(home, ".codex");
     const executable = join(root, "codex-recorder.cjs");
     const trace = join(root, "arguments.jsonl");
+    function calls(): Array<{ args: string[]; timeoutMs: number | null }> {
+      return readFileSync(trace, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+    }
     await mkdir(cwd);
     await mkdir(codexHome, { recursive: true });
     // Satisfy the helper's session-presence check without supplying credentials.
@@ -28,8 +40,9 @@ export function withSdkRecorder<T>(
     await writeFile(trace, "");
     const source = `#!/usr/bin/env node
 const args = process.argv.slice(2);
-require("node:fs").appendFileSync(${JSON.stringify(trace)}, JSON.stringify(args) + "\\n");
 if (args[0] !== "exec") process.exit(1);
+const timeoutMs = JSON.parse(process.env.FIXTURE_SDK_TIMEOUT);
+require("node:fs").appendFileSync(${JSON.stringify(trace)}, JSON.stringify({args, timeoutMs}) + "\\n");
 process.stdin.resume();
 process.stdin.on("end", () => {
   console.log(JSON.stringify({ type: "thread.started", thread_id: "fixture-thread" }));
@@ -64,12 +77,8 @@ process.stdin.on("end", () => {
           CDX_CHORES_CODEX_PATH: environmentPath,
         };
       },
-      readArgs() {
-        return readFileSync(trace, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => JSON.parse(line));
-      },
+      readArgs: () => calls().map((call) => call.args),
+      readTimeouts: () => calls().map((call) => call.timeoutMs),
     });
   });
 }

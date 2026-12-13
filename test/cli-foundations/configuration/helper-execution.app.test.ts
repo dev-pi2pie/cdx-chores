@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Command } from "commander";
@@ -8,41 +8,72 @@ import * as actions from "../../../src/cli/actions";
 import { registerRenameCommands } from "../../../src/cli/commands/rename";
 import { prepareConfiguration } from "../../../src/cli/program/configuration";
 import { createCapturedRuntime, REPO_ROOT, withTempFixtureDir } from "../../helpers/cli-test-utils";
-import { withSdkRecorder } from "../../codex-adapters/direct/fixtures/sdk-recorder";
+import {
+  sdkRecorderPreload,
+  withSdkRecorder,
+} from "../../codex-adapters/direct/fixtures/sdk-recorder";
 
 test("helper commands deliver their own settings and explicit overrides to the SDK", async () => {
   await withSdkRecorder(
-    async ({ cwd, env, readArgs }) => {
+    async ({ cwd, env, readArgs, readTimeouts }) => {
       await writeFile(
         join(cwd, "cdx-chores.toml"),
         `[interactive]
 codex-model = "Menu"
 codex-speed = "standard"
+codex-timeout = "57s"
+session-retention = "archive"
 [data.query.codex]
 codex-model = "Direct"
 codex-reasoning-effort = "HIGH"
 codex-provider = "Company"
+codex-timeout = "35s"
+session-retention = "delete"
 `,
       );
       await writeFile(join(cwd, "rows.csv"), "value\n1\n");
       const cli = join(REPO_ROOT, "src/bin.ts");
       const menu = join(import.meta.dir, "fixtures/interactive-query.ts");
       function run(file: string, ...args: string[]) {
-        return execFileSync(process.execPath, [file, ...args], {
-          cwd,
-          env: env(),
-          encoding: "utf8",
-          stdio: "pipe",
-          timeout: 10_000,
-        });
+        const rpc = join(import.meta.dir, "fixtures/retention-rpc.ts");
+        const result = spawnSync(
+          process.execPath,
+          ["--preload", sdkRecorderPreload, "--preload", rpc, file, ...args],
+          {
+            cwd,
+            env: env(),
+            encoding: "utf8",
+            stdio: "pipe",
+            timeout: 10_000,
+          },
+        );
+        expect(result.status, result.stderr).toBe(0);
+        return result;
       }
-      const report = JSON.parse(run(cli, "doctor", "config", "--json")).configuration.sections;
+      const report = JSON.parse(run(cli, "doctor", "config", "--json").stdout).configuration
+        .sections;
       const direct = report["data.query.codex"].effective;
       const query = ["data", "query", "codex", "rows.csv", "--intent", "Count rows", "--print-sql"];
-      run(cli, ...query);
-      run(cli, ...query, "--codex-model", "CLI");
-      run(menu);
-      run(menu, "interactive", "--codex-model", "Override");
+      expect(run(cli, ...query).stderr).toContain("fixture RPC thread/delete fixture-thread");
+      expect(
+        run(cli, ...query, "--codex-model", "CLI", "--session-retention", "keep").stderr,
+      ).not.toContain("fixture RPC");
+      const bare = run(menu);
+      expect(bare.stderr).toContain("Codex session retention: archive (project)");
+      expect(bare.stderr).toContain("fixture RPC thread/archive fixture-thread");
+      const explicit = run(
+        menu,
+        "interactive",
+        "--codex-model",
+        "Override",
+        "--session-retention",
+        "keep",
+        "--codex-timeout",
+        "40s",
+      );
+      expect(explicit.stderr).toContain("Codex session retention: keep (CLI)");
+      expect(explicit.stderr).not.toContain("fixture RPC");
+      expect(readTimeouts()).toEqual([35000, 35000, 57000, 40000]);
       const calls = readArgs();
       expect(calls).toHaveLength(4);
       const models = calls.map((args) => args[args.indexOf("--model") + 1]);
