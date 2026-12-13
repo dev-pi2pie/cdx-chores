@@ -93,7 +93,7 @@ Automated tests and CI must never send prompts to a live model provider, use per
 | Suite | How to verify Codex behavior |
 | --- | --- |
 | Unit | Inject responses or test pure logic without starting Codex. |
-| Application | Capture [SDK arguments](../../test/codex-adapters/direct/execution-transport.app.test.ts) with a recorder or run the [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs). |
+| Application | Use an [SDK argument recorder](../../test/codex-adapters/direct/execution-transport.app.test.ts), a [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs) or a [synthetic SDK executable](../../test/codex-benchmark/fixtures/sdk-retention-executable.mjs). Check [invalid CLI inputs](../../test/codex-benchmark/benchmark-validation.app.test.ts) before any Codex launch. |
 | Codex | Use the installed CLI for [protocol and discovery checks](../../test/codex-info/live-protocol.codex.test.ts). Route model requests to a [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts) that returns predetermined responses. |
 
 Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
@@ -134,7 +134,7 @@ bun test ./test/markdown-pdf/actions/rendering/pandoc-language.pandoc.test.ts --
 
 Bare `bun test` selects unit files. By default, `bunfig.toml` excludes `.app.test.ts`, `.codex.test.ts`, `.pandoc.test.ts`, and fixture inputs. The second example replaces the ignore patterns so Bun can select an integration file while excluding fixtures.
 
-Direct Bun commands do not provide the managed runner's prerequisite checks, isolated homes, retention, or overall process/directory ownership checks. Individual fixture helpers enforce their own cleanup rules. After a focused check, run the affected suite command to verify the managed workflow.
+Direct Bun commands skip the managed runner’s prerequisite checks, isolated homes, retention and suite-wide ownership checks. The [fixture launcher](../../scripts/testing/fixtures/fixture-process.ts) starts cleanup of active children on `SIGINT` or `SIGTERM` in both modes. An interrupted focused run rejects subsequent fixture launches. Only managed runs write process receipts for the suite. After a focused check, run the affected suite command to verify the managed workflow.
 
 ## Add or move tests
 

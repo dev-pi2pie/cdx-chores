@@ -35,7 +35,7 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 | Video                      | `test/video/`                                                                                                                                   | conversion actions, frame selection/export, command behavior, and Interactive flows                        |
 | Platform and utilities     | `test/codex-adapters/`, `test/fonts/`, `test/release-tooling/`, `test/utils/`                                                                   | shared adapter, font, release-tooling, and utility contracts                                               |
 | Codex discovery            | `test/codex-info/`                                                                                                                              | protocol parsing, transport, and isolated installed-Codex verification                                     |
-| Codex benchmark            | `test/codex-benchmark/`                                                                                                                         | tier rejection and malformed replies in unit tests, CLI outcomes and recovery, cancellation, and cleanup in Application tests |
+| Codex benchmark            | `test/codex-benchmark/`                                                                                                                         | [tier handling, CLI validation, trial rotation, retention and cleanup](#codex-benchmark) |
 | Test runner                | `test/test-runner/`                                                                                                                             | suite discovery, prerequisites, process/output ownership, reporting, retention, and terminal presentation  |
 | Shared fixtures            | `test/fixtures/`                                                                                                                                | checked-in data consumed by more than one accepted owner                                                   |
 | Global helpers             | `test/helpers/`                                                                                                                                 | independently reused, feature-neutral test infrastructure only                                             |
@@ -51,6 +51,12 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 ### CLI Registration
 
 `test/cli-foundations/options/codex-execution-scope.app.test.ts` owns Codex execution-option registration scope. Its complete scenario matrix parses arguments through fresh Commander programs and real command registration, with captured output and a guard against action entry. Representative subprocess checks retain source-CLI startup, output routing, exit behavior, and rejection before input processing or file creation. They use Bun's source entrypoint and do not establish packaged Node compatibility. Execution-option parsing and Codex information routing retain their separate test owners.
+
+### Codex Benchmark
+
+Application tests cover [rejection before launch](../../test/codex-benchmark/benchmark-validation.app.test.ts), [multi-model trial rotation](../../test/codex-benchmark/benchmark-runner.app.test.ts) and [synthetic SDK failures, cancellation and worker cleanup](../../test/codex-benchmark/sdk-retention.app.test.ts). Unit tests cover tier rejection and malformed replies.
+
+The Codex suite checks [CLI requests and persisted rollouts](../../test/codex-benchmark/benchmark-cli.codex.test.ts), [SDK retention](../../test/codex-benchmark/sdk-retention.codex.test.ts) and service tiers through both the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts) and [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts). These checks use the installed CLI with [predetermined loopback responses](../guides/testing.md#codex-test-isolation).
 
 ### Document Rename
 
