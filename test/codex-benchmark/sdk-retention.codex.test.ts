@@ -30,7 +30,7 @@ test.each(cases)(
   async ({ scenario, baseline, answers, wireTiers }) => {
     const requests = await captureSpeedRequest(
       baseline,
-      async ({ cwd, env, start }) => {
+      async ({ cwd, start }) => {
         const driverPath = await buildNodeCaller(
           join(import.meta.dir, "fixtures", "sdk-retention-probe.ts"),
           cwd,
@@ -38,7 +38,6 @@ test.each(cases)(
         const result = await start({
           executable: "node",
           args: [driverPath, scenario, fixturePrompt, fixtureAnswer],
-          env,
           timeoutMs: 12_000,
         }).completion;
         expect(result.ok, `${lifecycleDiagnostic(result)}\n${result.stderr}`).toBe(true);

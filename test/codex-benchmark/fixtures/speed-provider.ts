@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { access, constants, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { lifecycleDiagnostic, withLiveCodexFixture } from "../../codex-info/live-fixture";
@@ -96,9 +96,12 @@ const stream = (answer: string) =>
     .join("");
 
 type Fixture = Parameters<Parameters<typeof withLiveCodexFixture>[0]>[0];
-type ProbeFixture = Pick<Fixture, "start" | "close" | "cwd"> & {
+type ProbeLaunch = Omit<Parameters<Fixture["start"]>[0], "env">;
+
+export type ProbeFixture = Pick<Fixture, "close" | "cwd"> & {
   codex: string;
-  env: NodeJS.ProcessEnv;
+  env: Readonly<NodeJS.ProcessEnv & { CODEX_HOME: string }>;
+  start(options: ProbeLaunch): ReturnType<Fixture["start"]>;
 };
 
 export async function captureSpeedRequest(
@@ -106,6 +109,7 @@ export async function captureSpeedRequest(
   exercise: (fixture: ProbeFixture) => Promise<void>,
   answers: string | readonly string[] = fixtureAnswer,
 ) {
+  await access(codex, constants.X_OK);
   const requests: Record<string, unknown>[] = [];
   await withLiveCodexFixture(async ({ root, cwd, env, start, close }) => {
     const home = join(root, "home", ".codex");
@@ -124,6 +128,9 @@ export async function captureSpeedRequest(
       },
     });
     try {
+      if (provider.url.origin !== `http://127.0.0.1:${provider.port}`) {
+        throw new Error("The Codex test provider must use the fixture loopback address.");
+      }
       const catalogPath = join(home, "model-catalog.json");
       await writeFile(catalogPath, JSON.stringify(catalog));
       await writeFile(
@@ -148,11 +155,18 @@ export async function captureSpeedRequest(
           "ultrafast_mode = true",
         ].join("\n"),
       );
+      // Bind every child to this home and provider, including focused runs outside the managed suite.
+      const probeEnv = Object.freeze({
+        ...env,
+        CODEX_HOME: home,
+        CDX_CHORES_CODEX_PATH: codex,
+        NO_PROXY: "127.0.0.1",
+      });
       await exercise({
         codex,
         cwd,
-        env: { ...env, CODEX_HOME: home, NO_PROXY: "127.0.0.1" },
-        start,
+        env: probeEnv,
+        start: (options) => start({ ...options, env: probeEnv }),
         close,
       });
     } finally {
@@ -162,12 +176,11 @@ export async function captureSpeedRequest(
   return requests;
 }
 
-export async function runSdkProbe({ codex, cwd, env, start }: ProbeFixture, selection?: string) {
+export async function runSdkProbe({ codex, cwd, start }: ProbeFixture, selection?: string) {
   const driver = join(REPO_ROOT, "test/codex-benchmark/fixtures/sdk-speed-probe.ts");
   const result = await start({
     executable: "node",
     args: [driver, codex, cwd, fixturePrompt, ...(selection === undefined ? [] : [selection])],
-    env,
     timeoutMs: 8_000,
   }).completion;
   if (!result.ok) {

@@ -15,7 +15,7 @@ test.each(speedCases)(
     const requests = await captureSpeedRequest(
       baseline,
       async ({ codex, cwd, env, start, close }) => {
-        const owned = start({ executable: codex, args: ["app-server"], env, timeoutMs: 12_000 });
+        const owned = start({ executable: codex, args: ["app-server"], timeoutMs: 12_000 });
         const completedTurns = new Map<string, string>();
         const notifications = new EventEmitter();
         const client = new LiveProtocolClient(

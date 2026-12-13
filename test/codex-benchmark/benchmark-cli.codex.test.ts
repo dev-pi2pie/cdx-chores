@@ -4,16 +4,17 @@ import { join } from "node:path";
 
 import { lifecycleDiagnostic } from "../codex-info/live-fixture";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
-import { captureSpeedRequest, fixtureModel, speedCases } from "./fixtures/speed-provider";
+import {
+  type ProbeFixture,
+  captureSpeedRequest,
+  fixtureModel,
+  speedCases,
+} from "./fixtures/speed-provider";
 
-type Fixture = Parameters<Parameters<typeof captureSpeedRequest>[1]>[0];
-
-function runCli(fixture: Fixture, args: string[]) {
-  const { start, env, codex } = fixture;
+function runCli({ start }: ProbeFixture, args: string[]) {
   return start({
     executable: process.execPath,
     args: [join(REPO_ROOT, "src/bin.ts"), ...args],
-    env: { ...env, CDX_CHORES_CODEX_PATH: codex },
     timeoutMs: 18_000,
   }).completion;
 }
@@ -34,7 +35,7 @@ test.each(speedCases.filter(({ selection }) => selection === undefined))(
   "benchmark CLI inherits the configured tier: $label",
   async ({ baseline, wireTier }) => {
     const requests = await captureSpeedRequest(baseline, async (fixture) => {
-      const config = join(fixture.env.CODEX_HOME!, "config.toml");
+      const config = join(fixture.env.CODEX_HOME, "config.toml");
       await writeFile(
         config,
         'model_reasoning_effort = "low"\n' + (await readFile(config, "utf8")),
@@ -45,8 +46,8 @@ test.each(speedCases.filter(({ selection }) => selection === undefined))(
       const configured = baseline === "fast" ? "Fast" : "Standard";
       expect(result.stdout).toContain(`Inherited (configured ${configured})`);
       expect(result.stdout).toContain("Inherited (Low)");
-      expect(await rollouts(fixture.env.CODEX_HOME!, "sessions")).toHaveLength(2);
-      expect(await rollouts(fixture.env.CODEX_HOME!, "archived_sessions")).toEqual([]);
+      expect(await rollouts(fixture.env.CODEX_HOME, "sessions")).toHaveLength(2);
+      expect(await rollouts(fixture.env.CODEX_HOME, "archived_sessions")).toEqual([]);
     });
     expect(requests.map((request) => [request.model, request.service_tier])).toEqual([
       [fixtureModel, wireTier],
@@ -62,7 +63,7 @@ test.each(speedCases.filter(({ selection }) => selection === undefined))(
 test("benchmark CLI rotates two speeds with a fixed prompt and archives each trial", async () => {
   const prompt = "Compare these fixture rows: α and β.\n";
   const requests = await captureSpeedRequest("default", async (fixture) => {
-    const home = fixture.env.CODEX_HOME!;
+    const home = fixture.env.CODEX_HOME;
     await writeFile(join(fixture.cwd, "prompt.txt"), prompt);
     const result = await runCli(fixture, [
       "codex-bench",
@@ -102,7 +103,7 @@ test("benchmark CLI rotates two speeds with a fixed prompt and archives each tri
 test("benchmark CLI sends only the explicit pairs and inherits the configured tier", async () => {
   const secondModel = `${fixtureModel}=b`;
   const requests = await captureSpeedRequest("fast", async (fixture) => {
-    const catalogPath = join(fixture.env.CODEX_HOME!, "model-catalog.json");
+    const catalogPath = join(fixture.env.CODEX_HOME, "model-catalog.json");
     const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as {
       models: Array<{ slug: string }>;
     };
