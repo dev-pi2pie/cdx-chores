@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { globSync } from "node:fs";
 import { basename, join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { withCodexReadOnlyThread } from "../../../src/adapters/codex/shared";
 import { draftDataQueryWithCodex } from "../../../src/cli/data-query/runner";
@@ -12,45 +11,16 @@ const cwd = process.cwd();
 const home = process.env.CODEX_HOME;
 assert(home);
 
-async function probeSyntheticTurn() {
-  assert(fixturePrompt);
-  const abort = new AbortController();
-  const sessionRetention = scenario === "delete-close-error" ? "delete" : "archive";
-  try {
-    const result = await withCodexReadOnlyThread(
-      cwd,
-      {
-        codexPathOverride: fixturePrompt,
-        ...(scenario === "default-keep" ? {} : { codexExecution: { sessionRetention } }),
-      },
-      async (thread) => {
-        const turn = thread.run("Run the synthetic probe.", { signal: abort.signal });
-        if (scenario === "cancelled") {
-          // Wait until the SDK itself has observed the thread.started event.
-          while (!thread.id) await delay(10);
-          abort.abort();
-        }
-        const result = await turn;
-        if (scenario === "work-error" || scenario === "delete-close-error")
-          throw new Error("Original helper error.");
-        return result;
-      },
-    );
-    console.log(result.finalResponse);
-  } catch (error) {
-    console.log(error instanceof Error ? error.message : String(error));
-  }
-}
-
-if (scenario === "one-shot" || scenario === "reuse")
-  execFileSync("git", ["init", "--quiet"], { cwd });
+assert(scenario === "one-shot" || scenario === "reuse");
+assert(fixturePrompt && fixtureAnswer);
+execFileSync("git", ["init", "--quiet"], { cwd });
 
 const active = () => globSync(join(home, "sessions", "**", "rollout-*.jsonl")).sort();
 const archived = () => globSync(join(home, "archived_sessions", "rollout-*.jsonl")).sort();
 
 if (scenario === "one-shot") {
   await withCodexReadOnlyThread(cwd, {}, async (thread) => {
-    const turn = await thread.run(fixturePrompt!);
+    const turn = await thread.run(fixturePrompt);
     assert.equal(turn.finalResponse, fixtureAnswer);
   });
   const sentinel = active();
@@ -67,12 +37,12 @@ if (scenario === "one-shot") {
   });
   assert.deepEqual(active(), sentinel);
   assert.deepEqual(archived(), []);
-} else if (scenario === "reuse") {
+} else {
   const rollout = await withCodexReadOnlyThread(
     cwd,
     { codexExecution: { speed: "standard", sessionRetention: "archive" } },
     async (thread) => {
-      assert.equal((await thread.run(fixturePrompt!)).finalResponse, fixtureAnswer);
+      assert.equal((await thread.run(fixturePrompt)).finalResponse, fixtureAnswer);
       const threadId = thread.id;
       assert(threadId);
       const afterFirst = active();
@@ -93,6 +63,4 @@ if (scenario === "one-shot") {
     archived().map((path) => basename(path)),
     [rollout],
   );
-} else {
-  await probeSyntheticTurn();
 }
