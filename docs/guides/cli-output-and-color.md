@@ -43,6 +43,15 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 `--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. Theme values are case-insensitive. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
 
+For commands and Interactive startup, `--color-theme` wins over `color-theme` in the `cli` section of a configuration file. A project preference overrides the user preference. An explicit `auto` restores detection even when a lower-priority file selects a fixed theme. For example, a project can restore automatic detection with this `cdx-chores.toml`.
+
+```toml
+[cli]
+color-theme = "auto"
+```
+
+Use `--config ./alternative.toml` before the command to select only that file or `--no-config` to bypass file preferences. Help and version work without loading these files.
+
 ```bash
 cdx-chores --color-theme=light
 cdx-chores --color-theme=light --version
@@ -58,7 +67,7 @@ Doctor identifies the theme source as `Ghostty config`. The CLI checks which Gho
 
 ### Ghostty launch hint
 
-A valid launch hint takes priority over the saved configuration. An explicit `--color-theme=light` or `--color-theme=dark` always takes priority.
+A valid launch hint takes priority over the saved Ghostty configuration. A fixed CLI palette chosen through a flag or configuration file takes priority over the hint.
 
 To supply a palette hint, add the matching line to each Ghostty theme file you use, reload the configuration, and open a new pane. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
 

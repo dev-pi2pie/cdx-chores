@@ -44,7 +44,7 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 
 ### CLI Configuration
 
-[Configuration tests](../../test/cli-foundations/configuration/) cover command scope, shared validators, simulated platform paths, native file loading, issue scope and preference precedence. Benchmark checks use synthetic counts without generating trials. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
+[Configuration tests](../../test/cli-foundations/configuration/) cover command scope, shared validators, simulated platform paths, native file loading, issue scope, preference precedence and startup routing. Interactive checks compare both entry points before any helper runs. Benchmark checks use synthetic counts without generating trials. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
 
 ### CLI Registration
 

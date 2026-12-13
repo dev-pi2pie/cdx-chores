@@ -58,3 +58,11 @@ Node.js checks of the private loader and resolver covered all three formats and 
 ### Handoff to CLI startup
 
 The CLI accepts the updated flag values. File discovery and resolution remain internal. [CLI startup](../plan-2026-12-13-unified-cli-configuration.md#phase-4-cli-startup-and-global-options) will supply explicit CLI preferences, load the selected files and share the resulting snapshot. Doctor and workflow integration remain open.
+
+## Phase 4. CLI startup and global options
+
+[CLI startup](../../../src/command.ts) routes both Interactive entry points through one pre-action hook. It [loads the selected files](../../../src/cli/program/configuration.ts), captures only explicit preferences, resolves the palette and blocks affected commands before work begins. Standalone Doctor remains available for recovery. Help and version bypass discovery. The [color guide](../../guides/cli-output-and-color.md) explains theme precedence.
+
+The managed run started at `e23ab144` passed 2,837 application cases. Review of `7e97a1f0..e23ab144` identified flag-shaped values consumed as global selectors after a subcommand and a lost cancellation status during palette preparation. The [argument scanner](../../../src/cli/program/argv.ts) now respects ancestor options. Version and diagnostic styling preserve exit 130 on cancellation. Regression checks cover Dark fallback and distinguish top-level Doctor from DuckDB Doctor.
+
+At `e342c944`, 2,830 unit cases, 25 focused application cases and recurring checks passed. The packaged Node.js CLI exercised all three file modes, user and project theme precedence, automatic fallback, recovery, selector conflicts, non-TTY startup and masking of external paths with `--absolute`. Re-review of `7e97a1f0..e342c944` found no outstanding issues. Helper and benchmark execution still await integration.

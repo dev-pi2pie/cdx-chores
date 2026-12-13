@@ -71,11 +71,11 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 ## Phase 4. CLI startup and global options
 
-- [ ] Integrate `--config <path>` and `--no-config` into [CLI startup](../../src/command.ts). Reject conflicting modes and repeated `--config`. Protect flag-like option values and tokens after `--`.
-- [ ] Use the same resolution path for bare TTY startup and explicit `interactive`. Apply [theme precedence](../researches/research-2026-12-13-unified-cli-configuration.md#color-theme-resolution) before palette detection. Preserve per-stream color suppression and the non-TTY startup diagnostic.
-- [ ] When configuration blocks a command, write a concise diagnostic to stderr and exit 2 before work begins. Keep help, version, standalone Doctor and `--no-config` usable with broken automatic files.
-- [ ] Run one normal command with `--absolute` and `--config` pointing to an invalid file outside known roots. Verify that stderr shows `<external>` and omits the private path.
-- [ ] Exercise all three file modes through the built Node CLI and verify that `auto` can replace a fixed theme and fall back to Dark. Compare the startup snapshots from both Interactive entry points and check explicit preference overrides there. Verify helper execution in Phase 6.
+- [x] Integrate `--config <path>` and `--no-config` into [CLI startup](../../src/command.ts). Reject conflicting modes and repeated `--config`. Protect flag-like option values and tokens after `--`.
+- [x] Use the same resolution path for bare TTY startup and explicit `interactive`. Apply [theme precedence](../researches/research-2026-12-13-unified-cli-configuration.md#color-theme-resolution) before palette detection. Preserve per-stream color suppression and the non-TTY startup diagnostic.
+- [x] When configuration blocks a command, write a concise diagnostic to stderr and exit 2 before work begins. Keep help, version, standalone Doctor and `--no-config` usable with broken automatic files.
+- [x] Run one normal command with `--absolute` and `--config` pointing to an invalid file outside known roots. Verify that stderr shows `<external>` and omits the private path.
+- [x] Exercise all three file modes through the built Node CLI and verify that `auto` can replace a fixed theme and fall back to Dark. Compare the startup snapshots from both Interactive entry points and check explicit preference overrides there. Verify helper execution in Phase 6.
 
 ## Phase 5. Doctor configuration inspection
 
