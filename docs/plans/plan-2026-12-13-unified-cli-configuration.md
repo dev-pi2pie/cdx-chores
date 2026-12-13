@@ -12,6 +12,7 @@ Let users open Interactive with their usual preferences, override individual set
 ## Related Research
 
 - [Unified CLI configuration and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md) defines the supported behavior and [verification scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) for all eight phases.
+- Settle the [internal parsing API](../researches/research-2026-12-13-internal-structured-data-parsing.md) before starting this plan. Phase 1 needs to know how validators distinguish an integer from a rounded fraction. Phase 2 integrates the parser and its file-level diagnostics.
 
 ## Implementation principles
 
@@ -37,7 +38,7 @@ For each phase, record the changes and decisions, tested revision, checks and re
 
 - [ ] Implement [platform discovery](../researches/research-2026-12-13-unified-cli-configuration.md#user-directory-priority) using Node's runtime platform. Select at most one user file and one working-directory file. Apply directory priority before extension priority and read overlapping selections once.
 - [ ] Support explicit and disabled modes without probing automatic candidates. Preserve discovery evidence and [aliased paths](../researches/research-2026-12-13-unified-cli-configuration.md#explain-discovery-and-effective-settings) for diagnostics. If an error prevents selecting or reading the winning file, stop that search without fallback. Ignore errors probing shadowed candidates. Keep other readable sources available to Doctor.
-- [ ] Evaluate parser dependencies for Node.js compatibility and bundle impact. Parse TOML according to its grammar. Reject comments and trailing commas in strict JSON and accept both in JSONC. Detect duplicate definitions before values can be overwritten.
+- [ ] Verify the internal parser on Node.js against the [parsing criteria](../researches/research-2026-12-13-internal-structured-data-parsing.md#verification-criteria), including full TOML 1.1.0 support. Check bundle impact and confirm the dependency graph is unchanged. Reject comments and trailing commas in strict JSON and accept both in JSONC. Detect duplicate definitions before values can be overwritten.
 - [ ] Exercise synthetic Unix, Windows and WSL roots, XDG replacement, missing and inaccessible paths, shadowed files and explicit path failures. Compare equivalent files across formats and verify private paths stay out of errors.
 
 ## Phase 3. Preference resolution and validation

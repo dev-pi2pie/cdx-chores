@@ -315,7 +315,7 @@ For example, start with the [user matrix](#keep-helper-and-benchmark-settings-in
 
 The [run-count parser](../../src/cli/commands/codex-bench.ts) checks an individual count, but the [progress display](../../src/cli/codex-bench/progress.ts) currently multiplies and adds counts without checking the results. Use one calculation for Doctor, benchmark execution and progress, including execution with JSON output.
 
-Validate individual inputs in each source, including a positive safe integer for `runs`. After resolving the comparison and run count (default 3), calculate the following counts from the [workload rules](../../src/adapters/codex/benchmark/types.ts) without generating pairs or trials.
+Validate individual inputs in each source. For `runs`, require a positive safe integer. Files must use a [native integer token](research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens). The CLI continues to accept decimal digits only. After resolving the comparison and run count (default 3), calculate the following counts from the [workload rules](../../src/adapters/codex/benchmark/types.ts) without generating pairs or trials.
 
 | Count | Calculation |
 | --- | --- |
@@ -511,7 +511,9 @@ Keep discovery evidence and issues visible. In the conflict example, only `codex
 
 Keep file values out of parser defaults so [Commander conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Resolve settings once per invocation. Retain the source of each value and every section's validation results for Interactive Doctor.
 
-Use one set of command definitions for TOML, strict JSON and JSONC. Allow comments and trailing commas in JSONC. Reject empty lists for repeatable options. Share value validators with the CLI and identify configurable options in command help. Keep parsers compatible with the Node.js runtime.
+Use one set of command definitions for TOML, strict JSON and JSONC. Allow comments and trailing commas in JSONC. Reject empty lists for repeatable options. Share value validators with the CLI and identify configurable options in command help.
+
+Use the [internal parsing API](research-2026-12-13-internal-structured-data-parsing.md) for full TOML 1.1.0, strict JSON and JSONC on Node.js without adding dependencies. Preserve types and source locations so [validation](#validation-scope) can distinguish file failures from command errors. The [proposed resource limits](research-2026-12-13-internal-structured-data-parsing.md#proposed-resource-limits) still need verification.
 
 ## Verification Scenarios
 
