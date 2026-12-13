@@ -1,10 +1,12 @@
-import {
-  benchmarkWorkload,
-  type BenchmarkSelection,
-  type BenchmarkTrial,
-  type BenchmarkWorkloadOptions,
+import type {
+  BenchmarkSelection,
+  BenchmarkTrial,
+  BenchmarkWorkloadOptions,
 } from "../../adapters/codex/benchmark/types";
+import type { CodexSessionRetention } from "../../utils/codex-session-retention";
 import { getCliColors } from "../colors";
+import { checkedBenchmarkCounts } from "../configuration/workload";
+import { writeSessionRetention } from "../session-retention";
 import { safeTerminalText } from "../terminal-text";
 import { getDisplayWidth, truncateToDisplayWidth } from "../text-display-width";
 import { createReflowingTerminalBlock } from "../tui/reflowing-block";
@@ -24,8 +26,15 @@ function formatReportedTotal(count: number | null | undefined, partial: boolean)
 export function createBenchmarkProgress(
   runtime: CliRuntime,
   workload: BenchmarkWorkloadOptions,
-  options: { transient?: boolean; showTokenUsage?: boolean; now?: () => number } = {},
+  options: {
+    counts?: ReturnType<typeof checkedBenchmarkCounts>;
+    sessionRetention?: CodexSessionRetention;
+    transient?: boolean;
+    showTokenUsage?: boolean;
+    now?: () => number;
+  } = {},
 ) {
+  const { pairs, measured, warmups, total } = options.counts ?? checkedBenchmarkCounts(workload);
   const stream = runtime.stderr as NodeJS.WriteStream;
   const tty = Boolean(stream.isTTY);
   const frame = tty ? createReflowingTerminalBlock(stream) : undefined;
@@ -33,27 +42,26 @@ export function createBenchmarkProgress(
   const now = options.now ?? (() => performance.now());
   const usage =
     !options.transient && options.showTokenUsage ? createTokenUsageAccumulator() : undefined;
-  let combinations = 0;
-  for (const _ of benchmarkWorkload({ ...workload, runs: 0 })) combinations++;
-  const measuredTrials = combinations * workload.runs;
-  const trialCount = measuredTrials + combinations;
   let position = 0;
   let active: { selection: BenchmarkSelection; since: number; streaming: boolean } | undefined;
   let previousLine: string | undefined;
   let stopped = false;
 
   if (!options.transient) {
-    const plural = combinations === 1 ? "" : "s";
+    const plural = pairs === 1 ? "" : "s";
     stream.write(
-      `${combinations} combination${plural} · ${measuredTrials} measured trial${measuredTrials === 1 ? "" : "s"} + ${combinations} warm-up${plural}\n`,
+      `${pairs} combination${plural} · ${measured} measured trial${measured === 1 ? "" : "s"} + ${warmups} warm-up${plural}\n`,
     );
+    const source =
+      runtime.configuration?.sections["codex-bench"].effective?.["session-retention"]?.source;
+    writeSessionRetention(runtime, stream, options.sessionRetention, source);
   }
 
   function draw(force = false): void {
     if (!frame || !active) return;
     const width = Math.max(0, frame.columns() - 1);
     const { selection, since, streaming } = active;
-    const prefix = `[${position}/${trialCount}]`;
+    const prefix = `[${position}/${total}]`;
     const model = safeTerminalText(selection.model ?? "Inherited model");
     const speed =
       selection.requestedSpeed === null

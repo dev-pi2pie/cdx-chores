@@ -7,6 +7,7 @@ import type { BenchmarkCase, BenchmarkWorkloadOptions } from "../../adapters/cod
 import { handleBenchmarkSignals } from "../../adapters/codex/benchmark/signals";
 import type { CodexSpeed } from "../../utils/codex-execution";
 import { isRunCount, parseBenchmarkCase } from "../configuration/values";
+import { checkedBenchmarkCounts } from "../configuration/workload";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { formatBenchmarkReportPath } from "../codex-bench/paths";
 import { buildBenchmarkReport, type BenchmarkPrompt } from "../codex-bench/report";
@@ -49,6 +50,21 @@ function parseCase(value: string, previous: BenchmarkCase[] = []): BenchmarkCase
   }
 }
 
+// Commander stores positive and negative spellings under the same option name.
+function toggle(flags: string, description: string) {
+  const enabled = !flags.startsWith("--no-");
+  return new Option(flags, description).argParser<boolean>((_, previous) => {
+    if (previous !== undefined && previous !== enabled) {
+      const name = flags.replace(/^--(no-)?/, "");
+      throw new CliError(`--${name} cannot be used with --no-${name}.`, {
+        exitCode: 2,
+        code: "INVALID_INPUT",
+      });
+    }
+    return enabled;
+  });
+}
+
 function parseRuns(value: string, previous: number | undefined): number {
   if (previous !== undefined) throw new InvalidArgumentError("--runs may only be specified once.");
   const count = Number(value);
@@ -75,9 +91,6 @@ async function loadPrompt(cwd: string, path?: string): Promise<BenchmarkPrompt> 
 }
 
 async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkCommandOptions) {
-  const prompt = await loadPrompt(runtime.cwd, options.promptFile);
-  const { runCodexBenchmark } = await import("../../adapters/codex/benchmark");
-  const cancellation = new AbortController();
   const workload: BenchmarkWorkloadOptions = {
     ...(options.case
       ? { cases: options.case }
@@ -86,11 +99,19 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
     reasoningEffort: options.codexReasoningEffort,
     runs: options.runs ?? 3,
   };
+  const section = runtime.configuration?.sections["codex-bench"];
+  const counts =
+    (section?.status === "valid" && section.workload) || checkedBenchmarkCounts(workload);
+  const prompt = await loadPrompt(runtime.cwd, options.promptFile);
+  const { runCodexBenchmark } = await import("../../adapters/codex/benchmark");
+  const cancellation = new AbortController();
   const sessionRetention = resolveCodexSessionRetention(options.sessionRetention);
   const progress =
     options.json && !(runtime.stderr as NodeJS.WriteStream).isTTY
       ? undefined
       : createBenchmarkProgress(runtime, workload, {
+          counts,
+          sessionRetention,
           transient: options.json,
           showTokenUsage: options.showTokenUsage && !options.compact,
         });
@@ -199,13 +220,17 @@ export function registerCodexBenchCommand(program: Command, runtime: CliRuntime)
       parseRuns,
     )
     .option("--prompt-file <path>", "UTF-8 prompt file (default: built-in sample)")
-    .option("--compact", "Show medians and optional token totals")
+    .addOption(toggle("--compact", "Show medians and optional token totals"))
+    .addOption(toggle("--no-compact", "Override compact output with the detailed report"))
     .option("--json", "Write one JSON report to stdout")
     .option("--show-prompt", "Include the submitted prompt")
-    .option("--show-token-usage", "Include token usage and warm-up totals")
+    .addOption(toggle("--show-token-usage", "Include token usage and warm-up totals"))
+    .addOption(toggle("--no-show-token-usage", "Omit configured token usage and warm-up totals"))
     .addHelpText(
       "after",
       "\nChoose either a model/speed matrix or explicit --case pairs. Omitted Codex settings are inherited.\n" +
+        "Any CLI model, speed or case replaces the full [codex-bench] comparison.\n" +
+        "Other flags override only their matching file settings. Inspect with doctor config.\n" +
         "Each combination or case occurrence gets one warm-up before its measured trials.\n" +
         "Cases run in input order each round. Repeated pairs share a summary row.\n\n" +
         "Examples\n" +

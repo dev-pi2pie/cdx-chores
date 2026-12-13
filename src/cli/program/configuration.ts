@@ -71,7 +71,7 @@ export async function prepareConfiguration(
   if (!issue) {
     // Only supply file winners after parsing. Leave CLI-only consent and activation flags alone.
     const section = commandSection(path);
-    if (section !== "cli" && section !== "codex-bench") {
+    if (section !== "cli") {
       const effective = snapshot.sections[section].effective;
       for (const { key, name } of preferenceOptions(command, section)) {
         const entry = effective?.[key];
@@ -88,6 +88,7 @@ export async function prepareConfiguration(
     label +
       " Configuration · " +
       describeIssue(issue) +
+      (issue.code === "workload" ? ". Reduce the comparison or runs" : "") +
       ". Run `cdx-chores doctor config` for details.",
     {
       exitCode: 2,

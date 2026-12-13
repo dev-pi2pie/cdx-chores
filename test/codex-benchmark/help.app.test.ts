@@ -19,6 +19,9 @@ test("benchmark help explains shared runs, inheritance, retention and both outpu
     "codex-bench --codex-model MODEL --codex-speed standard --codex-speed fast",
   );
   expect(help).toContain("--compact Show medians");
+  expect(help).toContain("--no-compact");
+  expect(help).toContain("--no-show-token-usage");
+  expect(help).toContain("replaces the full [codex-bench] comparison");
   expect(help).toContain("--json Write one JSON report to stdout");
 });
 

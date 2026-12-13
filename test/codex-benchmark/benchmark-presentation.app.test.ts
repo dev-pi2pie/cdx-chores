@@ -11,7 +11,8 @@ import {
   withStderrTtyPreload,
 } from "./fixtures/runner";
 
-const startup = "1 combination · 1 measured trial + 1 warm-up\n";
+const retention = "Codex session retention: keep (default)\n";
+const startup = "1 combination · 1 measured trial + 1 warm-up\n" + retention;
 
 test("compact output counts case occurrences in progress and merges repeated pairs in the table", async () => {
   await withRunnerFixture({}, async ({ options }) => {
@@ -26,7 +27,7 @@ test("compact output counts case occurrences in progress and merges repeated pai
       "--no-color",
     ]).completion;
     expect(result.ok).toBe(true);
-    expect(result.stderr).toBe("3 combinations · 3 measured trials + 3 warm-ups\n");
+    expect(result.stderr).toBe("3 combinations · 3 measured trials + 3 warm-ups\n" + retention);
     expect(
       result.stdout
         .split("\n")
@@ -421,7 +422,8 @@ test("clears transient JSON progress before writing the report with prompt and u
       expect(run.stderr).toContain("Waiting for text");
       expect(run.stderr).toContain("Streaming");
       expect(run.stderr).not.toContain("private fixture chunk");
-      expect(run.stderr).not.toContain(startup.trim());
+      expect(run.stderr).not.toContain("1 combination ·");
+      expect(run.stderr).not.toContain("retention:");
       expect(run.stderr).not.toContain("reported 230 tokens");
 
       const writes = await readWrites();

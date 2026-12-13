@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { startFixtureProcess } from "../../scripts/testing/fixtures/fixture-process";
 import { REPO_ROOT, withTempFixtureDir } from "../helpers/cli-test-utils";
+import { startCliBenchmark, withRunnerFixture } from "./fixtures/runner";
 
 test("benchmark CLI rejects invalid runs, speed, retention and prompt files before Codex starts", async () => {
   let stopped = true;
@@ -21,6 +22,8 @@ test("benchmark CLI rejects invalid runs, speed, retention and prompt files befo
       await writeFile(join(cwd, "empty.txt"), " \n");
       await writeFile(join(cwd, "invalid.txt"), Buffer.from([0xff]));
       for (const { args, message } of [
+        { args: ["--compact", "--no-compact"], message: "cannot be used with" },
+        { args: ["--no-show-token-usage", "--show-token-usage"], message: "cannot be used with" },
         { args: ["--runs", "0"], message: "positive integer" },
         { args: ["--runs", "2.5"], message: "positive integer" },
         { args: ["--runs", "1", "--runs", "2"], message: "may only be specified once" },
@@ -73,3 +76,29 @@ test("benchmark CLI rejects invalid runs, speed, retention and prompt files befo
     () => stopped,
   );
 }, 25_000);
+
+test("unsafe totals block prompt reads and startup until a smaller override wins", async () => {
+  await withRunnerFixture({}, async ({ options, trace }) => {
+    await writeFile(
+      join(options.cwd, "cdx-chores.toml"),
+      `[codex-bench]\nruns = ${Number.MAX_SAFE_INTEGER}\n`,
+    );
+    const rejected = await startCliBenchmark({ ...options, runs: undefined }, [
+      "--json",
+      "--prompt-file",
+      "missing.txt",
+    ]).completion;
+    expect(rejected.exitCode).toBe(2);
+    expect(rejected.stdout).toBe("");
+    expect(rejected.stderr).toContain("Unsafe benchmark workload");
+    expect(rejected.stderr).toContain("runs (project");
+    expect(rejected.stderr).not.toContain("missing.txt");
+    expect(await trace()).toEqual([]);
+    const recovered = await startCliBenchmark(options, ["--json"]).completion;
+    expect(recovered.ok, recovered.stderr).toBe(true);
+    expect(JSON.parse(recovered.stdout).run).toMatchObject({
+      warmupTrials: 1,
+      completedMeasuredTrials: 1,
+    });
+  });
+});

@@ -127,7 +127,9 @@ test("benchmark CLI sends only the explicit pairs and inherits the configured ti
     if (!result.ok) throw new Error(`${lifecycleDiagnostic(result)}\n${result.stderr}`);
     expect(result.stdout).toContain("3/3 measured trials (3 warm-ups)");
     expect(result.stdout).toContain("Inherited (configured Fast)");
-    expect(result.stderr).toBe("3 combinations · 3 measured trials + 3 warm-ups\n");
+    expect(result.stderr).toBe(
+      "3 combinations · 3 measured trials + 3 warm-ups\nCodex session retention: keep (default)\n",
+    );
   });
   const pairs = [
     [fixtureModel, undefined],
