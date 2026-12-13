@@ -9,7 +9,7 @@ agent: codex
 
 Let users start `cdx-chores` with their usual Interactive preferences, override individual settings for a project and inspect where each value came from. Keep helper preferences independent of benchmark comparisons.
 
-This proposal extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Implementation and verification are pending.
+This proposal extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). CLI value normalization is available. File-based startup and Doctor inspection are pending.
 
 ## Current Behavior
 
@@ -23,13 +23,13 @@ The [option definitions](../../src/cli/options/codex-execution-option.ts) and [b
 | Provider and reasoning effort | One of each, reasoning defaults to `low` | One of each for the invocation, reasoning inherits from Codex |
 | [Timeout](../guides/codex-timeouts-retries-and-recovery.md) | Per request attempt where supported | No `--codex-timeout` option |
 
-The [current validators](../../src/utils/codex-execution.ts) require lowercase speed and reasoning values. The accepted efforts match the `ModelReasoningEffort` type in [`@openai/codex-sdk` 0.177.4](../../bun.lock) at the time of review. Neither `--codex-reasoning-effort` nor `--codex-speed` accepts the literal `inherit`. In `--case model-a=inherit` it applies only to that case's speed.[^cases]
+The [execution validators](../../src/utils/codex-execution.ts) receive canonical lowercase speed and reasoning values from the [input parsers](../../src/cli/configuration/values.ts). The accepted efforts match the `ModelReasoningEffort` type in [`@openai/codex-sdk` 0.177.4](../../bun.lock) at the time of review. Neither `--codex-reasoning-effort` nor `--codex-speed` accepts the literal `inherit`. In `--case model-a=inherit` it applies only to that case's speed.[^cases]
 
 The [benchmark CLI tests](../../test/codex-benchmark/benchmark-cli.codex.test.ts) cover conflicts before inference. A parser check with the benchmark action replaced by a capture function confirmed that the CLI rejects `--case` with either matrix flag in both argument orders, even for identical model IDs or speeds. The parser accepted repeated cases with a single provider, effort and run count.
 
-The [theme parser](../../src/cli/palette.ts) and [session retention validator](../../src/utils/codex-session-retention.ts) also require lowercase values today. The proposed [normalization policy](#value-normalization-policy) accepts mixed capitalization while preserving the existing choices.
+The [theme parser](../../src/cli/palette.ts) and [Codex option handlers](../../src/cli/options/codex-execution-option.ts) accept mixed capitalization according to the [normalization policy](#value-normalization-policy).
 
-The [current timeout guide](../guides/codex-timeouts-retries-and-recovery.md#duration-syntax) requires lowercase units. The [parser tests](../../test/cli-foundations/options/codex-timeout.unit.test.ts) explicitly reject `30S`. The proposed [Codex timeout rules](#codex-timeout-units) revise that decision.
+The [duration parser](../../src/utils/codex-timeout.ts) accepts mixed-case units under the [revised timeout rules](#codex-timeout-units).
 
 ## Settled Decisions
 
@@ -243,7 +243,7 @@ Keep the [existing limits](../../src/utils/codex-timeout.ts) of `1ms` through `1
 
 Lowercase the unit before validation and multiplier selection so `1S` converts to 1,000 milliseconds and `1MS` to one millisecond. Pass the resulting integer to existing consumers. In text and JSON, Doctor uses [`formatCodexTimeoutDuration`](../../src/utils/codex-timeout.ts) to show the largest exact unit in lowercase, preserving the winning source.
 
-When this ships, update the [duration syntax guide](../guides/codex-timeouts-retries-and-recovery.md#duration-syntax) and replace the [test that rejects `30S`](../../test/cli-foundations/options/codex-timeout.unit.test.ts) with a check that it resolves to 30,000 milliseconds. Keep the original research and completed plan as records of the earlier decision.
+The [duration syntax guide](../guides/codex-timeouts-retries-and-recovery.md#duration-syntax) and [parser tests](../../test/cli-foundations/options/codex-timeout.unit.test.ts) now cover mixed-case units, including `30S` for 30,000 milliseconds.
 
 ### Validation scope
 

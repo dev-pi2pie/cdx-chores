@@ -42,6 +42,10 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 
 ## Coverage Boundaries
 
+### CLI Configuration
+
+[Configuration tests](../../test/cli-foundations/configuration/) cover command scope and how shared validators consume parsed values. [Structured data tests](../../test/structured-data/) own format grammar and token classification.
+
 ### CLI Registration
 
 `test/cli-foundations/options/codex-execution-scope.app.test.ts` owns Codex execution-option registration scope. Its complete scenario matrix parses arguments through fresh Commander programs and real command registration, with captured output and a guard against action entry. Representative subprocess checks retain source-CLI startup, output routing, exit behavior, and rejection before input processing or file creation. They use Bun's source entrypoint and do not establish packaged Node compatibility. Execution-option parsing and Codex information routing retain their separate test owners.
