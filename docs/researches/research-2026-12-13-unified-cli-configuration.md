@@ -532,7 +532,9 @@ Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog
 
 ## Related Plans
 
-These completed plans describe the existing command contracts. No implementation plan exists yet for unified files.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers implementation and verification in eight phases.
+
+These completed plans describe the existing command contracts.
 
 - [Codex execution configuration](../plans/plan-2026-09-05-codex-execution-configuration.md)
 - [Codex request timeout contract](../plans/plan-2026-08-21-codex-request-timeout-contract.md)
