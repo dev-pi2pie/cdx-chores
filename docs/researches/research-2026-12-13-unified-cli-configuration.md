@@ -85,7 +85,17 @@ A valid `XDG_CONFIG_HOME` replaces the entire user directory list, even if neith
 | 2 | `cdx-chores.jsonc` | JSONC |
 | 3 | `cdx-chores.json` | JSON |
 
-Check the same filenames independently in the invocation's working directory (`$PWD`) for the project file. Never search ancestors or subdirectories. An XDG override affects only user discovery. If both searches select the same file, apply it once.
+Check the same filenames independently in the invocation's working directory (`$PWD`) for the project file. Never search ancestors or subdirectories. An XDG override affects only user discovery.
+
+#### Overlapping selections
+
+Determine the format from each selected filename, even when it links to a target with a different name. Check regular-file status and compare identities on the open handles used for [bounded reads](#loading-and-diagnostics). This covers identical paths, symbolic links and hard links.
+
+| User and project selections | Result |
+| --- | --- |
+| Different files | Validate each independently and apply [source priority](#source-priority). |
+| Same file, same format | Read, parse and validate once. Attribute its settings and issues to the project. Doctor shows both selections and counts each issue once. |
+| Same file, different formats | Report one file-wide error with both aliased paths and formats. Skip parsing the target and suggest using matching extensions or separate files. |
 
 #### Source priority
 
@@ -133,7 +143,7 @@ On Windows, use a valid `APPDATA` even if the profile is unavailable. If `APPDAT
 
 Continue past absent files and directories. If a permission or I/O error prevents checking a higher-priority candidate, stop that search and fail normal execution. Doctor reports the affected scope, aliased path and error. Once a file is selected, errors checking shadowed candidates cannot change that selection.
 
-The CLI loader accepts regular files, including links to regular files. Reject a selected directory, pipe or other non-regular target promptly without waiting for input or falling back to another candidate. Apply the same rule to explicit paths.
+The CLI loader accepts regular files, including links to regular files. A dangling link at a candidate filename counts as a selection with an unavailable target. Reject it, a directory, a pipe or any other non-regular target promptly without waiting for input or falling back to another candidate. Apply the same rule to explicit paths.
 
 ### Flag support matrix
 
@@ -174,13 +184,13 @@ Use the positive boolean key in files. The proposed `--no-compact` and `--no-sho
 
 ### Value normalization policy
 
-Apply the same rules to CLI arguments and to each selected TOML, JSONC or JSON file. Normalize and validate each source independently before resolving [precedence](#source-priority). Keep flag names, section names and configuration keys case-sensitive.
+Normalize and validate only the values supplied by each CLI or file source. Preserve omissions until [precedence](#source-priority) is resolved, then apply built-in defaults or delegate to Codex. For example, a project that specifies only an Interactive model keeps the user's reasoning effort and session retention. Keep flag names, section names and configuration keys case-sensitive.
 
 - **Predefined choices.** Accept any capitalization of the supported theme, speed, reasoning effort and session retention values. Convert them to lowercase before validation. Reject unknown values and aliases.
 - **Identifiers and paths.** Preserve the case of model IDs, provider IDs and file paths.
 - **Structured values.** In `MODEL=SPEED`, normalize only the speed, including `inherit`. For [Codex timeouts](#codex-timeout-units), accept mixed-case units and convert the duration to milliseconds. File booleans and run counts must be native booleans and integers.
 
-Use canonical lowercase choices internally and in Doctor's text and JSON reports. Preserve the winning source even when two inputs differ only in capitalization. Leave the original files unchanged.
+Normalize these choices at the CLI and file input boundaries. Pass canonical lowercase values to existing execution code and Doctor's text and JSON reports. Preserve the winning source even when two inputs differ only in capitalization. Leave the original files unchanged.
 
 ### Color theme resolution
 
@@ -237,16 +247,19 @@ When this ships, update the [duration syntax guide](../guides/codex-timeouts-ret
 
 ### Validation scope
 
-Validate each selected file independently before applying overrides. Explicit CLI arguments cannot repair errors in a selected file. Check [combined workload counts](#benchmark-workload-counts) only after resolving overrides across valid inputs. Automatic discovery may find no files. Once a file is selected, a read, parsing or validation failure never triggers fallback to another file.
+Validate each successfully parsed document independently before applying overrides. A [parse failure](research-2026-12-13-internal-structured-data-parsing.md#internal-api) returns only the first fatal diagnostic and no partial document. Continue inspecting other selected files. Automatic discovery may find no files. Once a file is selected, a read, parsing or validation failure never triggers fallback to another file.
+
+Explicit CLI arguments cannot repair errors in a selected file. Check [combined workload counts](#benchmark-workload-counts) only after resolving overrides across valid inputs.
 
 | Failure | Normal execution | Doctor inspection |
 | --- | --- | --- |
-| Discovery or read error, unparseable file, duplicate key, non-object root, unknown root key or unknown section path | Block every command that loads the file | Report the failure and continue inspecting other readable sources |
+| Discovery or read failure, conflicting formats for one target, byte overflow, decoding or syntax error, duplicate or incompatible definition, parser limit exceeded | Block every command using configuration | Report the failure and continue inspecting other readable sources |
+| Non-object root, unknown root key or unknown section path | Block every command using configuration | Report the file-wide issue and retain findings from other readable sources |
 | Invalid shape or preference in `cli` | Block all commands using global preferences | Mark `cli` invalid and suppress all effective settings |
 | Invalid shape of a known parent namespace | Block only commands with configuration sections beneath that path and their aliases | Report one issue at the parent and mark its affected descendants blocked |
 | Invalid shape of a known command section, unknown option within it, wrong type, unsupported value or conflicting options | Block only that command and its aliases | Mark the affected section invalid and keep unrelated settings visible |
 
-Require an object at each section and parent path in JSON and JSONC, and a table in TOML. Classify a parsed value by its canonical path before inspecting its contents. An empty object or table is valid. Arrays, scalars and JSON null are invalid at these paths. Syntax errors and duplicate definitions always affect the whole file.
+Require an object at each section and parent path in JSON and JSONC, and a table in TOML. An empty object or table is valid. Arrays, scalars and JSON null are invalid at these paths. Classify a value by its canonical path and parser kind before inspecting its contents. A float or date in `codex-bench.runs` is a scalar of the wrong type and invalidates only that section. Treat literal keys such as `__proto__` and `constructor` as ordinary input keys subject to the same scope rules.
 
 The following examples illustrate how the affected scope changes with the location of the error.
 
@@ -375,7 +388,7 @@ When this ships, warn in the [execution guide](../guides/codex-execution-configu
 
 ## Doctor Configuration Inspection
 
-The proposed `doctor config` validates every section of every selected file and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
+The proposed `doctor config` reports file failures, validates every section of successfully parsed files and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
 
 | Entry point | Report |
 | --- | --- |
@@ -394,6 +407,8 @@ Keep global options such as `--config` and `--no-config` before `doctor`. Place 
 Show the runtime platform and the applicable roots, even when a selected file is invalid. In text and JSON, omit Windows diagnostics on macOS and Linux and omit Unix home diagnostics on Windows. Report XDG availability on both. Show whether variables are available without printing their values.
 
 Use `~`, `%USERPROFILE%`, `%APPDATA%`, the platform's XDG variable or a working-directory prefix such as `./` or `.\` for configuration paths. Display `<external>` outside known roots. Apply these aliases even with `--absolute`, including in JSON, warnings and errors. Exclude credentials, raw file contents and filesystem errors containing expanded private paths.
+
+Escape terminal controls in file-derived keys, identifiers and aliased paths. Use [`safeTerminalText`](../../src/cli/terminal-text.ts) for human output and [`serializeCliJson`](../../src/cli/json.ts) for JSON so parsed values retain their original spelling.
 
 List selected files and their validation states separately from shadowed candidates. In automatic mode, `doctor config` may check whether lower-priority files exist without parsing them. Missing optional files, shadowed files, intentional overrides and disabled discovery contribute zero issues. This Windows excerpt illustrates directory priority over format.
 
@@ -420,7 +435,7 @@ Report the file mode as `automatic`, `explicit` or `disabled` in text and in `co
 
 Always show discovery, global preferences (`cli`), Interactive preferences (`interactive`) and the total issue count. Show corrective actions when applicable. Standalone inspection describes a fresh session. Interactive Doctor uses the startup snapshot even if files change later.
 
-Include benchmark and direct helper sections present in a selected file, even if empty or invalid. Also show the configurable descendants of a malformed parent. List each section once under its canonical path, such as `rename.batch`.
+Include benchmark and direct helper sections present in a successfully parsed file, even if empty or invalid. Also show the configurable descendants of a malformed parent. List each section once under its canonical path, such as `rename.batch`.
 
 For each valid section, show safe effective values, including defaults, and their sources. Follow the [normalization policy](#value-normalization-policy) and label delegated settings as inherited. Leave model and tier availability checks to Codex.
 
@@ -511,11 +526,19 @@ Keep discovery evidence and issues visible. In the conflict example, only `codex
 
 ## Implementation Direction
 
-Keep file values out of parser defaults so [Commander conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Resolve settings once per invocation. Retain the source of each value and every section's validation results for Interactive Doctor.
+Keep file values out of Commander defaults so [option conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Use one set of command definitions for all three formats. Reject empty lists for repeatable options and identify configurable options in command help.
 
-Use one set of command definitions for TOML, strict JSON and JSONC. Allow comments and trailing commas in JSONC. Reject empty lists for repeatable options. Share value validators with the CLI and identify configurable options in command help.
+### Loading and diagnostics
 
-Use the [internal parsing API](research-2026-12-13-internal-structured-data-parsing.md) for full TOML 1.1.0, strict JSON and JSONC on Node.js without adding dependencies. Preserve types and source locations so [validation](#validation-scope) can distinguish file failures from command errors. Use the [verified parser defaults](research-2026-12-13-internal-structured-data-parsing.md#resource-limits) and enforce the recommended 1 MiB file cap in the loader, including the BOM. Build the position lookup on demand and reuse it for diagnostics in the same file.
+Use the [verified private parser](../plans/jobs/2026-12-13-internal-structured-data-parsing.md#cli-handoff) for TOML 1.1.0, strict JSON and JSONC with comments and trailing commas. Keep the dependency graph unchanged.
+
+The CLI loader enforces **1 MiB (1,048,576 bytes) per selected file**, including any BOM and comments. Read at most one extra byte and reject overflow before decoding. Call [`decodeStructuredData` and `parseStructuredData`](../../src/structured-data/index.ts) in order, once each on success. Pass the decoded text unchanged, the selected format and no limit overrides.
+
+For diagnostics, build `createPositionLookup(text)` once per file on demand. Use the exact decoded text to map offsets to [one-based locations](research-2026-12-13-internal-structured-data-parsing.md#decoding-and-source-locations). Include both definition sites in one issue for duplicates and incompatible definitions. Identify the limit and maximum for resource failures. Omit positions for discovery, read, byte-limit and decoding failures.
+
+### Invocation snapshot
+
+Resolve settings once per invocation. Execution and Doctor share the file mode, discovery evidence, source states, [section validity](#separate-overall-health-from-section-validity), effective values and their sources, checked workload counts and issues with safe locations. Preserve findings for unrelated sections. Once validation and location mapping finish, release the source text, parsed documents and position indexes. Interactive Doctor can then explain the startup settings without rereading files.
 
 ## Verification Scenarios
 
@@ -523,7 +546,8 @@ These checks guide future implementation. Run them through the packaged Node CLI
 
 | Area | Expected verification |
 | --- | --- |
-| [Discovery](#user-directory-priority) | Directory priority beats extension priority. Missing, inaccessible, overlapping and shadowed paths follow platform and XDG rules without exposing private paths. |
+| [Discovery](#user-directory-priority) | Directory priority beats extension priority. Check platform and XDG roots, missing and inaccessible paths, shadowed files, dangling links and [overlapping selections](#overlapping-selections) with masked paths. |
+| [Loading](#loading-and-diagnostics) | Use small injected byte limits in routine tests. Manually verify the 1 MiB boundary with and without a BOM. Report both definition sites and omit positions for decoding failures. |
 | [Startup and precedence](#source-priority) | Both Interactive entry points agree. Explicit and disabled modes skip discovery. Flag-like values and tokens after `--` cannot switch modes. Overrides preserve unrelated settings and sources. |
 | [Flag support](#flag-support-matrix) | TOML, JSONC and JSON enforce identical scope and normalization. Preserve case-sensitive IDs, including embedded `=`. Test boolean overrides and CLI-only controls. |
 | [Codex execution](#codex-speed-and-reasoning-effort) | Check SDK effort compatibility, tier mappings, inheritance, [timeout boundaries](#codex-timeout-units) and analyzer overrides. |
