@@ -1,19 +1,9 @@
-import type { Format, ParserLimits } from "../../src/structured-data";
-
-export type Workload = {
-  name: string;
-  format: Format;
-  text: string;
-  limit?: keyof ParserLimits;
-  endLine?: number;
-};
-
-function cases(count: number) {
+function cases(count) {
   const pairs = Array.from({ length: count }, (_, i) => "model-" + i + "=fast");
   return { "codex-bench": { case: pairs, runs: 3 } };
 }
 
-export function* workloads(): Generator<Workload> {
+export function* workloads() {
   yield {
     name: "ordinary",
     format: "toml",
