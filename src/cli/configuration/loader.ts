@@ -122,6 +122,7 @@ export async function loadConfiguration(
       user.stat.dev === project.stat.dev &&
       user.stat.ino === project.stat.ino
     ) {
+      user.info.state = "shared";
       if (user.format !== project.format) {
         files.push({
           source: "project",
@@ -129,7 +130,6 @@ export async function loadConfiguration(
           failure: { code: "format-conflict", other: user.info.selected! },
         });
       } else {
-        user.info.state = "shared";
         files.push(await readFile(project, maximum));
       }
     } else {

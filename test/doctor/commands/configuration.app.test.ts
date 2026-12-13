@@ -1,12 +1,16 @@
 import { expect, spyOn, test } from "bun:test";
-import { writeFile, readdir } from "node:fs/promises";
+import { link, mkdir, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli } from "../../../src/command";
 import * as loader from "../../../src/cli/configuration/loader";
 import * as inspection from "../../../src/cli/doctor/inspect";
 import * as menu from "../../../src/cli/interactive/menu";
 import * as doctor from "../../../src/cli/interactive/doctor";
-import { createCapturedRuntime, withTempFixtureDir } from "../../helpers/cli-test-utils";
+import {
+  createCapturedRuntime,
+  runCli as runProcess,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
 
 async function invoke(cwd: string, ...args: string[]) {
   const { runtime, stdout, stderr } = createCapturedRuntime({ cwd, colorEnabled: false });
@@ -33,6 +37,9 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
       for (const args of [
         ["config", "interactive"],
         ["--json", "config"],
+        ["--details", "--", "config"],
+        ["--config", "missing.toml", "--", "config"],
+        ["--", "config"],
         ["config", "--details"],
         ["--terminal-theme", "config"],
         ["config", "--codex-model", "M"],
@@ -44,6 +51,7 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
           err: expect.stringContaining("Usage:"),
         });
       }
+      expect((await invoke(cwd, "--", "doctor", "config")).status).toBe(2);
       expect(read).not.toHaveBeenCalled();
       const result = await invoke(cwd, "--no-config", "doctor", "config", "--json");
       expect(result).toMatchObject({ status: 0, err: "" });
@@ -59,6 +67,24 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
       read.mockRestore();
       inspect.mockRestore();
     }
+  }));
+
+test("one file selected with two extensions invalidates both selections with one issue", () =>
+  withTempFixtureDir("doctor-shared", async (cwd) => {
+    const user = join(cwd, "profile");
+    await mkdir(user);
+    const project = join(cwd, "cdx-chores.json");
+    await writeFile(project, "not parsed");
+    await link(project, join(user, "cdx-chores.toml"));
+    const result = runProcess(["doctor", "config", "--json"], cwd, { XDG_CONFIG_HOME: user });
+    expect(result.exitCode).toBe(2);
+    const { sources, issues } = JSON.parse(result.stdout).configuration;
+    expect(sources).toMatchObject([
+      { source: "user", state: "shared", validation: "invalid", selected: { format: "toml" } },
+      { source: "project", validation: "invalid", selected: { format: "json" } },
+    ]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].code).toBe("CONFIG_FORMAT_CONFLICT");
   }));
 
 test("Interactive Configuration reuses startup settings, skips inspection and returns to the menu", () =>

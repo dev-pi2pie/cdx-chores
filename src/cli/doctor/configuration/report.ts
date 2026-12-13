@@ -12,7 +12,7 @@ const actions: Record<Issue["code"], string> = {
   "not-regular": "Select a regular file.",
   read: "Check read permissions and retry.",
   changed: "Finish saving the file and retry.",
-  "format-conflict": "Use the same filename extension for both links or remove one.",
+  "format-conflict": "Use matching filename extensions or select separate files.",
   bytes: "Reduce the file size, including comments and any byte order mark.",
   "invalid-utf8": "Save the file as UTF-8.",
   "unsupported-encoding": "Convert the file to UTF-8.",
@@ -53,7 +53,7 @@ function projectIssue(issue: Issue) {
 export function configurationHealth(snapshot: ConfigurationSnapshot) {
   const { discovery, files, status, issues } = snapshot;
   const sources = discovery.sources.map((info) => {
-    // A shared target was read and validated only under the project selection.
+    // Both selections share the project result, including a conflict before parsing.
     const owner = info.state === "shared" ? "project" : info.source;
     const validation = files.find((file) => file.source === owner)?.status;
     return { ...info, ...(validation && { validation }) };

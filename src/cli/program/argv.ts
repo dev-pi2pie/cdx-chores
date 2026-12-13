@@ -18,6 +18,8 @@ function usage(message: string): never {
   throw new CliError(message, { exitCode: 2, code: "INVALID_INPUT" });
 }
 
+const doctorUsage = "Usage: cdx-chores [global options] doctor config [--json] [--help]";
+
 function isConfigPath(arg: string) {
   return arg === "--config" || arg.startsWith("--config=");
 }
@@ -38,6 +40,9 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     const arg = args[index];
     if (arg === undefined) break;
     if (arg === "--") {
+      // Commander can dispatch subcommands even from the positional tail.
+      if (command === program && args[index + 1] === "doctor" && args[index + 2] === "config")
+        usage(doctorUsage);
       normalized.push(...args.slice(index));
       break;
     }
@@ -45,13 +50,12 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       // Check placement before global normalization can remove a misplaced flag.
       const tail = args.slice(index + 1);
       const target = tail.indexOf("config");
-      const end = tail.indexOf("--");
-      if (target >= 0 && (end < 0 || target < end)) {
+      if (target >= 0) {
         if (
           target !== 0 ||
           tail.slice(1).some((token) => token !== "--json" && token !== "--help")
         ) {
-          usage("Usage: cdx-chores [global options] doctor config [--json] [--help]");
+          usage(doctorUsage);
         }
         // Both root and parent must stop parsing at their child for --json to reach config.
         program.enablePositionalOptions();
