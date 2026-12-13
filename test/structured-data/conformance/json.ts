@@ -69,13 +69,18 @@ export function checkJson(directory?: URL) {
 }
 
 export function checkJsonc() {
-  for (const text of [
-    "// note\r{}",
-    "/*head*/[1,]",
-    '{"x"/*key*/: "https://x",}',
-    "[1,//comment\r2]",
-  ]) {
-    assert(parseStructuredData(text, "jsonc").ok, text);
+  for (const [text, expected, path, token] of [
+    ["// note\r{}", {}, [], "{}"],
+    ["/*head*/[1,]", [1], [0], "1"],
+    ['{"x"/*key*/: "https://x",}', { x: "https://x" }, ["x"], '"https://x"'],
+    ["[1,//comment\r2]", [1, 2], [1], "2"],
+  ] as const) {
+    const result = parseStructuredData(text, "jsonc");
+    assert(result.ok, text);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.value)), expected, text);
+    const start = text.indexOf(token);
+    assert(start >= 0);
+    assert.deepEqual(result.origin(path)?.value, { start, end: start + token.length }, text);
     assert(!parseStructuredData(text, "json").ok, text);
   }
   for (const text of ["/*", "[,]", "[1,,]", '{"x":/*value*/}', "t/*x*/rue", "1/*x*/2", "[] /*"]) {
