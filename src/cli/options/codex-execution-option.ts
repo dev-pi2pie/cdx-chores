@@ -52,7 +52,8 @@ export function applyCodexExecutionOptions(command: Command, benchmark = false):
   if (!benchmark) {
     command.addHelpText(
       "after",
-      "\nPass Codex options after this command. Model, provider, and speed inherit from Codex when omitted.\n" +
+      "\nPass Codex options after this command. Explicit flags override file settings.\n" +
+        "Model, provider, and speed inherit from Codex when neither source specifies them.\n" +
         "Session retention applies to threads this command creates after their final use.\n",
     );
   }

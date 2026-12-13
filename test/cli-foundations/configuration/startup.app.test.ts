@@ -35,6 +35,15 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
         expect(stderr.text).toBe("");
       }
       expect(calls).toHaveLength(3);
+      for (const [runtime, , options] of menu.mock.calls) {
+        const settings = runtime.configuration!.sections.interactive.effective!;
+        expect(options?.codexExecution).toMatchObject({
+          model: settings["codex-model"]!.value,
+          sessionRetention: settings["session-retention"]!.value,
+          reasoningEffort: "low",
+        });
+        expect(options).toMatchObject({ codexTimeoutMs: settings["codex-timeout"]!.value });
+      }
       expect(calls[0]!.configuration).toEqual(calls[1]!.configuration);
       expect(calls[0]!.palette).toEqual({ theme: "light", origin: "explicit" });
       expect(calls[2]!.palette).toEqual({ theme: "dark", origin: "fallback" });

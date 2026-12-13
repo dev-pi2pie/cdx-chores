@@ -7,7 +7,7 @@ import {
   resolveConfiguration,
   type CliOverrides,
 } from "../configuration/resolution";
-import { supports } from "../configuration/schema";
+import { supports, type Section } from "../configuration/schema";
 import { describeIssue } from "../configuration/diagnostic";
 import { CliError } from "../errors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
@@ -23,15 +23,19 @@ function commandPath(command: Command) {
   return parts.join(" ");
 }
 
+function* preferenceOptions(command: Command, section: Section) {
+  for (const option of command.options) {
+    const key = option.long?.slice(2);
+    if (key && supports(section, key)) yield { key, name: option.attributeName() };
+  }
+}
+
 function explicitPreferences(command: Command, path: string, theme?: CliColorTheme) {
   const overrides: CliOverrides = theme ? { cli: { "color-theme": theme } } : {};
   const section = commandSection(path);
   if (section !== "cli") {
     const values = Object.create(null);
-    for (const option of command.options) {
-      const key = option.long?.slice(2);
-      if (!key || !supports(section, key)) continue;
-      const name = option.attributeName();
+    for (const { key, name } of preferenceOptions(command, section)) {
       if (command.getOptionValueSource(name) === "cli") values[key] = command.getOptionValue(name);
     }
     overrides[section] = values;
@@ -64,7 +68,19 @@ export async function prepareConfiguration(
     setPalette(runtime, choice, detected);
   if (doctor) return;
   const issue = blockingIssue(snapshot, path);
-  if (!issue) return;
+  if (!issue) {
+    // Only supply file winners after parsing. Leave CLI-only consent and activation flags alone.
+    const section = commandSection(path);
+    if (section !== "cli" && section !== "codex-bench") {
+      const effective = snapshot.sections[section].effective;
+      for (const { key, name } of preferenceOptions(command, section)) {
+        const entry = effective?.[key];
+        if (entry?.source === "user" || entry?.source === "project" || entry?.source === "explicit")
+          command.setOptionValueWithSource(name, entry.value, "config");
+      }
+    }
+    return;
+  }
 
   await runtime.preparePalette?.(runtime.stderr);
   const label = styleCliDiagnosticLabel(runtime, runtime.stderr, "error", "error:");
