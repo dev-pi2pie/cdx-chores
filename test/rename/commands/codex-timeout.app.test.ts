@@ -126,9 +126,9 @@ describe("rename Codex timeout command routing", () => {
     await harness.parse([
       ...scenario.args,
       "--codex-timeout",
-      "45s",
+      "45S",
       "--codex-images-timeout",
-      "2m",
+      "2M",
     ]);
 
     const calls = scenario.callKind === "file" ? harness.fileCalls : harness.batchCalls;
@@ -152,7 +152,7 @@ describe("rename Codex timeout command routing", () => {
   test("leaves the unconfigured analyzer timeout undefined for one scoped option", async () => {
     const harness = createRenameCommandHarness();
 
-    await harness.parse(["rename", "file", "sample.md", "--codex-docs-timeout", "90s"]);
+    await harness.parse(["rename", "file", "sample.md", "--codex-docs-timeout", "90000Ms"]);
 
     expect(harness.fileCalls[0]?.codexImagesTimeoutMs).toBeUndefined();
     expect(harness.fileCalls[0]?.codexDocsTimeoutMs).toBe(90_000);

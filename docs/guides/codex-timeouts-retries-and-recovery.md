@@ -1,7 +1,7 @@
 ---
 title: "Codex Timeouts, Retries, And Recovery"
 created-date: 2026-08-22
-modified-date: 2026-09-05
+modified-date: 2026-12-13
 status: completed
 agent: codex
 ---
@@ -68,7 +68,7 @@ Use one positive integer followed immediately by a supported unit:
 10m
 ```
 
-The supported units are lowercase `ms`, `s`, and `m`. New duration-based CLI options accept at most `10m` (`600000ms`) per request attempt. Bare numbers, zero, negatives, decimals, whitespace, uppercase units, compound values such as `1m30s`, repeated occurrences of the same option, and values above `10m` are rejected before the command action begins.
+The units `ms`, `s` and `m` are case-insensitive. For example, `250MS` means 250 milliseconds, `30S` means 30 seconds and `2M` means two minutes. New duration-based CLI options accept at most `10m` (`600000ms`) per request attempt. Bare numbers, zero, negatives, decimals, whitespace, compound values such as `1m30s`, repeated occurrences of the same option, and values above `10m` are rejected before the command action begins.
 
 ## Timeout Meaning
 
