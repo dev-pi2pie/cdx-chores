@@ -34,10 +34,10 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 1. Internal API, decoding and shared infrastructure
 
-- [ ] Establish the [private contract](../researches/research-2026-12-13-internal-structured-data-parsing.md#proposed-internal-api) under `src/structured-data/`. Separate format readers from shared path lookup, diagnostics and resource accounting. Keep file discovery, I/O and command knowledge outside `parseStructuredData`.
-- [ ] Provide the shared decoder and position lookup. Verify [safe decoding failures](../researches/research-2026-12-13-internal-structured-data-parsing.md#decoding-and-source-locations) without fabricated positions. Check successful value and error spans against one-based positions after a BOM, CRLF, lone CR and non-BMP characters, including the end of input.
-- [ ] Test null-prototype records, literal dots, array indices and missing paths. Return safe diagnostics without raw excerpts or paths. Check depth, node and numeric token limits before expensive work, using small injected limits for boundary tests.
-- [ ] Establish [test ownership](../guides/testing.md#add-or-move-tests) under `test/structured-data/`. Pin the TOML and JSON fixture revisions and verify redistribution terms before copying test data into `fixtures/`. Retain attribution and a checksum inventory, protect original bytes from formatting and line-ending changes, and run tests offline without external parsers.
+- [x] Establish the [private contract](../researches/research-2026-12-13-internal-structured-data-parsing.md#proposed-internal-api) under `src/structured-data/`. Separate format readers from shared path lookup, diagnostics and resource accounting. Keep file discovery, I/O and command knowledge outside `parseStructuredData`.
+- [x] Provide the shared decoder and position lookup. Verify [safe decoding failures](../researches/research-2026-12-13-internal-structured-data-parsing.md#decoding-and-source-locations) without fabricated positions. Check successful value and error spans against one-based positions after a BOM, CRLF, lone CR and non-BMP characters, including the end of input.
+- [x] Test null-prototype records, literal dots, array indices and missing paths. Return safe diagnostics without raw excerpts or paths. Check depth, node and numeric token limits before expensive work, using small injected limits for boundary tests.
+- [x] Establish [test ownership](../guides/testing.md#add-or-move-tests) under `test/structured-data/`. Pin the TOML and JSON fixture revisions and verify redistribution terms before copying test data into `fixtures/`. Retain attribution and a checksum inventory, protect original bytes from formatting and line-ending changes, and run tests offline without external parsers.
 
 ## Phase 2. Strict JSON and JSONC
 

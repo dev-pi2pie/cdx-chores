@@ -11,4 +11,16 @@ Track all seven phases of the [implementation plan](../plan-2026-12-13-internal-
 
 ## Baseline
 
-Lint and formatting passed. The default TypeScript check reported six errors in two ignored playground scripts. Record the repository-only check separately and compare the default diagnostics at each checkpoint.
+Baseline checks passed for lint, formatting, 2,762 unit cases and 2,830 application cases. The default `bunx tsc --noEmit` reported six errors in two ignored playground scripts. Checking repository files with the same compiler options passed.
+
+## Recurring checks
+
+Each verified tip below passed focused unit tests with the unit isolation preload, `bun run test:unit`, lint, formatting, repository-only type checking, the package build and a separate private Node.js smoke test. The default TypeScript diagnostics stayed at baseline. Checks used Bun 1.4.5 and Node.js 26.15.0. Package dependencies, lockfile, public entry points and build configuration stayed unchanged. Each range ends at the tested code commit. Subsequent checklist and record commits contain evidence only.
+
+## Phase 1. Internal API, decoding and shared infrastructure
+
+Established the private types, byte decoder, position lookup, origin tree and provisional budgets. Pinned the [fixture inventories](../../../test/structured-data/fixtures/README.md) and compared 318 JSON and 895 TOML input and expectation files with the upstream bytes.
+
+Verified `3d1e53fc` with 8 focused and 2,770 managed unit cases. The Node.js check exercised BOM removal, malformed bytes and UTF-16 positions.
+
+Review of `63e4b59f..55245a0b` identified that array positions and object keys could diverge from their origins. Deriving append indices and requiring string member keys fixed both cases. Re-review of `63e4b59f..3d1e53fc` found no outstanding issues.
