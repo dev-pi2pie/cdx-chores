@@ -60,10 +60,10 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 5. TOML documents, tables and definition conflicts
 
-- [ ] Assemble complete TOML documents. Track explicit tables, implicit parents and tables established by dotted assignments. Permit a later header for an implicit parent and reject an illegal redefinition.
-- [ ] Append arrays of tables in source order and attach each child to the latest matching element. Test nested arrays of tables, missing parents and attempts to append to a static array.
-- [ ] Verify both locations and diagnostic priority for the [definition examples](../researches/research-2026-12-13-internal-structured-data-parsing.md#definition-diagnostics). Include reopening a closed inline table and promoting an implicit parent before a duplicate header. Return no partial data on failure.
-- [ ] Route all three formats through the same private entry point. Verify equivalent standard and inline tables, distinct quoted paths and resource accounting for implicit parents and repeated headers.
+- [x] Assemble complete TOML documents. Track explicit tables, implicit parents and tables established by dotted assignments. Permit a later header for an implicit parent and reject an illegal redefinition.
+- [x] Append arrays of tables in source order and attach each child to the latest matching element. Test nested arrays of tables, missing parents and attempts to append to a static array.
+- [x] Verify both locations and diagnostic priority for the [definition examples](../researches/research-2026-12-13-internal-structured-data-parsing.md#definition-diagnostics). Include reopening a closed inline table and promoting an implicit parent before a duplicate header. Return no partial data on failure.
+- [x] Route all three formats through the same private entry point. Verify equivalent standard and inline tables, distinct quoted paths and resource accounting for implicit parents and repeated headers.
 
 ## Phase 6. Format conformance and cross-format verification
 

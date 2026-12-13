@@ -48,3 +48,11 @@ Added an iterative reader for mixed arrays and multiline inline tables. Dotted a
 Verified `2053727c` with 26 focused and 2,788 managed unit cases. Tests exercised 12,000 nested arrays with raised limits and smaller depth and node boundaries. The Node.js check covered nested values and conflicts.
 
 Review of `3296380e..701e2260` identified missing coverage for where a value ends. Tests now check the cursor and span before comments and line breaks. Re-review of `3296380e..2053727c` found no outstanding issues.
+
+## Phase 5. TOML documents, tables and definition conflicts
+
+Connected JSON, JSONC and TOML through [the private entry point](../../../src/structured-data/index.ts). TOML documents track implicit parents, dotted assignments, explicit headers and the current element of each array of tables. Conflict diagnostics retain both key spans.
+
+Verified `332f5ff2` with 33 focused, 2,795 managed unit and 2,830 managed application cases. A preliminary Node.js 26.15.0 run accepted 214 valid TOML files and rejected 467 invalid files. The 318 JSON inputs showed the same two intentional duplicate rejections. Two deeply nested invalid JSON inputs reached the depth limit. Phase 6 covers semantic comparisons, syntax checks for the depth cases and the supported Node.js matrix.
+
+Review of `399fdede..332f5ff2` and cumulative review of `63e4b59f..332f5ff2` found no actionable issues. The limits remain provisional until Phase 7. The CLI plan remains in draft.
