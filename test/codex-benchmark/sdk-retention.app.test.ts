@@ -7,11 +7,12 @@ import { pathToFileURL } from "node:url";
 import {
   callerCancellationSignals,
   checkShutdownAtExit,
+  readSpawnedLeader,
   signalCallerGroup,
   watchCallerExit,
   withShutdownFixture,
 } from "./fixtures/shutdown";
-import { buildNodeCaller, withRunnerFixture } from "./fixtures/runner";
+import { buildNodeCaller, withRunnerFixture, type RunnerFixture } from "./fixtures/runner";
 
 const probe = join(import.meta.dir, "fixtures", "sdk-retention-synthetic.ts");
 
@@ -25,100 +26,104 @@ test.each([
 ] as const)(
   "SDK retention preserves helper outcome when $scenario occurs",
   async ({ scenario, result, cancelled }) => {
+    const keep = scenario === "default-keep";
+    const trackGroup = !keep && !cancelled && process.platform !== "win32";
     let stopped = true;
-    await withRunnerFixture(
-      {},
-      async ({ start, home, options }) => {
-        const { cwd, env } = options;
-        const driverPath = await buildNodeCaller(probe, cwd);
-        const executable = join(cwd, "selected-codex.mjs");
-        await Bun.write(
+    const exercise = async ({ start, home, options }: RunnerFixture) => {
+      const { cwd, env } = options;
+      const driverPath = await buildNodeCaller(probe, cwd);
+      const executable = join(cwd, "selected-codex.mjs");
+      await Bun.write(
+        executable,
+        Bun.file(join(import.meta.dir, "fixtures", "sdk-retention-executable.mjs")),
+      );
+      await chmod(executable, 0o755);
+      const events = join(home, "retention-events.jsonl");
+      const closeFailure = scenario.endsWith("-close-error");
+      const mode = scenario === "delete-close-error" ? "delete" : "archive";
+      const caller = start({
+        cwd,
+        executable: "node",
+        args: [
+          ...(trackGroup || closeFailure
+            ? [
+                "--import",
+                pathToFileURL(join(import.meta.dir, "fixtures/shutdown-signal.mjs")).href,
+              ]
+            : []),
+          driverPath,
+          scenario,
           executable,
-          Bun.file(join(import.meta.dir, "fixtures", "sdk-retention-executable.mjs")),
-        );
-        await chmod(executable, 0o755);
-        const events = join(home, "retention-events.jsonl");
-        const closeFailure = scenario.endsWith("-close-error");
-        const keep = scenario === "default-keep";
-        const mode = scenario === "delete-close-error" ? "delete" : "archive";
-        const caller = start({
-          cwd,
-          executable: "node",
-          args: [
-            ...(closeFailure
-              ? [
-                  "--import",
-                  pathToFileURL(join(import.meta.dir, "fixtures/shutdown-signal.mjs")).href,
-                ]
-              : []),
-            driverPath,
-            scenario,
-            executable,
-          ],
-          env: {
-            ...env,
-            CDX_CHORES_CODEX_PATH: join(cwd, "other-codex"),
-            CDX_RETENTION_EVENTS: events,
-            CDX_RETENTION_CANCEL: cancelled ? "1" : "0",
-            FIXTURE_ESCALATION: closeFailure ? "fail-term" : undefined,
-            CODEX_HOME: home,
-          },
-          timeoutMs: 7_500,
-          graceMs: 1_000,
-          cleanupMs: 3_000,
-        });
-        stopped = false;
-        const processResult = await caller.completion;
-        stopped = processResult.stopped;
-        expect(processResult.ok, processResult.stderr).toBe(true);
-        if (typeof result === "string") expect(processResult.stdout.trim()).toBe(result);
-        else expect(processResult.stdout).toMatch(result);
-        const timeline = (await readFile(events, "utf8"))
+        ],
+        env: {
+          ...env,
+          CDX_CHORES_CODEX_PATH: join(cwd, "other-codex"),
+          // Observe the explicit SDK override even though the environment selects a different path.
+          FIXTURE_SECOND_HOME: trackGroup ? home : undefined,
+          FIXTURE_SECOND_EXECUTABLE: trackGroup ? executable : undefined,
+          CDX_RETENTION_EVENTS: events,
+          CDX_RETENTION_CANCEL: cancelled ? "1" : "0",
+          FIXTURE_ESCALATION: closeFailure ? "fail-term" : undefined,
+          CODEX_HOME: home,
+        },
+        timeoutMs: 7_500,
+        graceMs: 1_000,
+        cleanupMs: 3_000,
+      });
+      stopped = false;
+      const processResult = await caller.completion;
+      stopped = processResult.stopped;
+      expect(processResult.ok, processResult.stderr).toBe(true);
+      if (typeof result === "string") expect(processResult.stdout.trim()).toBe(result);
+      else expect(processResult.stdout).toMatch(result);
+      const timeline = (await readFile(events, "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { event: string; home: string; cwd: string });
+      expect(timeline.map((entry) => entry.event)).toEqual(
+        cancelled
+          ? ["exec-started"]
+          : keep
+            ? ["exec-started", "exec-exited"]
+            : [
+                "exec-started",
+                "exec-exited",
+                "app-server-started",
+                `thread/${mode}:owned-fixture-thread`,
+              ],
+      );
+      expect(timeline.every((entry) => entry.home === home && entry.cwd === cwd)).toBe(true);
+      if (keep) {
+        expect(processResult.stderr).toBe("");
+        return;
+      }
+      expect(processResult.stderr).toContain("owned-fixture-thread");
+      expect(processResult.stderr).toContain(
+        cancelled
+          ? "skipped"
+          : closeFailure
+            ? "Fixture failed app-server SIGTERM."
+            : "Fixture binary does not support retention",
+      );
+      if (closeFailure) {
+        expect(processResult.stderr).toContain(`Codex session ${mode} failed`);
+        const leader = Number(await readFile(join(home, "leader.pid"), "utf8"));
+        const signals = (await readFile(join(home, "signals.jsonl"), "utf8"))
           .trim()
           .split("\n")
-          .map((line) => JSON.parse(line) as { event: string; home: string; cwd: string });
-        expect(timeline.map((entry) => entry.event)).toEqual(
-          cancelled
-            ? ["exec-started"]
-            : keep
-              ? ["exec-started", "exec-exited"]
-              : [
-                  "exec-started",
-                  "exec-exited",
-                  "app-server-started",
-                  `thread/${mode}:owned-fixture-thread`,
-                ],
-        );
-        expect(timeline.every((entry) => entry.home === home && entry.cwd === cwd)).toBe(true);
-        if (keep) {
-          expect(processResult.stderr).toBe("");
-          return;
-        }
-        expect(processResult.stderr).toContain("owned-fixture-thread");
-        expect(processResult.stderr).toContain(
-          cancelled
-            ? "skipped"
-            : closeFailure
-              ? "Fixture failed app-server SIGTERM."
-              : "Fixture binary does not support retention",
-        );
-        if (closeFailure) {
-          expect(processResult.stderr).toContain(`Codex session ${mode} failed`);
-          const leader = Number(await readFile(join(home, "leader.pid"), "utf8"));
-          const signals = (await readFile(join(home, "signals.jsonl"), "utf8"))
-            .trim()
-            .split("\n")
-            .map((line) => JSON.parse(line));
-          expect(signals).toMatchObject([
-            { pid: process.platform === "win32" ? leader : -leader, signal: "SIGTERM" },
-          ]);
+          .map((line) => JSON.parse(line));
+        expect(signals).toMatchObject([
+          { pid: process.platform === "win32" ? leader : -leader, signal: "SIGTERM" },
+        ]);
+        if (trackGroup) expect(await readSpawnedLeader(home)).toBe(leader);
+        else
           await expect(readFile(join(home, "app-server-spawn"))).rejects.toMatchObject({
             code: "ENOENT",
           });
-        }
-      },
-      () => stopped,
-    );
+      }
+    };
+    if (trackGroup) await withShutdownFixture({}, exercise);
+    else await withRunnerFixture({}, exercise, () => stopped);
   },
   15_000,
 );

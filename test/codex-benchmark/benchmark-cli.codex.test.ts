@@ -19,6 +19,15 @@ function runCli({ start }: ProbeFixture, args: string[]) {
   }).completion;
 }
 
+const secondModel = `${fixtureModel}=b`;
+
+async function addSecondModel({ env }: ProbeFixture) {
+  const path = join(env.CODEX_HOME, "model-catalog.json");
+  const catalog = JSON.parse(await readFile(path, "utf8")) as { models: Array<{ slug: string }> };
+  catalog.models.push({ ...catalog.models[0], slug: secondModel });
+  await writeFile(path, JSON.stringify(catalog));
+}
+
 async function rollouts(home: string, directory: string) {
   try {
     return (await readdir(join(home, directory), { recursive: true })).filter((path) =>
@@ -64,13 +73,14 @@ test("benchmark CLI rotates two speeds with a fixed prompt and archives each tri
   const prompt = "Compare these fixture rows: α and β.\n";
   const requests = await captureSpeedRequest("default", async (fixture) => {
     const home = fixture.env.CODEX_HOME;
+    await addSecondModel(fixture);
     await writeFile(join(fixture.cwd, "prompt.txt"), prompt);
     const result = await runCli(fixture, [
       "codex-bench",
       "--codex-speed",
       "fast",
       "--codex-model",
-      fixtureModel,
+      secondModel,
       "--session-retention",
       "archive",
       "--codex-speed",
@@ -83,8 +93,8 @@ test("benchmark CLI rotates two speeds with a fixed prompt and archives each tri
     expect(await rollouts(home, "sessions")).toEqual([]);
     expect(new Set(await rollouts(home, "archived_sessions")).size).toBe(8);
   });
-  const fast = [fixtureModel, "priority"];
-  const ultrafast = [fixtureModel, "ultrafast"];
+  const fast = [secondModel, "priority"];
+  const ultrafast = [secondModel, "ultrafast"];
   expect(requests.map((request) => [request.model, request.service_tier])).toEqual([
     fast,
     ultrafast, // warm-ups
@@ -101,14 +111,8 @@ test("benchmark CLI rotates two speeds with a fixed prompt and archives each tri
 }, 25_000);
 
 test("benchmark CLI sends only the explicit pairs and inherits the configured tier", async () => {
-  const secondModel = `${fixtureModel}=b`;
   const requests = await captureSpeedRequest("fast", async (fixture) => {
-    const catalogPath = join(fixture.env.CODEX_HOME, "model-catalog.json");
-    const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as {
-      models: Array<{ slug: string }>;
-    };
-    catalog.models.push({ ...catalog.models[0], slug: secondModel });
-    await writeFile(catalogPath, JSON.stringify(catalog));
+    await addSecondModel(fixture);
     const result = await runCli(fixture, [
       "codex-bench",
       "--case",
