@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { actionDoctor } from "../../../src/cli/actions/doctor";
+import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import { parseStructuredData } from "../../../src/structured-data";
 import { CliError } from "../../../src/cli/errors";
 import {
   assessMarkdownPdfRendererCapabilities,
@@ -22,6 +24,41 @@ function stripAnsi(value: string): string {
 }
 
 describe("doctor evidence report and legacy JSON projection", () => {
+  test("general Doctor retains dependency evidence and counts each configuration issue once", async () => {
+    const text = '[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
+    const snapshot = resolveConfiguration({
+      discovery: { mode: "explicit", platform: "darwin", roots: [], sources: [] },
+      files: [
+        {
+          source: "explicit",
+          alias: "./named.toml",
+          text,
+          result: parseStructuredData(text, "toml"),
+        },
+      ],
+    });
+    for (const view of [{}, { details: true }, { json: true }]) {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({ colorEnabled: false });
+      const fixture = createDoctorFixture();
+      runtime.configuration = snapshot;
+      await actionDoctor(runtime, { ...view, inspectors: fixture.inspectors });
+      expectNoStderr();
+      expect(fixture.calls.commands.length).toBeGreaterThan(0);
+      expect(stdout.text.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
+      if ("json" in view) {
+        expect(JSON.parse(stdout.text)).toMatchObject({
+          nodeVersion: process.version,
+          capabilities: expect.any(Object),
+          configuration: { status: "invalid", packageVersion: expect.any(String), issueCount: 1 },
+        });
+      } else {
+        expect(stdout.text).toContain("Remove case or remove codex-model.");
+        if ("details" in view) expect(stdout.text).toContain("cdx-chores ");
+        else expect(stdout.text).toContain("1 issue · 1 action");
+      }
+    }
+  });
+
   test("preserves the complete all-ready legacy JSON contract under controlled inspectors", async () => {
     const fixture = createDoctorFixture();
     const { runtime, stdout, expectNoStderr } = createActionTestRuntime({

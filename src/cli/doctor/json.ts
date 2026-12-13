@@ -1,3 +1,4 @@
+import { serializeCliJson } from "../json";
 import type { DoctorReport } from "./report";
 
 type DoctorJsonFields = Pick<
@@ -12,6 +13,7 @@ type DoctorJsonFields = Pick<
   | "capabilities"
   | "videoFrames"
   | "codexBenchmark"
+  | "configuration"
 >;
 
 export type DoctorJsonPayload = DoctorJsonFields & {
@@ -24,6 +26,7 @@ export function createDoctorJsonPayload(
 ): DoctorJsonPayload {
   return {
     generatedAt,
+    ...(report.configuration && { configuration: report.configuration }),
     platform: report.platform,
     nodeVersion: report.nodeVersion,
     tools: report.tools,
@@ -38,5 +41,5 @@ export function createDoctorJsonPayload(
 }
 
 export function serializeDoctorJson(report: DoctorReport, generatedAt: string): string {
-  return JSON.stringify(createDoctorJsonPayload(report, generatedAt), null, 2);
+  return serializeCliJson(createDoctorJsonPayload(report, generatedAt));
 }

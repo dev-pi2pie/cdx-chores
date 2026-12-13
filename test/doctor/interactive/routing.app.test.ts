@@ -28,6 +28,11 @@ describe("doctor interactive routing", () => {
         description: "Versions, checks, and capability evidence",
       },
       { name: "JSON", value: "json", description: "Machine-readable evidence" },
+      {
+        name: "Configuration",
+        value: "configuration",
+        description: "Inspect startup settings and return to the menu",
+      },
     ]);
     expect(result.selectDefaultsByMessage["Choose doctor output"]).toEqual(["summary"]);
     expect(result.pathCalls).toHaveLength(0);

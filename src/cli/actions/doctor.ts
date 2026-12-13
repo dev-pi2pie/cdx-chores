@@ -1,4 +1,5 @@
 import type { DependencyCommandRunner } from "../deps";
+import { configurationHealth } from "../doctor/configuration/report";
 import { collectTerminalTheme } from "../terminal-theme/collect";
 import { inspectDoctor, type DoctorInspectorOverrides } from "../doctor/inspect";
 import { serializeDoctorJson } from "../doctor/json";
@@ -30,7 +31,11 @@ export async function actionDoctor(
 
   const inspection = await inspectDoctor(runtime, options);
   const report = buildDoctorReport(
-    { platform: runtime.platform, nodeVersion: process.version },
+    {
+      platform: runtime.platform,
+      nodeVersion: process.version,
+      configuration: runtime.configuration && configurationHealth(runtime.configuration),
+    },
     inspection,
   );
 
@@ -45,5 +50,5 @@ export async function actionDoctor(
     return;
   }
 
-  renderCompactDoctorReport(runtime, projectDoctorWorkflows(report), report.codexBenchmark);
+  renderCompactDoctorReport(runtime, projectDoctorWorkflows(report), report);
 }

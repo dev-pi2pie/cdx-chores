@@ -25,7 +25,9 @@ export function renderConfigurationHealth(
   const line = (value: string) => printLine(stdout, safeTerminalText(value));
   printLine(stdout, pc.bold("Configuration") + "  " + report.status + " · " + report.mode);
   if (view !== "summary") {
-    line("  cdx-chores " + report.packageVersion + " · " + report.platform);
+    line(
+      "  cdx-chores " + report.packageVersion + (view === "config" ? " · " + report.platform : ""),
+    );
     for (const root of report.roots) {
       line(
         "  " + root.variable + "  " + root.state + (root.origin ? " (" + root.origin + ")" : ""),

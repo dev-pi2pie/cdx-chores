@@ -1,4 +1,5 @@
 import { actionDoctor } from "../actions";
+import { showDoctorConfiguration } from "../actions/doctor-config";
 import { resolvePathPromptRuntimeConfig } from "../prompts/path-config";
 import type { CliRuntime } from "../types";
 import { handleDataInteractiveAction } from "./data";
@@ -55,6 +56,10 @@ export async function runInteractiveMode(
         input: runtime.stdin,
         output: runtime.stdout,
       });
+      if (output === "configuration") {
+        showDoctorConfiguration(runtime);
+        continue;
+      }
       await actionDoctorImpl(runtime, {
         details: output === "details",
         json: output === "json",

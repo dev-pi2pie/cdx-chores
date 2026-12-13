@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { runCli } from "../../../src/command";
 import * as loader from "../../../src/cli/configuration/loader";
 import * as inspection from "../../../src/cli/doctor/inspect";
+import * as menu from "../../../src/cli/interactive/menu";
+import * as doctor from "../../../src/cli/interactive/doctor";
 import { createCapturedRuntime, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
 async function invoke(cwd: string, ...args: string[]) {
@@ -56,6 +58,46 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
     } finally {
       read.mockRestore();
       inspect.mockRestore();
+    }
+  }));
+
+test("Interactive Configuration reuses startup settings, skips inspection and returns to the menu", () =>
+  withTempFixtureDir("doctor-session", async (cwd) => {
+    const path = join(cwd, "startup.toml");
+    await writeFile(path, '[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0');
+    const select = spyOn(menu, "selectInteractiveAction")
+      .mockResolvedValueOnce("doctor")
+      .mockResolvedValue("cancel");
+    const output = spyOn(doctor, "selectInteractiveDoctorOutput").mockImplementation(async () => {
+      await writeFile(path, '[interactive]\ncodex-timeout="1ms"');
+      return "configuration";
+    });
+    const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
+      Error("unexpected dependency check"),
+    );
+    const read = spyOn(loader, "loadConfiguration");
+    try {
+      const result = await invoke(
+        cwd,
+        "--config",
+        "startup.toml",
+        "interactive",
+        "--codex-model",
+        "MixedCase",
+      );
+      expect(result).toMatchObject({ status: 0, err: "" });
+      expect(result.out).toContain("90s (explicit)");
+      expect(result.out).toContain("MixedCase (cli)");
+      expect(result.out).toContain("[codex-bench]  invalid");
+      expect(result.out).toContain("Cancelled.");
+      expect(select).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(inspect).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      inspect.mockRestore();
+      output.mockRestore();
+      select.mockRestore();
     }
   }));
 

@@ -1,4 +1,5 @@
 import type { CommandStatus } from "../deps";
+import type { ConfigurationHealth } from "./configuration/report";
 import {
   assessMarkdownPdfRendererCapabilities,
   type MarkdownPdfRendererCapabilityAssessment,
@@ -55,6 +56,7 @@ export interface DoctorQueryFormats {
 }
 
 export interface DoctorReport {
+  configuration?: ConfigurationHealth;
   capabilities: DoctorCapabilities;
   codexBenchmark: CodexBenchmarkPrerequisites;
   font: {
@@ -108,7 +110,7 @@ export interface DoctorReport {
 }
 
 export function buildDoctorReport(
-  runtimeFacts: { nodeVersion: string; platform: NodeJS.Platform },
+  runtimeFacts: Pick<DoctorReport, "nodeVersion" | "platform" | "configuration">,
   inspection: DoctorInspection,
 ): DoctorReport {
   const { codexEnvironment, queryExtensions } = inspection;
@@ -188,6 +190,7 @@ export function buildDoctorReport(
 
   return {
     platform: runtimeFacts.platform,
+    ...(runtimeFacts.configuration && { configuration: runtimeFacts.configuration }),
     nodeVersion: runtimeFacts.nodeVersion,
     codexBenchmark: inspection.codexBenchmark,
     tools: {
