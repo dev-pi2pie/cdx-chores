@@ -46,9 +46,17 @@ function escape(r: Reader, multiline: boolean): string {
   return String.fromCodePoint(point);
 }
 
-export function forbiddenControl(c: string) {
-  const code = c.charCodeAt(0);
-  return (code < 32 && code !== 9) || code === 127;
+// Raw text can also come directly from a JavaScript caller, without decoding.
+export function advanceText(r: Reader) {
+  const point = r.text.codePointAt(r.pos);
+  if (
+    point === undefined ||
+    (point < 32 && point !== 9) ||
+    point === 127 ||
+    (point >= 0xd800 && point <= 0xdfff)
+  )
+    r.syntax();
+  r.pos += point > 0xffff ? 2 : 1;
 }
 
 // The caller distinguishes a string value from a quoted key.
@@ -82,8 +90,7 @@ export function readString(r: Reader, allowMultiline: boolean): string {
     } else if (multi && newline(r)) {
       // Leave the original LF or CRLF in the slice.
     } else {
-      if (forbiddenControl(c)) r.syntax();
-      r.pos++;
+      advanceText(r);
     }
   }
   r.syntax();

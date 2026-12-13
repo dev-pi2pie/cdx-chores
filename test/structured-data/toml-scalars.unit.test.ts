@@ -32,7 +32,8 @@ test("dotted key segments preserve quoting, empty names and escapes", () => {
     '"\\u0061"',
   ]);
   expect(r.peek()).toBe("=");
-  for (const bad of ["a..b", "a.", ".b", "'''multi'''", "π"]) {
+  expect([...keyPath(new Reader('"😀"'))][0]?.name).toBe("😀");
+  for (const bad of ["a..b", "a.", ".b", "'''multi'''", "π", '"\ud800"', "'\udfff'"]) {
     expect(
       readDocument(() => {
         const input = new Reader(bad);
@@ -45,6 +46,10 @@ test("dotted key segments preserve quoting, empty names and escapes", () => {
 });
 
 test("four string forms, escapes, continuation and multiline delimiters", () => {
+  expect(value('"😀"')).toBe("😀");
+  for (const bad of ['"\ud800x"', "'\udfff'", '"""\ud800"""', "'''\udfff'''"]) {
+    expect(parse(bad)).toMatchObject({ ok: false, diagnostic: { code: "syntax" } });
+  }
   expect(value('"\\e\\xFF\\u03B4\\U0001F600"')).toBe("\x1bÿδ😀");
   expect(value("'\\u0041'")).toBe("\\u0041");
   expect(value('"""\r\na\\  \r\n  \n  b"""""')).toBe('ab""');
