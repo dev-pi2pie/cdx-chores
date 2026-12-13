@@ -1,6 +1,13 @@
 import { test } from "bun:test";
+import { checkJson, checkJsonc } from "./conformance/json";
 import { checkToml } from "./conformance/toml";
 
 test("TOML 1.1 manifest, typed values, spellings and failure boundaries", () => {
   checkToml();
 });
+
+test("JSONTestSuite outcomes account for policy differences and bounded scans", () => {
+  checkJson();
+});
+
+test("JSONC comments and trailing commas preserve token boundaries", checkJsonc);
