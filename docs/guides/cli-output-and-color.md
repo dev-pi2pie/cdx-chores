@@ -181,6 +181,8 @@ Structured and machine-oriented output remains plain data and must not store ANS
 
 ## Domain-Owned Presentation
 
+[`doctor config`](../../README.md#doctor) and Interactive → Doctor → Configuration share a final report on stdout. Headings are bold, source labels and inherited settings are dimmed, and diagnostic codes and invalid or blocked section labels use the current error style. The report wraps long values and paths to fit the terminal. Redirected output stays plain. `doctor config --json` skips palette detection and preserves the full discovery evidence.
+
 `video frames` prints completion or partial-output counts followed by each destination or retained-output path on its own indented line. Eligible paths use standard cyan without bold; disabling color preserves the layout and path characters. Results use stdout and partial-output diagnostics use stderr. Its active progress uses compact live stderr status in a terminal and throttled plain lines when redirected. Inspected source frames, selected frames extracted and confirmed images written are distinct counts; estimates and unknown totals never establish completion. Status clears before results, errors or the next prompt.
 
 `codex-info`, `codex-info models`, and `codex-info providers` use the same per-stream color eligibility for their human output. Headings, IDs, and literal selection markers receive restrained emphasis; external text is escaped before styling. Both default and `--details` views remain readable as plain text, and `--json` stays unstyled even on a TTY. See [Codex Execution Configuration](codex-execution-configuration.md) for the three views, configured-provider coverage, and catalog interpretation.

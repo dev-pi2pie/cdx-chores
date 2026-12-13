@@ -41,8 +41,7 @@ Start interactive mode (default when no args are provided in a TTY):
 cdx-chores
 ```
 
-For doctor checks in Interactive mode, choose `doctor`, then select `Summary`,
-`Details`, or `JSON`.
+In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` or `Configuration`. Each choice prints its report and ends the session.
 
 Use an up-to-date Node.js release in one of these supported ranges.
 
@@ -148,9 +147,11 @@ cdx-chores --config ./alternative.toml doctor config
 cdx-chores --no-config doctor config
 ```
 
-The dedicated report exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the session's startup settings and returns to the menu.
+Standalone `doctor config` exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the original startup settings, including explicit Interactive flags, and leaves the session exit status unchanged.
 
-Startup applies the [color preference](docs/guides/cli-output-and-color.md) and validates relevant sections. Codex Helper and benchmark preferences are available for inspection. Continue using explicit command flags to control those workflows until execution integration is complete.
+`Files  none` means the automatic search completed without finding either optional file. `Files  skipped` means discovery was disabled. A loaded file with validation errors can still supply settings to unaffected sections. Check the source beside each value to see which preference won. Use `doctor config --json` for the full discovery evidence without dependency checks.
+
+Startup applies the [color preference](docs/guides/cli-output-and-color.md) and validates the sections the selected command uses. See [Codex Helper preferences](docs/guides/codex-execution-configuration.md#helper-file-settings) and [benchmark comparisons](docs/guides/codex-benchmark.md#configure-a-comparison) for file settings and CLI overrides.
 
 Focused terminal theme inspection:
 

@@ -414,10 +414,10 @@ cdx-chores doctor config
 0 issues · 0 actions
 
 Configuration
-  Version       0.2.3-canary.4
-  Platform      darwin
-  Discovery     automatic
-  Files         none
+  Version     0.2.3-canary.4
+  Platform    darwin
+  Discovery   automatic
+  Files       none
 
 [cli]
   color-theme             auto (default)
@@ -505,7 +505,7 @@ case = ["model-c=fast"]
 
 Normal `codex-bench` execution stops before reading a prompt or starting inference. Its short stderr diagnostic names the file, section and conflicting keys and directs the user to `cdx-chores doctor config`. The configuration report groups the three keys into one issue with one corrective action.
 
-This excerpt omits unaffected sections and version information.
+This excerpt omits unaffected sections, the platform and the version.
 
 ```text
 cdx-chores doctor config
@@ -513,16 +513,16 @@ cdx-chores doctor config
 1 issue · 1 action
 
 Configuration
-  Discovery     automatic
+  Discovery   automatic
 
 Loaded files
-  User          ~/.config/cdx-chores.toml · validation errors
+  User        ~/.config/cdx-chores.toml · validation errors
 
 [codex-bench]  invalid
 
 Issues
-  CONFIG_OPTION_CONFLICT    [codex-bench]
-  User    ~/.config/cdx-chores.toml
+  CONFIG_OPTION_CONFLICT  command · [codex-bench]
+  user    ~/.config/cdx-chores.toml
     2:1    codex-model
     3:1    codex-speed
     4:1    case
@@ -538,6 +538,7 @@ For each issue, identify the affected scope, masked file path, section and relev
   "code": "CONFIG_OPTION_CONFLICT",
   "severity": "error",
   "source": "user",
+  "scope": "command",
   "path": "~/.config/cdx-chores.toml",
   "section": "codex-bench",
   "keys": ["codex-model", "codex-speed", "case"],
