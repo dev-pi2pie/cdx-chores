@@ -48,9 +48,9 @@ For each phase, run focused tests and the [affected managed suites](../guides/te
 
 ## Phase 3. TOML keys, strings and scalar values
 
-- [ ] Decode bare, quoted and dotted keys into distinct segments. Cover all four string forms, multiline continuations, escaped Unicode, TOML 1.1 escapes and invalid control characters.
-- [ ] Verify [native integer forms](../researches/research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens), signs, bases and separators. Preserve large integers exactly and [float spellings](../researches/research-2026-12-13-internal-structured-data-parsing.md#floats-and-temporal-values) including signed zero, infinities and NaNs. Reject malformed tokens.
-- [ ] Validate all four temporal kinds without applying the host time zone. Check omitted seconds, original offsets, fractional precision, valid leap seconds and impossible dates and times against focused fixtures.
+- [x] Decode bare, quoted and dotted keys into distinct segments. Cover all four string forms, multiline continuations, escaped Unicode, TOML 1.1 escapes and invalid control characters.
+- [x] Verify [native integer forms](../researches/research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens), signs, bases and separators. Preserve large integers exactly and [float spellings](../researches/research-2026-12-13-internal-structured-data-parsing.md#floats-and-temporal-values) including signed zero, infinities and NaNs. Reject malformed tokens.
+- [x] Validate all four temporal kinds without applying the host time zone. Check omitted seconds, original offsets, fractional precision, valid leap seconds and impossible dates and times against focused fixtures.
 
 ## Phase 4. TOML arrays and inline tables
 

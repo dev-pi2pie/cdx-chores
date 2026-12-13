@@ -32,3 +32,11 @@ Implemented one iterative JSON and JSONC reader with decoded-key checks, exact i
 Verified `218c4068` with 15 focused and 2,777 managed unit cases. The Node.js check covered exact numbers, duplicates and format differences. A preliminary pass over all 318 JSON inputs found two intentional duplicate-key rejections among upstream acceptance cases. Formal conformance reporting remains in Phase 6.
 
 Review of `3aa970aa..218c4068` found no actionable issues.
+
+## Phase 3. TOML keys, strings and scalar values
+
+Implemented TOML keys, four string forms, exact integers, tagged floats and temporal values. Offset leap seconds use the UTC insertion dates listed by IANA. Refresh the list when a new insertion is announced.
+
+Verified `08640a2b` with 20 focused and 2,782 managed unit cases. The Node.js check covered dotted keys, escapes, Unicode, numeric precision and an offset leap second.
+
+Review of `6434e503..6ac80e1b` found that direct string input could admit lone surrogates in quoted keys and values. The reader now checks raw Unicode scalars. Re-review of `6434e503..08640a2b` found no outstanding issues.
