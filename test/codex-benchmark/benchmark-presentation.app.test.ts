@@ -156,30 +156,14 @@ function usageRows(stdout: string): string[][] {
 }
 
 test("switches to labeled blocks through the Node CLI when the compact table would wrap", async () => {
-  await withRunnerFixture({}, async ({ options, start }) => {
+  await withRunnerFixture({}, async ({ options }) => {
     const caller = await buildNodeCaller(join(REPO_ROOT, "src/bin.ts"), options.cwd);
     const run = (nodeOptions: string[] = []) =>
-      start({
-        executable: "node",
-        args: [
-          ...nodeOptions,
-          caller,
-          "codex-bench",
-          "--runs",
-          "1",
-          "--case",
-          "model-a=fast",
-          "--case",
-          "model-b=ultrafast",
-          "--compact",
-          "--no-color",
-        ],
-        cwd: options.cwd,
-        env: options.env ?? process.env,
-        timeoutMs: 5_000,
-        graceMs: 600,
-        cleanupMs: 1_500,
-      }).completion;
+      startCliBenchmark(
+        options,
+        ["--case", "model-a=fast", "--case", "model-b=ultrafast", "--compact", "--no-color"],
+        { nodeCaller: caller, nodeOptions },
+      ).completion;
 
     const redirected = await run();
     expect(redirected.exitCode).toBe(0);
