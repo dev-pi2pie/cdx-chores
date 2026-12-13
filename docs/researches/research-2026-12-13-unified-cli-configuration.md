@@ -538,7 +538,7 @@ For diagnostics, build `createPositionLookup(text)` once per file on demand. Use
 
 ### Invocation snapshot
 
-Resolve settings once per invocation. Execution and Doctor share the file mode, discovery evidence, source states, [section validity](#separate-overall-health-from-section-validity), effective values and their sources, checked workload counts and issues with safe locations. Preserve findings for unrelated sections. Once validation and location mapping finish, release the source text, parsed documents and position indexes. Interactive Doctor can then explain the startup settings without rereading files.
+Resolve settings once per invocation. Execution and Doctor share the file mode, discovery evidence, source states, [section validity](#separate-overall-health-from-section-validity), effective values and their sources, checked workload counts and issues with safe locations. Keep checked counts for a valid default benchmark even when Doctor omits that section from its report. Preserve findings for unrelated sections. Once validation and location mapping finish, release the source text, parsed documents and position indexes. Interactive Doctor can then explain the startup settings without rereading files.
 
 ## Verification Scenarios
 

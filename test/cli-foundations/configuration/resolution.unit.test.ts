@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { canRun, resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import {
+  canRun,
+  resolveConfiguration,
+  type CliOverrides,
+} from "../../../src/cli/configuration/resolution";
 import type { ConfigurationLoad, LoadedFile } from "../../../src/cli/configuration/loader";
 import { parseStructuredData, type Format } from "../../../src/structured-data";
 
@@ -70,7 +74,10 @@ test("named files supply only the settings not overridden by the command line", 
     "codex-timeout": { value: 60000, source: "explicit" },
   });
   expect(snapshot.sections["rename.file"].visible).toBe(true);
-  expect(snapshot.sections["codex-bench"]).not.toHaveProperty("workload");
+  expect(snapshot.sections["codex-bench"]).toMatchObject({
+    visible: false,
+    workload: { pairs: 1, warmups: 1, measured: 3, total: 4 },
+  });
   expect(structuredClone(snapshot)).toEqual(snapshot);
   expect(JSON.stringify(snapshot)).not.toContain("1M");
 });
@@ -156,10 +163,16 @@ test("a new comparison replaces both axes while unrelated settings and duplicate
     '[codex-bench]\ncodex-model=["A","B"]\ncodex-speed=["Fast","Standard"]\nruns=2',
   );
   const project = file("project", '[codex-bench]\ncase=["C=Inherit","C=Fast","C=FAST"]');
-  const bench = (input: ConfigurationLoad, cli = {}) =>
+  const bench = (input: ConfigurationLoad, cli: CliOverrides["codex-bench"] = {}) =>
     resolveConfiguration(input, { "codex-bench": cli }).sections["codex-bench"];
-  expect(bench(load(user), { "codex-model": ["D"] })).toMatchObject({
-    effective: { "codex-speed": { source: "inherited", value: null } },
+  const models = ["D"];
+  const single = bench(load(user), { "codex-model": models });
+  models.push("E");
+  expect(single).toMatchObject({
+    effective: {
+      "codex-model": { source: "cli", value: ["D"] },
+      "codex-speed": { source: "inherited", value: null },
+    },
     workload: { pairs: 1, total: 3 },
   });
   const cases = bench(load(user, project), { compact: true });

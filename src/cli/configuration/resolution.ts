@@ -113,7 +113,8 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
     });
 
   // Explicit and automatic files are mutually exclusive. Never depend on read completion order.
-  const layers: Layer[] = [{ source: "cli", values: cli }];
+  // The caller may reuse the CLI arrays. Their contents must stay in sync with the counts.
+  const layers: Layer[] = [{ source: "cli", values: structuredClone(cli) }];
   for (const source of ["explicit", "project", "user"] as const) {
     const file = files.find((f) => f.source === source);
     if (file) layers.push(file);
@@ -136,7 +137,8 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
       results[section] = { visible, status: "blocked", effective: null };
     } else {
       const effective = resolveSettings(section, layers);
-      if (section !== "codex-bench" || !visible) {
+      // A default benchmark still needs checked counts even when omitted from Doctor.
+      if (section !== "codex-bench") {
         results[section] = { visible, status: "valid", effective };
         continue;
       }
