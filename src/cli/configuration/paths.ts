@@ -1,0 +1,119 @@
+import { userInfo } from "node:os";
+import { posix, win32 } from "node:path";
+import type { Format } from "../../structured-data";
+
+export type FileSource = "user" | "project" | "explicit";
+export type FileMode = { mode: "automatic" | "disabled" } | { mode: "explicit"; path: string };
+export type DiscoveryInput = FileMode & {
+  cwd: string;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  systemHome?: () => string | undefined;
+};
+
+export type Candidate = { filename: string; alias: string; format?: Format };
+type RootInfo = {
+  variable: "HOME" | "USERPROFILE" | "APPDATA" | "XDG_CONFIG_HOME";
+  state: "missing" | "invalid" | "available";
+  origin?: "environment" | "system" | "conventional";
+};
+type Directory = { path: string; alias: string };
+const formats: Format[] = ["toml", "jsonc", "json"];
+
+function qualified(value: string, windows: boolean) {
+  if (value.includes("\0")) return false;
+  if (!windows) return posix.isAbsolute(value);
+  // win32.isAbsolute also accepts root-relative paths and incomplete UNC shares.
+  return (
+    /^[a-z]:[\\/]/i.test(value) ||
+    /^[\\/]{2}(?![?.][\\/])[^\\/]+[\\/](?!\.{1,2}(?:[\\/]|$))[^\\/]+/.test(value)
+  );
+}
+
+export function configurationPaths(input: DiscoveryInput) {
+  const platform = input.platform ?? process.platform;
+  const windows = platform === "win32";
+  const path = windows ? win32 : posix;
+  const env = input.env ?? process.env;
+  const roots: RootInfo[] = [];
+  const cwd = { path: input.cwd, alias: "." };
+  const aliases: Directory[] = [cwd];
+
+  function root(
+    variable: RootInfo["variable"],
+    alias: string,
+    fallback?: () => string | undefined,
+  ) {
+    const raw = env[variable];
+    const info: RootInfo = {
+      variable,
+      state: !raw ? "missing" : qualified(raw, windows) ? "available" : "invalid",
+    };
+    roots.push(info);
+    let value = raw;
+    if (info.state === "available") info.origin = "environment";
+    else {
+      try {
+        value = fallback?.();
+      } catch {
+        return;
+      }
+      if (!value || !qualified(value, windows)) return;
+      info.origin = variable === "APPDATA" ? "conventional" : "system";
+    }
+    const directory = { path: path.normalize(value!), alias };
+    aliases.push(directory);
+    return directory;
+  }
+
+  const xdg = root("XDG_CONFIG_HOME", windows ? "%XDG_CONFIG_HOME%" : "$XDG_CONFIG_HOME");
+  const home = root(
+    windows ? "USERPROFILE" : "HOME",
+    windows ? "%USERPROFILE%" : "~",
+    input.mode === "disabled" || (xdg && input.mode === "automatic")
+      ? undefined
+      : (input.systemHome ?? (() => userInfo().homedir)),
+  );
+  const roaming = windows
+    ? root("APPDATA", "%APPDATA%", () => home && path.join(home.path, "AppData", "Roaming"))
+    : undefined;
+  const user: Candidate[] = [],
+    project: Candidate[] = [],
+    explicit: Candidate[] = [];
+  function candidates(target: Candidate[], directory: Directory, ...parts: string[]) {
+    for (const format of formats) {
+      const suffix = path.join(...parts, "cdx-chores." + format);
+      target.push({
+        filename: path.join(directory.path, suffix),
+        alias: directory.alias + path.sep + suffix,
+        format,
+      });
+    }
+  }
+  function userRoot(directory: Directory, ...parts: string[]) {
+    candidates(user, directory, ...parts, "cdx-chores");
+    candidates(user, directory, ...parts);
+  }
+  if (input.mode === "automatic") {
+    if (xdg) userRoot(xdg);
+    else {
+      if (home) userRoot(home, ".config");
+      if (roaming) userRoot(roaming);
+    }
+    candidates(project, cwd);
+  }
+  if (input.mode === "explicit") {
+    const filename = path.resolve(input.cwd, input.path);
+    let alias = "<external>";
+    // Prefer the most specific known root. Never show a parent traversal.
+    for (const root of aliases.sort((a, b) => b.path.length - a.path.length)) {
+      const part = path.relative(root.path, filename);
+      if (part === ".." || part.startsWith(".." + path.sep) || path.isAbsolute(part)) continue;
+      alias = part ? root.alias + path.sep + part : root.alias;
+      break;
+    }
+    const format = formats.find((f) => filename.endsWith("." + f));
+    explicit.push({ filename, alias, format });
+  }
+  return { platform, roots, user, project, explicit };
+}
