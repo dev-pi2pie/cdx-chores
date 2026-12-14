@@ -8,7 +8,7 @@ agent: codex
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Interactive and direct commands with Codex execution options share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
+Interactive and [supported direct helpers](#command-scope) share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
