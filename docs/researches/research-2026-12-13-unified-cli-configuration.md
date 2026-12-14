@@ -670,7 +670,7 @@ Extend the [build command](../../package.json) in this order.
 node scripts/generate-embedded-version.mjs && tsdown && node scripts/generate-config-schema.mjs
 ```
 
-The [version generator](../../scripts/generate-embedded-version.mjs) prepares source before bundling. The schema generator writes the final distribution file after [bundling](../../tsdown.config.ts). Declare `http://json-schema.org/draft-04/schema#` as the schema dialect and restrict `$ref` to fragments within the file. Create the destination directory, emit stable UTF-8 JSON with a final newline, skip identical writes and fail the build on generation or write errors. Keep the generated file out of Git. The package already includes `dist`.
+The [version generator](../../scripts/generate-embedded-version.mjs) embeds the version from [package.json](../../package.json) before bundling. The schema generator writes the final distribution file after [bundling](../../tsdown.config.ts). Declare `http://json-schema.org/draft-04/schema#` as the schema dialect and restrict `$ref` to fragments within the file. Create the destination directory, emit stable UTF-8 JSON with a final newline, skip identical writes and fail the build on generation or write errors. Keep the generated file out of Git. The package already includes `dist`.
 
 Pass the selected format from the [loader](../../src/cli/configuration/loader.ts) to [file validation](../../src/cli/configuration/validation.ts) so the metadata exception works even when the displayed path is masked. Keep the private parser API unchanged.
 

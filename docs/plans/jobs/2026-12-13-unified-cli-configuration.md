@@ -138,7 +138,7 @@ At `d8ae0abd`, Taplo 0.10.0 passed nine isolated TOML checks using local schemas
 
 ## Phase 8. Documentation and final verification
 
-Root help and the related guides link to the [configuration guide](../../guides/cli-configuration.md). The [test catalog](../../references/test-suite-case-matrices.md#cli-configuration) covers all ten verification scenarios. Review caught a missing Windows profile override in the installed Codex fixture and guide links that could point to the wrong release. Both reviewers cleared Phase 8 (`26f5e2ee..ed94232f`) and the full implementation (`a0bd1341..ed94232f`) after fixes.
+At this checkpoint, root help and related guides linked to the [configuration guide](../../guides/cli-configuration.md). The [embedded version simplification](2026-12-14-embedded-version-source-simplification.md) later removed the URL from root help and kept the Doctor command. The [test catalog](../../references/test-suite-case-matrices.md#cli-configuration) covers all ten verification scenarios. Review caught a missing Windows profile override in the installed Codex fixture and guide links that could point to the wrong release. Both reviewers cleared Phase 8 (`26f5e2ee..ed94232f`) and the full implementation (`a0bd1341..ed94232f`) after fixes.
 
 ### Regression checks
 

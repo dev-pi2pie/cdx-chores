@@ -126,8 +126,6 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build
-        env:
-          CDX_CHORES_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: bun run build
 
       - name: Set package name for GitHub Packages

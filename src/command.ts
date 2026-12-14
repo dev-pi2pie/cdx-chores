@@ -9,7 +9,6 @@ import { CLI_COLOR_THEMES, paletteFromReading } from "./cli/palette";
 import { normalizeCliArgv } from "./cli/program/argv";
 import { configureCliProgramOutput } from "./cli/program/output";
 import { getFormattedVersionLabel } from "./cli/program/version";
-import { EMBEDDED_RELEASE_TAG } from "./cli/program/version-embedded";
 import type { CliRuntime, RunCliOptions } from "./cli/types";
 
 function createRuntime(options: RunCliOptions): CliRuntime {
@@ -59,8 +58,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .description("CLI chores toolkit for file/media/document workflow helpers")
     .addHelpText(
       "after",
-      "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.\n" +
-        `Configuration guide: https://github.com/dev-pi2pie/cdx-chores/blob/${encodeURIComponent(EMBEDDED_RELEASE_TAG)}/docs/guides/cli-configuration.md`,
+      "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.",
     )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)

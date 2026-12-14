@@ -3,7 +3,6 @@ import { readdir } from "node:fs/promises";
 import { Command } from "commander";
 
 import { registerCliCommands } from "../../../src/cli/commands";
-import { EMBEDDED_RELEASE_TAG } from "../../../src/cli/program/version-embedded";
 import { createCapturedRuntime, runCli, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
 const flags = [
@@ -110,9 +109,7 @@ describe("Codex execution source CLI boundaries", () => {
     const result = runCli(["--help"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Usage:");
-    expect(result.stdout).toContain(
-      `/blob/${encodeURIComponent(EMBEDDED_RELEASE_TAG)}/docs/guides/cli-configuration.md`,
-    );
+    expect(result.stdout).toContain("cdx-chores doctor config");
     expect(result.stderr).toBe("");
     for (const flag of flags) expect(result.stdout).not.toContain(flag);
   });
