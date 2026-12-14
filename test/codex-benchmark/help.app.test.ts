@@ -29,6 +29,8 @@ test("Interactive help explains its command-local Codex options", () => {
   const result = runCli(["interactive", "--help"]);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Pass Codex options after this command.");
+  expect(result.stdout).toContain("Helpers share [cli] defaults.");
+  expect(result.stdout).toContain("Interactive checks [interactive] first in each file.");
   expect(result.stdout).toContain("Session retention applies to threads this command creates");
   expect(runCli(["--help"]).stdout).not.toContain("--session-retention");
 });

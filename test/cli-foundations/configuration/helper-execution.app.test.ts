@@ -10,12 +10,29 @@ import { prepareConfiguration } from "../../../src/cli/program/configuration";
 import { createCapturedRuntime, REPO_ROOT, withTempFixtureDir } from "../../helpers/cli-test-utils";
 import {
   sdkRecorderPreload,
+  type SdkRecorder,
   withSdkRecorder,
 } from "../../codex-adapters/direct/fixtures/sdk-recorder";
 
+const cli = join(REPO_ROOT, "src/bin.ts");
+
+function launcher({ cwd, env }: SdkRecorder) {
+  const rpc = join(import.meta.dir, "fixtures/retention-rpc.ts");
+  return (file: string, ...args: string[]) => {
+    const result = spawnSync(
+      process.execPath,
+      ["--preload", sdkRecorderPreload, "--preload", rpc, file, ...args],
+      { cwd, env: env(), encoding: "utf8", stdio: "pipe", timeout: 10_000 },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    return result;
+  };
+}
+
 test("the SDK receives shared defaults, menu overrides and explicit flags", async () => {
   await withSdkRecorder(
-    async ({ cwd, env, readArgs, readTimeouts }) => {
+    async (recorder) => {
+      const { cwd, readArgs, readTimeouts } = recorder;
       await writeFile(
         join(cwd, "cdx-chores.toml"),
         `[interactive]
@@ -32,24 +49,8 @@ session-retention = "delete"
 `,
       );
       await writeFile(join(cwd, "rows.csv"), "value\n1\n");
-      const cli = join(REPO_ROOT, "src/bin.ts");
       const menu = join(import.meta.dir, "fixtures/interactive-query.ts");
-      function run(file: string, ...args: string[]) {
-        const rpc = join(import.meta.dir, "fixtures/retention-rpc.ts");
-        const result = spawnSync(
-          process.execPath,
-          ["--preload", sdkRecorderPreload, "--preload", rpc, file, ...args],
-          {
-            cwd,
-            env: env(),
-            encoding: "utf8",
-            stdio: "pipe",
-            timeout: 10_000,
-          },
-        );
-        expect(result.status, result.stderr).toBe(0);
-        return result;
-      }
+      const run = launcher(recorder);
       const report = JSON.parse(run(cli, "doctor", "config", "--json").stdout).configuration
         .sections;
       const direct = report.cli.effective;
@@ -97,6 +98,44 @@ session-retention = "delete"
     JSON.stringify({
       sql: "select count(*) as total from file",
       reasoning_summary: "Counts rows.",
+    }),
+  );
+}, 25_000);
+
+test("direct header suggestions ignore shared helper settings and errors", async () => {
+  await withSdkRecorder(
+    async (recorder) => {
+      const run = launcher(recorder);
+      await writeFile(
+        join(recorder.cwd, "rows.csv"),
+        "column_1,column_2\n1001,active\n1002,paused\n",
+      );
+      for (const speed of ["fast", "invalid"]) {
+        await writeFile(
+          join(recorder.cwd, "cdx-chores.toml"),
+          `[cli]\ncodex-provider="Other"\nsession-retention="delete"\ncodex-speed="${speed}"`,
+        );
+        const result = run(
+          cli,
+          "data",
+          "query",
+          "rows.csv",
+          "--codex-suggest-headers",
+          "--write-header-mapping",
+          speed + ".json",
+        );
+        expect(result.stdout).toContain("column_1 -> id");
+        expect(result.stderr).not.toContain("fixture RPC");
+      }
+      expect(recorder.readArgs()).toHaveLength(2);
+      for (const args of recorder.readArgs())
+        expect(args.join(" ")).not.toMatch(/model_provider|service_tier/);
+    },
+    JSON.stringify({
+      suggestions: [
+        { from: "column_1", to: "id" },
+        { from: "column_2", to: "status" },
+      ],
     }),
   );
 }, 25_000);

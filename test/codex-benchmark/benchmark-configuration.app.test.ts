@@ -21,7 +21,17 @@ test.each([
 ])("Doctor counts agree with completed trials for $name", async ({ settings, pairs, runs }) => {
   await withRunnerFixture({}, async ({ options, start, trace }) => {
     const { cwd, env } = options;
-    await writeFile(join(cwd, "cdx-chores.json"), JSON.stringify({ "codex-bench": settings }));
+    const shared = {
+      "codex-model": "helper-only",
+      "codex-speed": "fast",
+      "codex-reasoning-effort": "high",
+      "codex-provider": "helper-provider",
+      "session-retention": "archive",
+    };
+    await writeFile(
+      join(cwd, "cdx-chores.json"),
+      JSON.stringify({ cli: shared, "codex-bench": settings }),
+    );
     const inspect = start({
       executable: process.execPath,
       args: [join(REPO_ROOT, "src/bin.ts"), "doctor", "config", "--json"],
@@ -47,11 +57,15 @@ test.each([
     const report = JSON.parse(run.stdout);
     expect(report.run).toMatchObject({
       runsPerCombination: runs,
-      requested: { reasoningEffort: null },
+      requested: { reasoningEffort: null, provider: null },
+      sessionRetention: "keep",
       warmupTrials: estimates.warmups,
       completedMeasuredTrials: estimates.measured,
     });
     expect(traceMethod(await trace(), "turn/start")).toHaveLength(estimates.total);
+    if (!settings.case) expect(report.run.requested.models).toEqual([null]);
+    if (!settings.case && !settings["codex-speed"])
+      expect(report.run.requested.speeds).toEqual([null]);
     if (settings.case)
       expect(report.trials.map((t: { model: string }) => t.model)).toEqual([
         "model-a",
