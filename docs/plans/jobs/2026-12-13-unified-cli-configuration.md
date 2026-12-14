@@ -1,6 +1,7 @@
 ---
 title: "Unified CLI configuration implementation"
 created-date: 2026-12-13
+modified-date: 2026-12-14
 status: in-progress
 agent: codex
 ---
@@ -106,3 +107,11 @@ Review of `04c4f5f2..0d12e8da` found that an unavailable user root could hide th
 At `6c7da2f8`, 2,839 unit cases, 2,874 application cases and the recurring checks passed. The unrestricted type check still reported the six baseline playground errors. [Focused tests](../../../test/doctor/actions/configuration.unit.test.ts) covered simulated Unix and Windows discovery, masking and wrapping. [Palette checks](../../../test/cli-foundations/color/palette-routing.app.test.ts) covered automatic and explicit themes, plain output and JSON.
 
 Ten packaged Node.js checks on macOS covered text and JSON for empty discovery, combined user and project files, an explicit conflict, disabled discovery and a missing explicit file. The [report examples](../../researches/research-2026-12-13-unified-cli-configuration.md#present-configuration-as-a-final-result) matched the build. Isolated command and Interactive checks guarded against process launches and provider connections and confirmed unchanged fixture contents. General Doctor used fixture inspectors. No installed Codex checks ran.
+
+## Phase 7.3. Shared Codex Helper defaults
+
+[Shared helper settings](../../guides/codex-execution-configuration.md#helper-file-settings) now resolve one key at a time. Interactive checks both sections of each file before moving to the next file. Direct helpers read supported `[cli]` keys. Benchmarks keep their own execution settings. Doctor shows the winning section and flags former command paths for migration.
+
+Review of `61416c4e..cdac6f6c` found that Windows fixtures could read the real profile, palette assertions stopped at the report and alias checks stopped at the command action. `5fc7fb8d` isolates both home variables, checks the Light palette on unrelated and benchmark routes after a helper error and [compares a dry-run alias request with Doctor](../../../test/cli-foundations/configuration/helper-execution.app.test.ts). Documentation review clarified which direct suggestions ignore helper choices and why benchmarks use their own section. Both reviews of `61416c4e..fa237210` found no remaining actionable issues.
+
+The managed suites passed 2,839 unit cases and 2,876 application cases before the final fixture changes. At `5fc7fb8d`, 63 focused cases passed across 13 files, along with lint, formatting and repository-scoped type checking. The fresh Node.js build passed isolated Doctor text and JSON checks for automatic, explicit and disabled files, precedence, migration and helper errors. The unrestricted type check still reported the six baseline playground errors. Codex requests used synthetic fixtures only.
