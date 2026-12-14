@@ -1,7 +1,7 @@
 ---
 title: "Interactive Markdown PDF Usage"
 created-date: 2026-07-22
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -46,7 +46,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. Without a flag or `[interactive]` file setting, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
 
 Choose `md`, then choose `to-pdf` or `pdf-recipes`.
 

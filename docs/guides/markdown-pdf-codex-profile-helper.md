@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Profile Helper"
 created-date: 2026-06-16
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -35,7 +35,7 @@ Common options:
 - `--codex-provider <provider-id>` selects the provider for this invocation.
 - `--codex-reasoning-effort <effort>` selects the requested effort.
 
-Explicit flags override `[md.pdf-profile.codex]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
+Explicit flags override `[cli]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 Execution options affect helper requests and are not saved in the PDF profile. They do not force the signal ladder to call Codex. See [Codex Execution Configuration](codex-execution-configuration.md) for the shared validation and failure contract. The render command's `--profile` continues to select a PDF profile file; it is unrelated to Codex configuration.
 

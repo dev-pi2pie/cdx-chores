@@ -1,7 +1,7 @@
 ---
 title: "Interactive Data Query Usage"
 created-date: 2026-03-11
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -46,7 +46,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. Without a flag or `[interactive]` file setting, Interactive mode uses the 30-second default and the query flow does not prompt for timeout configuration.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and the query flow does not prompt for timeout configuration.
 
 The session value applies independently to Codex source-shape suggestions, semantic header suggestions, and SQL drafting requests. Backtracking, revising intent, or returning to SQL review preserves the value. `Regenerate SQL` starts a new request with the same per-attempt window; the flow does not retry a failed request automatically.
 

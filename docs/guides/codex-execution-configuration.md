@@ -1,14 +1,14 @@
 ---
 title: "Codex Execution Configuration"
 created-date: 2026-09-05
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Helper commands and `codex-bench` take preferences from their own configuration sections. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
+Helpers share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
@@ -29,19 +29,23 @@ Speed selects the requested service tier. Use `standard` to override an inherite
 
 Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` before the command to load only that file, or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
 
-Both `cdx-chores` and `cdx-chores interactive` use `[interactive]` for all helper selections in that session. Direct helpers use their command path with dots between words. For example, `rename batch` and `batch-rename` both use `[rename.batch]`. Settings never enable assistance or grant consent.
+Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. For each key, Interactive checks project `[interactive]`, project `[cli]`, user `[interactive]`, then user `[cli]`. A named file uses the same section order on its own. Settings never activate assistance or grant consent.
 
 ```toml
-[interactive]
+[cli]
 codex-timeout = "60s"
 session-retention = "archive"
 
-[rename.batch]
+[interactive]
 codex-timeout = "2m"
 session-retention = "keep"
 ```
 
-**Inspect unfamiliar projects before sending a request.** A project file can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
+Here direct helpers use 60 seconds and archive sessions. Interactive uses two minutes and keeps sessions. Only `[cli]` accepts `color-theme`. Benchmarks take their execution settings from `[codex-bench]` independently.
+
+Former command sections such as `[rename.batch]` are rejected. Move only preferences you want to share into `[cli]`. For a choice specific to one command, pass its flag after the command name.
+
+**Inspect unfamiliar projects before sending a request.** Project `[cli]` settings apply to supported direct helpers and Interactive. They can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
 
 ## Command Scope
 

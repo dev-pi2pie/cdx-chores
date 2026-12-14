@@ -1,7 +1,7 @@
 ---
 title: "Test Suite Contract Ownership Catalog"
 created-date: 2026-08-23
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -44,7 +44,7 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 
 ### CLI Configuration
 
-[Configuration tests](../../test/cli-foundations/configuration/) cover command scope, shared validators, simulated platform paths, native file loading, issue scope, preference precedence and startup routing. [Helper execution tests](../../test/cli-foundations/configuration/helper-execution.app.test.ts) compare both Interactive entry points and direct SQL drafting with Doctor using a synthetic SDK recorder. Rename checks cover aliases, consent and scoped timeouts. Benchmark checks use synthetic counts without generating trials. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
+[Configuration tests](../../test/cli-foundations/configuration/) cover shared helper defaults, per-file Interactive overrides, removed command sections, shared validators, simulated platform paths, native file loading, issue scope, preference precedence and startup routing. [Helper execution tests](../../test/cli-foundations/configuration/helper-execution.app.test.ts) compare both Interactive entry points and direct SQL drafting with Doctor using a synthetic SDK recorder. Direct header suggestions ignore shared defaults and helper errors. Rename checks cover aliases, consent and scoped timeouts. Simulated benchmarks verify independent defaults and case selection. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
 
 [Doctor configuration tests](../../test/doctor/commands/configuration.app.test.ts) cover option placement, read-only inspection, shared files, issue locations and Interactive completion from the startup snapshot. [Report tests](../../test/doctor/actions/configuration.unit.test.ts) cover compact discovery states, platform aliases, safe wrapping and workload estimates. [Palette tests](../../test/cli-foundations/color/palette-routing.app.test.ts) check stdout theme detection and plain output. [General Doctor tests](../../test/doctor/actions/report-projections.unit.test.ts) retain dependency evidence and count configuration issues once.
 

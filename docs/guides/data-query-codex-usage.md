@@ -1,7 +1,7 @@
 ---
 title: "Data Query Codex Usage"
 created-date: 2026-03-10
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -72,7 +72,7 @@ cdx-chores data query codex ./examples/playground/data-extract/stacked-merged-ba
 
 ### Codex execution selection
 
-The `codex` child uses `[data.query.codex]`. Explicit flags override file settings.
+The `codex` child uses `[cli]`. Explicit flags override file settings.
 
 | Option                              | Without a flag or file setting                               |
 | ----------------------------------- | --------------------------------------------------- |

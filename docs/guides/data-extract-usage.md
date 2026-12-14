@@ -1,7 +1,7 @@
 ---
 title: "Data Extract Usage"
 created-date: 2026-03-18
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -200,7 +200,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. Without a flag or `[interactive]` file setting, Interactive mode uses the 30-second default and the extract flow does not prompt for timeout configuration. Each new source-shape or header-suggestion request receives its own window using the same session value, which is preserved through review and backtracking.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and the extract flow does not prompt for timeout configuration. Each new source-shape or header-suggestion request receives its own window using the same session value, which is preserved through review and backtracking.
 
 The direct embedded helpers `data extract --codex-suggest-shape` and `data extract --codex-suggest-headers` remain default-only and do not accept a command-local `--codex-timeout` option in this release.
 
