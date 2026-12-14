@@ -111,7 +111,7 @@ describe("Codex execution source CLI boundaries", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Usage:");
     expect(result.stdout).toContain(
-      `/blob/${EMBEDDED_RELEASE_TAG}/docs/guides/cli-configuration.md`,
+      `/blob/${encodeURIComponent(EMBEDDED_RELEASE_TAG)}/docs/guides/cli-configuration.md`,
     );
     expect(result.stderr).toBe("");
     for (const flag of flags) expect(result.stdout).not.toContain(flag);

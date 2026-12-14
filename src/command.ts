@@ -60,7 +60,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .addHelpText(
       "after",
       "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.\n" +
-        `Configuration guide: https://github.com/dev-pi2pie/cdx-chores/blob/${EMBEDDED_RELEASE_TAG}/docs/guides/cli-configuration.md`,
+        `Configuration guide: https://github.com/dev-pi2pie/cdx-chores/blob/${encodeURIComponent(EMBEDDED_RELEASE_TAG)}/docs/guides/cli-configuration.md`,
     )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
