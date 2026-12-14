@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { access, constants, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -7,7 +8,7 @@ import {
   fixtureModel,
   loopbackConfig,
   loopbackEnvironment,
-  requireLoopbackProvider,
+  requireLoopbackConfig,
 } from "./loopback";
 import { installedCodex as codex } from "./paths";
 
@@ -119,10 +120,14 @@ export async function captureSpeedRequest(
   const requests: Record<string, unknown>[] = [];
   await withLiveCodexFixture(async ({ root, cwd, env, start, close }) => {
     const home = join(root, "home", ".codex");
+    const providerId = randomUUID();
     const provider = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
       async fetch(request) {
+        if (request.method === "HEAD" && new URL(request.url).pathname === "/fixture-ready") {
+          return new Response(null, { headers: { "x-fixture-id": providerId } });
+        }
         if (request.method !== "POST" || new URL(request.url).pathname !== "/v1/responses") {
           return new Response("Unexpected loopback request", { status: 404 });
         }
@@ -141,13 +146,15 @@ export async function captureSpeedRequest(
       await writeFile(catalogPath, JSON.stringify(catalog));
       await writeFile(join(home, "config.toml"), loopbackConfig(home, baseline, provider.port));
       // Bind every child to this home and provider, including focused runs outside the managed suite.
-      const probeEnv = Object.freeze(loopbackEnvironment(root, baseline, provider.port, env.PATH));
+      const probeEnv = Object.freeze(
+        loopbackEnvironment(root, baseline, provider.port, env.PATH, providerId),
+      );
       await exercise({
         codex,
         cwd,
         env: probeEnv,
         start: (options) => {
-          requireLoopbackProvider(cwd, probeEnv);
+          requireLoopbackConfig(cwd, probeEnv);
           return start({ ...options, env: probeEnv });
         },
         close,

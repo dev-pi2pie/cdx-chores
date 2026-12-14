@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 import { appendFile, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { requireLoopbackProvider, loopbackConfig, loopbackEnvironment } from "./fixtures/loopback";
+import { requireLoopbackConfig, loopbackConfig, loopbackEnvironment } from "./fixtures/loopback";
 import { withTempFixtureDir } from "../helpers/cli-test-utils";
 import { startCliBenchmark, withRunnerFixture } from "./fixtures/runner";
 
@@ -71,12 +71,12 @@ test("SDK probes require the isolated provider configuration before dispatch", a
     const cwd = join(root, "project");
     const config = join(home, ".codex");
     await mkdir(config, { recursive: true });
-    const env = loopbackEnvironment(root, "fast", 1234, "fixture-path");
-    expect(() => requireLoopbackProvider(cwd, env)).toThrow("ENOENT");
+    const env = loopbackEnvironment(root, "fast", 1234, "fixture-path", "fixture-id");
+    expect(() => requireLoopbackConfig(cwd, env)).toThrow("ENOENT");
     const expected = loopbackConfig(config, "fast", 1234);
     const file = join(config, "config.toml");
     await writeFile(file, expected.replace("127.0.0.1", "unexpected.invalid"));
-    expect(() => requireLoopbackProvider(cwd, env)).toThrow("fixture loopback provider");
+    expect(() => requireLoopbackConfig(cwd, env)).toThrow("fixture loopback provider");
     await writeFile(file, expected);
     for (const overrides of [
       { OPENAI_API_KEY: "synthetic" },
@@ -84,10 +84,10 @@ test("SDK probes require the isolated provider configuration before dispatch", a
       { XDG_CONFIG_HOME: root },
       { NO_PROXY: "" },
     ]) {
-      expect(() => requireLoopbackProvider(cwd, { ...env, ...overrides })).toThrow(
+      expect(() => requireLoopbackConfig(cwd, { ...env, ...overrides })).toThrow(
         "loopback environment",
       );
     }
-    expect(requireLoopbackProvider(cwd, env)).toEqual(env);
+    expect(requireLoopbackConfig(cwd, env)).toEqual(env);
   });
 });

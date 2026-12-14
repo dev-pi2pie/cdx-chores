@@ -1,3 +1,4 @@
+import { requireReadyProvider } from "./fixtures/loopback";
 import { expect, test } from "bun:test";
 
 import {
@@ -19,3 +20,12 @@ test.each(speedCases)(
   },
   15_000,
 );
+
+test("a stale SDK probe cannot send a prompt to a reused provider port", async () => {
+  const requests = await captureSpeedRequest("default", async ({ cwd, env }) => {
+    await expect(
+      requireReadyProvider(cwd, { ...env, FIXTURE_PROVIDER_ID: "stale" }),
+    ).rejects.toThrow("Unexpected Codex fixture provider");
+  });
+  expect(requests).toEqual([]);
+});
