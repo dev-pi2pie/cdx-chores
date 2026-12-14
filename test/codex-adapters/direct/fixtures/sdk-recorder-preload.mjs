@@ -7,6 +7,15 @@ import { join } from "node:path";
 const home = process.env.HOME;
 const recorder = join(home, "..", "codex-recorder.cjs");
 const codexHome = join(home, ".codex");
+if (
+  home !== join(process.cwd(), "..", "home") ||
+  process.env.USERPROFILE !== home ||
+  process.env.CODEX_HOME !== codexHome ||
+  process.env.CODEX_API_KEY ||
+  process.env.OPENAI_API_KEY ||
+  !lstatSync(recorder).isFile()
+)
+  throw new Error("Expected an isolated SDK recorder environment.");
 const timeouts = new WeakMap();
 const timeout = AbortSignal.timeout.bind(AbortSignal);
 AbortSignal.timeout = (ms) => {
@@ -36,3 +45,4 @@ childProcess.spawn = (executable, args, options) => {
   });
 };
 syncBuiltinESMExports();
+Reflect.set(childProcess.spawn, "sdkRecorderGuard", true);

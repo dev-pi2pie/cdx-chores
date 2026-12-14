@@ -130,7 +130,7 @@ export async function captureSpeedRequest(
       },
     });
     try {
-      if (provider.url.origin !== `http://127.0.0.1:${provider.port}`) {
+      if (!provider.port || provider.url.origin !== `http://127.0.0.1:${provider.port}`) {
         throw new Error("The Codex test provider must use the fixture loopback address.");
       }
       const catalogPath = join(home, "model-catalog.json");

@@ -1,6 +1,10 @@
+import { spawn } from "node:child_process";
 import { createHarnessRunnerContext } from "../../interactive-harness/context";
 import { installPromptMocks } from "../../interactive-harness/prompt-mocks";
 import { installPathPromptMocks } from "../../interactive-harness/path-prompt-mocks";
+
+if (!Reflect.has(spawn, "sdkRecorderGuard"))
+  throw new Error("Missing synthetic Codex launch guard.");
 
 // Exercise actual Interactive startup and SDK drafting with scripted prompt responses.
 const context = createHarnessRunnerContext({

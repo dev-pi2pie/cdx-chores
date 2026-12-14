@@ -21,7 +21,7 @@ function launcher({ cwd, env }: SdkRecorder) {
   return (file: string, ...args: string[]) => {
     const result = spawnSync(
       process.execPath,
-      ["--preload", sdkRecorderPreload, "--preload", rpc, file, ...args],
+      ["--no-env-file", "--preload", sdkRecorderPreload, "--preload", rpc, file, ...args],
       { cwd, env: env(), encoding: "utf8", stdio: "pipe", timeout: 10_000 },
     );
     expect(result.status, result.stderr).toBe(0);

@@ -3,27 +3,35 @@ import { execFileSync } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 
-import { REPO_ROOT } from "../../helpers/cli-test-utils";
 import { sdkRecorderPreload, withSdkRecorder, type SdkRecorder } from "./fixtures/sdk-recorder";
 
 // A fresh process prevents another suite's SDK module mock from hiding transport bugs.
-function runTransportProbe(recorder: SdkRecorder, source: string, explicitPath?: string) {
-  const probe = `
-    if (process.env.CODEX_API_KEY || process.env.OPENAI_API_KEY) {
-      throw new Error("Transport child received caller credentials.");
-    }
-    import { startCodexReadOnlyThread } from ${JSON.stringify(join(REPO_ROOT, "src/adapters/codex/shared.ts"))};
-    ${source}
-  `;
+function runTransportProbe(
+  recorder: SdkRecorder,
+  mode: "capture" | "mismatch" | "invalid",
+  requests?: unknown[],
+  explicitPath?: string,
+) {
+  const probe = join(import.meta.dir, "fixtures/transport-probe.ts");
   const previous = process.env.CODEX_API_KEY;
   try {
     process.env.CODEX_API_KEY = "synthetic-caller-secret";
-    return execFileSync(process.execPath, ["--preload", sdkRecorderPreload, "--eval", probe], {
-      cwd: recorder.cwd,
-      env: recorder.env(explicitPath),
-      encoding: "utf8",
-      timeout: 10_000,
-    });
+    return execFileSync(
+      process.execPath,
+      [
+        "--no-env-file",
+        "--preload",
+        sdkRecorderPreload,
+        probe,
+        JSON.stringify({ mode, requests, explicitPath }),
+      ],
+      {
+        cwd: recorder.cwd,
+        env: recorder.env(explicitPath),
+        encoding: "utf8",
+        timeout: 10_000,
+      },
+    );
   } finally {
     if (previous === undefined) delete process.env.CODEX_API_KEY;
     else process.env.CODEX_API_KEY = previous;
@@ -35,19 +43,7 @@ function captureArguments(
   requests: unknown[],
   explicitPath?: string,
 ): string[][] {
-  const source = `
-    const results = [];
-    for (const codexExecution of ${JSON.stringify(requests)}) {
-      const thread = await startCodexReadOnlyThread(process.cwd(), {
-        codexExecution: codexExecution === null ? undefined : codexExecution,
-        codexPathOverride: ${JSON.stringify(explicitPath)},
-      });
-      const result = await thread.run("synthetic transport check");
-      results.push(JSON.parse(result.finalResponse));
-    }
-    process.stdout.write(JSON.stringify(results));
-  `;
-  return JSON.parse(runTransportProbe(recorder, source, explicitPath));
+  return JSON.parse(runTransportProbe(recorder, "capture", requests, explicitPath));
 }
 
 function configArguments(args: string[]): string[] {
@@ -111,17 +107,7 @@ describe("Codex execution SDK transport", () => {
   test("rejects mismatched or missing recorders before launch", async () => {
     await withSdkRecorder(async (recorder) => {
       // Simulate the SDK receiving the wrong path after the parent already validated the fixture.
-      const message = runTransportProbe(
-        recorder,
-        `
-        process.env.CDX_CHORES_CODEX_PATH = "./unexpected-synthetic-executable";
-        const thread = await startCodexReadOnlyThread(process.cwd());
-        try {
-          await thread.run("synthetic transport check");
-          process.exitCode = 1;
-        } catch (error) { process.stdout.write(error.message); }
-      `,
-      );
+      const message = runTransportProbe(recorder, "mismatch");
       expect(message).toContain("Refusing a launch outside the synthetic SDK recorder");
       expect(() => captureArguments(recorder, [null], process.execPath)).toThrow(
         "synthetic SDK recorder",
@@ -134,17 +120,7 @@ describe("Codex execution SDK transport", () => {
 
   test("rejects invalid direct factory inputs before SDK startup", async () => {
     await withSdkRecorder((recorder) => {
-      const message = runTransportProbe(
-        recorder,
-        `
-        try {
-          await startCodexReadOnlyThread(process.cwd(), {
-            codexExecution: { reasoningEffort: "unsupported" },
-          });
-          process.exitCode = 1;
-        } catch (error) { process.stdout.write(error.message); }
-      `,
-      );
+      const message = runTransportProbe(recorder, "invalid");
       expect(message).toContain("reasoning");
       expect(recorder.readArgs()).toEqual([]);
     });
