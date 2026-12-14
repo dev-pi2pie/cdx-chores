@@ -1,7 +1,7 @@
 ---
 title: "Data Query Codex Usage"
 created-date: 2026-03-10
-modified-date: 2026-12-06
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -72,9 +72,9 @@ cdx-chores data query codex ./examples/playground/data-extract/stacked-merged-ba
 
 ### Codex execution selection
 
-The `codex` child accepts these command-local options:
+The `codex` child uses `[cli]` helper preferences. Explicit flags override file settings. Direct `data query --codex-suggest-headers` ignores these preferences, including timeout and retention.
 
-| Option                              | Behavior when omitted                               |
+| Option                              | Without a flag or file setting                               |
 | ----------------------------------- | --------------------------------------------------- |
 | `--codex-model <model>`             | Inherit model selection from Codex configuration    |
 | `--codex-provider <provider-id>`    | Inherit provider selection from Codex configuration |

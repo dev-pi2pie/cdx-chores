@@ -1,0 +1,256 @@
+import { expect, spyOn, test } from "bun:test";
+import { link, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { runCli } from "../../../src/command";
+import * as loader from "../../../src/cli/configuration/loader";
+import * as inspection from "../../../src/cli/doctor/inspect";
+import * as menu from "../../../src/cli/interactive/menu";
+import * as doctor from "../../../src/cli/interactive/doctor";
+import {
+  createCapturedRuntime,
+  runCli as runProcess,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
+
+async function invoke(cwd: string, ...args: string[]) {
+  const { runtime, stdout, stderr } = createCapturedRuntime({ cwd, colorEnabled: false });
+  const previous = process.exitCode;
+  try {
+    process.exitCode = 0;
+    await runCli(["node", "cdx-chores", ...args], runtime);
+    return { status: process.exitCode, out: stdout.text, err: stderr.text };
+  } finally {
+    process.exitCode = previous ?? 0;
+  }
+}
+
+test("configuration help and invalid usage skip discovery, inspection skips dependency checks", () =>
+  withTempFixtureDir("doctor-config", async (cwd) => {
+    const read = spyOn(loader, "loadConfiguration");
+    const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
+      Error("unexpected dependency check"),
+    );
+    try {
+      const help = await invoke(cwd, "--config", "missing.toml", "doctor", "config", "--help");
+      expect(help.status).toBe(0);
+      expect(help.out).toContain("doctor config");
+      for (const args of [
+        ["config", "interactive"],
+        ["--json", "config"],
+        ["--details", "--", "config"],
+        ["--config", "missing.toml", "--", "config"],
+        ["--", "config"],
+        ["config", "--details"],
+        ["--terminal-theme", "config"],
+        ["config", "--codex-model", "M"],
+        ["config", "--no-config"],
+      ]) {
+        expect(await invoke(cwd, "doctor", ...args)).toMatchObject({
+          status: 2,
+          out: "",
+          err: expect.stringContaining("Usage:"),
+        });
+      }
+      expect((await invoke(cwd, "--", "doctor", "config")).status).toBe(2);
+      expect(read).not.toHaveBeenCalled();
+      const result = await invoke(cwd, "--no-config", "doctor", "config", "--json");
+      expect(result).toMatchObject({ status: 0, err: "" });
+      expect(JSON.parse(result.out).configuration).toMatchObject({
+        mode: "disabled",
+        status: "healthy",
+        issueCount: 0,
+        sources: [{ state: "skipped" }, { state: "skipped" }],
+      });
+      const missing = await invoke(cwd, "--config", "missing.toml", "doctor", "config");
+      expect(missing.status).toBe(2);
+      expect(missing.out).toContain("Failed selections");
+      expect(missing.out).toContain("missing.toml");
+      expect(missing.out).not.toMatch(/Loaded files|Files\s+none/);
+      expect(inspect).not.toHaveBeenCalled();
+      expect(await readdir(cwd)).toEqual([]);
+    } finally {
+      read.mockRestore();
+      inspect.mockRestore();
+    }
+  }));
+
+test("Doctor validates a masked JSONC file without disclosing its editor reference", () =>
+  withTempFixtureDir("editor-reference", async (root) => {
+    const cwd = join(root, "work");
+    await mkdir(cwd);
+    const env = { HOME: cwd, USERPROFILE: cwd, APPDATA: cwd, XDG_CONFIG_HOME: cwd };
+    const name = "private.jsonc";
+    for (const valid of [true, false]) {
+      const value = valid ? "./secret.json" : ["./secret.json"];
+      await writeFile(join(root, name), "// editor\n" + JSON.stringify({ $schema: value }));
+      const result = runProcess(["--config", "../" + name, "doctor", "config", "--json"], cwd, env);
+      expect(result.exitCode).toBe(valid ? 0 : 2);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).not.toMatch(/secret|private\.jsonc/);
+      expect(result.stdout).toContain("<external>");
+      const config = JSON.parse(result.stdout).configuration;
+      expect(config.sections.cli.status).toBe(valid ? "valid" : "blocked");
+      if (!valid) expect(config.issues).toMatchObject([{ code: "CONFIG_METADATA", lines: [2] }]);
+    }
+  }));
+
+test("one file selected with two extensions invalidates both selections with one issue", () =>
+  withTempFixtureDir("doctor-shared", async (cwd) => {
+    const user = join(cwd, "profile");
+    await mkdir(user);
+    const project = join(cwd, "cdx-chores.json");
+    await writeFile(project, "not parsed");
+    await link(project, join(user, "cdx-chores.toml"));
+    const result = runProcess(["doctor", "config", "--json"], cwd, { XDG_CONFIG_HOME: user });
+    expect(result.exitCode).toBe(2);
+    const { sources, issues } = JSON.parse(result.stdout).configuration;
+    expect(sources).toMatchObject([
+      { source: "user", state: "shared", validation: "invalid", selected: { format: "toml" } },
+      { source: "project", validation: "invalid", selected: { format: "json" } },
+    ]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].code).toBe("CONFIG_FORMAT_CONFLICT");
+    const text = runProcess(["doctor", "config"], cwd, { XDG_CONFIG_HOME: user });
+    expect(text.stdout).toContain("shared with project");
+    expect(text.stdout).not.toContain("Loaded files");
+    expect(text.stdout.match(/CONFIG_FORMAT_CONFLICT/g)).toHaveLength(1);
+  }));
+
+test("Interactive Configuration ends the session after reporting the startup snapshot", () =>
+  withTempFixtureDir("doctor-session", async (cwd) => {
+    const path = join(cwd, "startup.toml");
+    const changed = '[interactive]\ncodex-timeout="1ms"';
+    await writeFile(path, '[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0');
+    const select = spyOn(menu, "selectInteractiveAction")
+      .mockResolvedValueOnce("doctor")
+      .mockResolvedValue("cancel");
+    const output = spyOn(doctor, "selectInteractiveDoctorOutput").mockImplementation(async () => {
+      await writeFile(path, changed);
+      return "configuration";
+    });
+    const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
+      Error("unexpected dependency check"),
+    );
+    const read = spyOn(loader, "loadConfiguration");
+    try {
+      const result = await invoke(
+        cwd,
+        "--config",
+        "startup.toml",
+        "interactive",
+        "--codex-model",
+        "MixedCase",
+      );
+      expect(result).toMatchObject({ status: 0, err: "" });
+      expect(result.out.match(/cdx-chores doctor config/g)).toHaveLength(1);
+      expect(result.out).toContain("Loaded files");
+      expect(result.out).toContain("validation errors");
+      expect(result.out).toContain("90s (explicit [interactive])");
+      expect(result.out).toContain("MixedCase (CLI flag)");
+      expect(result.out).toContain("[codex-bench]  invalid");
+      expect(result.out).not.toContain("Cancelled.");
+      expect(select).toHaveBeenCalledTimes(1);
+      expect(output).toHaveBeenCalledTimes(1);
+      expect(await readdir(cwd)).toEqual(["startup.toml"]);
+      expect(await readFile(path, "utf8")).toBe(changed);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(inspect).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      inspect.mockRestore();
+      output.mockRestore();
+      select.mockRestore();
+    }
+  }));
+
+test("equal normalized speeds still identify the section supplying the menu setting", () =>
+  withTempFixtureDir("doctor-sources", async (cwd) => {
+    const args = ["--config", "prefs.toml", "doctor", "config"];
+    await writeFile(
+      join(cwd, "prefs.toml"),
+      '[cli]\ncodex-speed="fast"\n[interactive]\ncodex-speed="FAST"',
+    );
+    const text = await invoke(cwd, ...args);
+    expect(text.status).toBe(0);
+    expect(text.out).toContain("fast (explicit [cli])");
+    expect(text.out).toContain("fast (explicit [interactive])");
+    const { sections } = JSON.parse((await invoke(cwd, ...args, "--json")).out).configuration;
+    for (const name of ["cli", "interactive"]) {
+      expect(sections[name].effective["codex-speed"]).toEqual({
+        value: "fast",
+        source: "explicit",
+        sourceSection: name,
+      });
+    }
+  }));
+
+test("dedicated views agree on conflicts, definition sites and failures without positions", () =>
+  withTempFixtureDir("doctor-issues", async (cwd) => {
+    const path = join(cwd, "test.toml");
+    async function report(data: string | Uint8Array) {
+      await writeFile(path, data);
+      const args = ["--config", "test.toml", "doctor", "config"];
+      const json = await invoke(cwd, ...args, "--json");
+      const text = await invoke(cwd, ...args);
+      for (const result of [json, text]) expect(result).toMatchObject({ status: 2, err: "" });
+      const config = JSON.parse(json.out).configuration;
+      expect(config.issueCount).toBe(1);
+      expect(config.sources[0]).not.toHaveProperty("parsed");
+      expect(text.out).toContain("1 issue · 1 action");
+      const [issue] = config.issues;
+      expect(text.out).toContain(issue.code + "  " + issue.scope);
+      for (const { line, column } of issue.locations ?? [])
+        expect(text.out).toContain(line + ":" + column);
+      return { config, issue, output: text.out };
+    }
+    const conflict = await report('[codex-bench]\ncodex-speed=["fast"]\ncase=["A=Fast"]');
+    expect(conflict.issue).toMatchObject({
+      code: "CONFIG_OPTION_CONFLICT",
+      keys: ["codex-speed", "case"],
+      lines: [2, 3],
+    });
+    expect(conflict.issue.action).not.toContain("codex-model");
+    expect(conflict.output).toContain(conflict.issue.path);
+    expect(conflict.output).toContain(conflict.issue.action);
+    expect(conflict.output).toMatch(/2:1\s+codex-speed\s+3:1\s+case/);
+    expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
+    expect(conflict.config.sections.interactive.status).toBe("valid");
+    const helper = await report(
+      '[cli]\ncolor-theme="light"\ncodex-speed="bad"\n[codex-bench]\nruns=1',
+    );
+    expect(helper.issue.scope).toBe("helper");
+    expect(helper.config.sections.cli).toEqual({
+      status: "invalid",
+      effective: {
+        "color-theme": { value: "light", source: "explicit", sourceSection: "cli" },
+      },
+    });
+    expect(helper.config.sections.interactive).toEqual({ status: "blocked", effective: null });
+    expect(helper.config.sections["codex-bench"].status).toBe("valid");
+    expect(helper.output).toMatch(
+      /\[cli\]  invalid\s+color-theme\s+light \(explicit \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+codex-model/,
+    );
+    const global = await report('[cli]\ncolor-theme="light"\nwrong=true');
+    expect(global.config.sections.cli.effective).toBeNull();
+    expect(global.output).not.toContain("light");
+    const unknown = await report("[rename.batch]");
+    expect(unknown.issue.action).toContain("command-specific choices");
+    expect(unknown.output).toContain("Loaded files");
+    expect(unknown.output).toContain("validation errors");
+    expect(unknown.output).not.toContain("Failed selections");
+    const duplicate = await report("a=1\na=2");
+    expect(duplicate.issue.locations).toEqual([
+      { line: 1, column: 1 },
+      { line: 2, column: 1 },
+    ]);
+    expect(duplicate.config.sections.interactive.status).toBe("blocked");
+    expect(duplicate.output).toContain("Failed selections");
+    expect(duplicate.output).toContain("[interactive]  blocked");
+    const invalid = await report('[interactive]\ncodex-speed="private-value"');
+    expect(invalid.issue.locations).toEqual([{ line: 2, column: 13 }]);
+    expect(invalid.output).not.toContain("private-value");
+    const decode = await report(new Uint8Array([255]));
+    expect(decode.issue.code).toBe("CONFIG_INVALID_UTF8");
+    expect(decode.issue).not.toHaveProperty("locations");
+    expect(decode.output).not.toContain("1:1");
+  }));

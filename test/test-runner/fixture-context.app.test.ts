@@ -374,7 +374,7 @@ async function waitForReady(owned: OwnedProcess): Promise<void> {
   });
 }
 
-describe("managed fixture signal cancellation", () => {
+describe("fixture signal cancellation", () => {
   test("removes lazy handlers when launch is rejected", async () => {
     await managed(false, async (context) => {
       const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
@@ -393,13 +393,18 @@ describe("managed fixture signal cancellation", () => {
       expect(inspectFixtureProcesses(context, "app")).toEqual({ stopped: true, issues: [] });
     });
   });
-  test.each(["SIGINT", "SIGTERM"] as const)(
-    "forwards %s to its detached child and leaves an independent owner alive",
-    async (signal) => {
-      const context = await allocateRun(REPO_ROOT, ["app"], false);
+  test.each([
+    { mode: "managed", signal: "SIGINT" },
+    { mode: "managed", signal: "SIGTERM" },
+    { mode: "focused", signal: "SIGINT" },
+    { mode: "focused", signal: "SIGTERM" },
+  ] as const)(
+    "$mode run forwards $signal to its detached child and leaves an independent owner alive",
+    async ({ mode, signal }) => {
+      const context = mode === "managed" ? await allocateRun(REPO_ROOT, ["app"], false) : undefined;
       const owned: OwnedProcess[] = [];
       const errors: unknown[] = [];
-      const childProgram = 'process.stdout.write("ready\\n"); setInterval(() => {}, 100);';
+      const childProgram = 'process.stdout.write("ready\\n"); setTimeout(() => {}, 6000);';
       const limits = {
         executable: process.execPath,
         cwd: REPO_ROOT,
@@ -413,17 +418,25 @@ describe("managed fixture signal cancellation", () => {
         const { startFixtureProcess } = await import(${JSON.stringify(join(REPO_ROOT, "scripts/testing/fixtures/fixture-process.ts"))});
         const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
         const callerSignal = new AbortController();
-        const child = startFixtureProcess({ executable: process.execPath, args: ["-e", ${JSON.stringify(childProgram)}], cwd: process.cwd(), env: { PATH: process.env.PATH }, signal: callerSignal.signal, timeoutMs: 3000, graceMs: 250, cleanupMs: 1500 });
+        const options = { executable: process.execPath, args: ["-e", ${JSON.stringify(childProgram)}], cwd: process.cwd(), env: { PATH: process.env.PATH }, signal: callerSignal.signal, timeoutMs: 3000, graceMs: 250, cleanupMs: 1500 };
+        const child = startFixtureProcess(options);
         child.child.stdin.end();
         child.child.stdout.once("data", () => process.stdout.write("ready\\n"));
         const result = await child.completion;
+        if (${mode === "focused"}) {
+          const { default: assert } = await import("node:assert/strict");
+          assert.throws(() => startFixtureProcess({ ...options, args: ["-e", ""] }), /Focused fixture run was interrupted/);
+        }
         process.stdout.write(JSON.stringify({ stopped: result.stopped, reason: result.reason, removedListeners: JSON.stringify(before) === JSON.stringify([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]) }) + "\\n");
         process.exitCode = result.stopped ? 0 : 1;
       `;
         const harness = startFixtureProcess({
           ...limits,
           args: ["-e", harnessProgram],
-          env: { PATH: process.env.PATH, [TEST_CONTEXT_ENV]: fixtureEnvironment(context, "app") },
+          env: {
+            PATH: process.env.PATH,
+            ...(context && { [TEST_CONTEXT_ENV]: fixtureEnvironment(context, "app") }),
+          },
         });
         owned.push(harness);
         harness.child.stdin.end();
@@ -440,7 +453,8 @@ describe("managed fixture signal cancellation", () => {
         expect(result.ok, result.stderr).toBe(true);
         const report = JSON.parse(result.stdout.trim().split("\n").at(-1)!);
         expect(report).toEqual({ stopped: true, reason: "cancelled", removedListeners: true });
-        expect(inspectFixtureProcesses(context, "app")).toEqual({ stopped: true, issues: [] });
+        if (context)
+          expect(inspectFixtureProcesses(context, "app")).toEqual({ stopped: true, issues: [] });
         expect(sibling.child.exitCode).toBeNull();
         expect(sibling.child.signalCode).toBeNull();
         expect(() => process.kill(sibling.child.pid!, 0)).not.toThrow();
@@ -450,17 +464,18 @@ describe("managed fixture signal cancellation", () => {
         for (const process of owned) process.shutdown();
         const results = await Promise.all(owned.map((process) => process.completion));
         if (
-          results.every((result) => result.stopped) &&
-          inspectFixtureProcesses(context, "app").stopped
-        )
-          await removeRun(context);
-        else
+          !results.every((result) => result.stopped) ||
+          (context && !inspectFixtureProcesses(context, "app").stopped)
+        ) {
           errors.push(
-            new Error("Signal regression ownership is unresolved; retained " + context.root),
+            new Error(
+              "Signal regression ownership is unresolved" +
+                (context ? "; retained " + context.root : "."),
+            ),
           );
+        } else if (context) await removeRun(context);
       }
-      if (errors.length)
-        throw new AggregateError(errors, "Managed fixture signal regression failed.");
+      if (errors.length) throw new AggregateError(errors, "Fixture signal regression failed.");
     },
     12_000,
   );

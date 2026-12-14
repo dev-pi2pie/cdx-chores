@@ -1,0 +1,44 @@
+import type { ConfigurationHealth } from "./report";
+
+const labels = { user: "User", project: "Project", explicit: "Explicit" };
+type FileRow = { label: string; path: string; note?: string };
+
+export function describeDiscovery(report: ConfigurationHealth) {
+  const loaded: FileRow[] = [];
+  const failed: FileRow[] = [];
+  const shadowed: FileRow[] = [];
+  const unavailable: string[] = [];
+  for (const source of report.sources) {
+    const label = labels[source.source];
+    if (source.state === "unavailable") unavailable.push(label);
+    for (const candidate of source.shadowed) shadowed.push({ label, path: candidate.alias });
+    if (!source.selected) continue;
+
+    const shared = source.state === "shared";
+    const path = source.selected.alias;
+    const notes: string[] = [];
+    if (shared) notes.push("shared with project");
+    const failure = source.parsed === false || source.state === "inaccessible";
+    if (!failure && source.validation === "invalid") notes.push("validation errors");
+    const rows = failure ? failed : loaded;
+    rows.push({ label, path, note: notes.join(" · ") });
+  }
+
+  const projectMissing = report.sources.some(
+    (source) => source.source === "project" && source.state === "missing",
+  );
+  const userState = report.sources.find((source) => source.source === "user")?.state;
+  const empty = report.mode === "automatic" && projectMissing && userState === "missing";
+  const xdg =
+    report.mode === "automatic" &&
+    report.roots.some((root) => root.variable === "XDG_CONFIG_HOME" && root.state === "available");
+  return {
+    loaded,
+    failed,
+    shadowed,
+    unavailable,
+    showEmptyProject: userState === "unavailable" && projectMissing,
+    empty,
+    xdg: xdg ? (report.platform === "win32" ? "%XDG_CONFIG_HOME%" : "$XDG_CONFIG_HOME") : undefined,
+  };
+}

@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-12
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -14,7 +14,7 @@ Run commands from the repository root after installing the repository dependenci
 | --- | --- |
 | `bun run test:unit` | In-process logic, transformations, and injected behavior without integration dependencies |
 | `bun run test:integration:app` | Application processes, filesystem workflows, native dependencies, and test-runner behavior |
-| `bun run test:integration:codex` | Protocol and discovery checks using the repository-installed Codex CLI |
+| `bun run test:integration:codex` | Protocol and discovery checks using the repository-installed Codex CLI under [Codex test isolation](#codex-test-isolation) |
 | `bun run test:integration:pandoc` | Conversion and HTML-processing checks using Pandoc |
 | `bun run test:all` | All four suites, sequentially in the order above |
 
@@ -59,9 +59,9 @@ Additional prerequisites depend on the selected suite:
 | Codex | Node.js and the repository-installed Codex CLI at `node_modules/.bin/codex` |
 | Pandoc | Pandoc available on `PATH` |
 
-Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.23.5 || ^24.15.0 || >=26.0.0`. This preserves the project's Node.js 22 minimum and accounts for Inquirer 9's exclusions of Node.js 23, 24.x before 24.15.0, and 25.
+Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.24.0 || ^24.24.0 || >=26.15.0`. These minimums follow the [December 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). Node.js 23 and 25 remain unsupported.
 
-Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [runtime verification record](../plans/jobs/2026-12-12-v0.2.3-canary.3-dependency-refresh.md#2026-12-12-nodejs-compatibility-follow-up).
+Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [Node.js baseline verification](../plans/jobs/2026-12-14-nodejs-security-baseline-refresh.md#verification).
 
 Application tests require Excel and SQLite extensions matching the installed DuckDB runtime. After a DuckDB upgrade, extensions cached for an older runtime do not satisfy preflight. From the repository root, build the current checkout and explicitly install its matching extensions before running the application suite or `test:all`:
 
@@ -74,7 +74,7 @@ See [DuckDB extension setup](data-duckdb-usage.md) for inspection and troublesho
 
 ## CI publishing runtimes
 
-The npm and GitHub Packages workflows build with Node.js 24.22.3 and Bun 1.4.5. These exact workflow versions are separate from the package compatibility minimum and do not require a `packageManager` field. Both workflows use frozen lockfile installation.
+The [npm](../../.github/workflows/publish-npm-packages.yml) and [GitHub Packages](../../.github/workflows/publish-github-packages.yml) workflows pin Node.js 24.24.0 and Bun 1.4.5. Both run `bun install --frozen-lockfile` before building the package.
 
 Actions are pinned to full commit SHAs with release-version comments. The release-notes workflow uses the pinned git-cliff action's default executable version without a separate override. The npm publish step keeps `NODE_AUTH_TOKEN: ""` for its generated registry configuration and authenticates through OIDC; GitHub Packages uses `GITHUB_TOKEN`. The current publishing workflows build packages but do not run the managed test suites. Run the applicable checks before publishing. See the [CI action and runtime refresh record](../plans/jobs/2026-10-23-ci-action-pins-and-runtime-refresh.md) for the reviewed pins, verification, and remaining hardening work.
 
@@ -85,6 +85,24 @@ Each managed suite receives its own temporary home, Codex home, Git configuratio
 Application preflight validates and copies the required DuckDB cache into the isolated home. It selects the cache using the installed DuckDB version and runtime platform identifier. Codex tests use isolated configuration with plugins disabled.
 
 Create any configuration a test needs inside its fixtures. Tests should run independently of a contributor's signed-in account or shell configuration. For the product's environment behavior, see [Environment variables](environment-variables.md).
+
+### Codex test isolation
+
+Automated tests and CI must never send prompts to a live model provider, use personal credentials or access personal Codex sessions. Any live inference requires a separately authorized manual check outside the test suites and CI.
+
+| Suite | How to verify Codex behavior |
+| --- | --- |
+| Unit | Inject responses or test pure logic without starting Codex. |
+| Application | Use an [SDK argument recorder](../../test/codex-adapters/direct/execution-transport.app.test.ts), a [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs) or a [synthetic SDK executable](../../test/codex-benchmark/fixtures/sdk-retention-executable.mjs). Check [invalid CLI inputs](../../test/codex-benchmark/benchmark-validation.app.test.ts) before any Codex launch. |
+| Codex | Use the installed CLI for [protocol and discovery checks](../../test/codex-info/live-protocol.codex.test.ts). Route model requests to a [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts) that returns predetermined responses. |
+
+Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Set `USERPROFILE` to the fixture home as well when launching the CLI so Windows configuration discovery stays isolated. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
+
+For data and Markdown PDF command tests that send prompts, use [`runCodexCli`](../../test/helpers/codex-fixture-environment.ts). It disables Bun's automatic environment file loading and checks each SDK launch against the [synthetic executable](../../test/helpers/fixtures/codex-fixture.mjs). Data fixtures can request a copy of the required Excel or SQLite extension. The [environment parity probe](../../test/codex-info/environment-parity.app.test.ts) deliberately varies `CODEX_HOME` while keeping the user home isolated.
+
+The [SDK probes](../../test/codex-benchmark/fixtures/loopback.ts) check the temporary directories, environment allowlist and provider configuration. Before starting Codex, each probe sends a prompt-free `HEAD` request to the loopback address and checks the fixture ID. A closed or reused port fails the check.
+
+If a required environment, executable or local provider is missing, fail the test before sending a prompt. Never fall back to the caller's environment, personal configuration or a live provider.
 
 ## Progress, results, and cancellation
 
@@ -120,7 +138,7 @@ bun test ./test/markdown-pdf/actions/rendering/pandoc-language.pandoc.test.ts --
 
 Bare `bun test` selects unit files. By default, `bunfig.toml` excludes `.app.test.ts`, `.codex.test.ts`, `.pandoc.test.ts`, and fixture inputs. The second example replaces the ignore patterns so Bun can select an integration file while excluding fixtures.
 
-Direct Bun commands do not provide the managed runner's prerequisite checks, isolated homes, retention, or overall process/directory ownership checks. Individual fixture helpers enforce their own cleanup rules. After a focused check, run the affected suite command to verify the managed workflow.
+Direct Bun commands skip the managed runner’s prerequisite checks, isolated homes, retention and suite-wide ownership checks. The [fixture launcher](../../scripts/testing/fixtures/fixture-process.ts) starts cleanup of active children on `SIGINT` or `SIGTERM` in both modes. An interrupted focused run rejects subsequent fixture launches. Only managed runs write process receipts for the suite. After a focused check, run the affected suite command to verify the managed workflow.
 
 ## Add or move tests
 
@@ -135,6 +153,12 @@ Use `withTempFixtureDir` from [`cli-test-utils.ts`](../../test/helpers/cli-test-
 Give process work explicit timeouts and shutdown budgets. Missing required tools must fail integration tests. When parsing a child's stdout as JSON, clear inherited `FORCE_COLOR` in that child's environment to keep the payload machine-readable.
 
 To audit unit-test isolation, use [`unit-boundary-preload.ts`](../../test/helpers/unit-boundary-preload.ts), which detects attempts to use subprocesses, native dependencies, or fetch.
+
+### Verification tools
+
+New tests must run with the repository’s existing runtimes, declared dependencies and documented prerequisites for their suite. Use built-in APIs where possible. Do not import packages from unrelated global installations or their dependency trees. Do not install tools automatically during verification.
+
+Discuss any new external tool before introducing it into a verification workflow. Keep agreed standalone tools such as Taplo in manual checks, outside managed suites and CI. Record their versions and results separately from automated checks.
 
 ## Source checks and built-package verification
 
@@ -156,6 +180,47 @@ Keep manual smoke-test artifacts under ignored paths in `examples/playground/`. 
 DOCX validation uses owned OS temporary storage for generated inputs, builds, packages, consumers, caches, and reports, with cleanup after confirmed process settlement. Only explicit `--smoke --keep-artifacts` exports inspectable smoke files to the approved ignored playground entry. See [manual commands and retention](../plans/jobs/2026-10-16-docx-reader-and-mammoth-replacement.md#manual-validation); routine product regressions remain test-owned.
 
 Video frames regular unit/application tests use controlled fixtures and injected tool behavior. Real-video, installed FFmpeg/FFprobe export checks and bounded synthetic workload measurements are explicit manual smoke checks, outside those suites and CI. Run them under the relevant implementation plan's budgets. Keep private inputs, outputs, captures and identifying details out of public records; record only the processing operation and passed/failed/not-tested outcome. Public synthetic evidence can describe reproducible cases and measured results.
+
+### Structured data compatibility checks
+
+The [parser tests](../../test/structured-data/) use inline examples and small limits. Run the focused suite with Bun and bundle the [shared checks](../../test/structured-data/run-conformance.ts) once. Repeat the final command with each [supported Node.js version](#platform-requirements-and-verification-coverage), then remove the temporary bundle.
+
+```bash
+bun test --preload ./test/helpers/unit-boundary-preload.ts ./test/structured-data/
+bun build --target=node --format=esm test/structured-data/run-conformance.ts --outfile examples/playground/.tmp-smoke/parser-checks.mjs
+node examples/playground/.tmp-smoke/parser-checks.mjs
+```
+
+### Structured data resource checks
+
+Run the [resource spike](../../scripts/spikes/structured-data-limits.mjs) separately for full-size boundaries, deep nesting, fresh-process timings and peak memory. From the repository root, use the Node.js version under test with Bun and Git on `PATH`.
+
+```bash
+node scripts/spikes/structured-data-limits.mjs
+node scripts/spikes/structured-data-limits.mjs --keep-results
+```
+
+The spike builds its own private parser bundle and prints a JSON report. Each run owns a unique directory under `examples/playground/.tmp-smoke/structured-data-limits/`. By default it removes the bundle and run directory on success, failure or cancellation. On success, `--keep-results` saves only `summary.json` and reports its location on stderr. If ownership changes, cleanup stops for inspection. See the [measurements and limits](../plans/jobs/2026-12-13-internal-structured-data-parsing.md#resource-measurements).
+
+### Configuration loader resource checks
+
+Run the [configuration spike](../../scripts/spikes/cli-configuration-limits.mjs) from the repository root with Node.js, Bun and Git on `PATH`. It checks the loader's 1 MiB limit on disk. The [parser spike](#structured-data-resource-checks) measures parsing in memory. Neither runs in the managed suites or CI.
+
+```sh
+node scripts/spikes/cli-configuration-limits.mjs --help
+node scripts/spikes/cli-configuration-limits.mjs
+node scripts/spikes/cli-configuration-limits.mjs --keep-results
+bun run build
+node scripts/spikes/cli-configuration-limits.mjs --startup
+```
+
+The spike builds the private loader in memory and writes one padded JSON file at a time. The report on stdout lists the total bytes, BOM presence and outcome. Only inputs one byte over the limit should report `bytes`. The [job record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks the results.
+
+Use `--startup` after building to compare `doctor config --json` with `--no-config doctor config --json`. Four pairs of fresh Node.js processes alternate which mode runs first. Each uses the same isolated environment and directory with one project file. The spike checks that the theme comes from the project in automatic mode and from defaults in disabled mode.
+
+The JSON report includes the platform, Node.js version, project size in bytes and each sample’s mode, elapsed milliseconds and peak resident memory in KiB. Timing covers process launch through exit, including the measurement hook and report generation. These observations describe the complete invocation and have no pass threshold.
+
+Each invocation uses a unique directory under `examples/playground/.tmp-smoke/cli-configuration-limits/`. The spike cleans up on success, failure and cancellation. If ownership is uncertain, it stops and reports the directory for inspection. On success, `--keep-results` saves only `summary.json` and prints its path to stderr.
 
 ### DuckDB fixtures and regressions
 

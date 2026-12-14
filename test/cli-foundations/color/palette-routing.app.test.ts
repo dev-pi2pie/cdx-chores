@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { runCli as runCliInProcess } from "../../../src/command";
+import { CliError } from "../../../src/cli/errors";
 import * as collector from "../../../src/cli/terminal-theme/collect";
 import {
   createCapturedRuntime,
@@ -13,7 +14,7 @@ import {
 
 async function runWithLightReader(
   args: string[],
-  options: { cwd?: string; stdoutTty?: boolean; stderrTty?: boolean } = {},
+  options: { cwd?: string; stdoutTty?: boolean; stderrTty?: boolean; noColor?: boolean } = {},
 ) {
   const lookup = spyOn(collector, "collectTerminalTheme").mockResolvedValue({
     theme: "light",
@@ -22,7 +23,8 @@ async function runWithLightReader(
   const noColor = process.env.NO_COLOR;
   const exitCode = process.exitCode;
   try {
-    delete process.env.NO_COLOR;
+    if (options.noColor) process.env.NO_COLOR = "";
+    else delete process.env.NO_COLOR;
     const { runtime, stdout, stderr } = createCapturedRuntime({ cwd: options.cwd });
     Object.assign(stdout, { isTTY: options.stdoutTty ?? true, getColorDepth: () => 24 });
     Object.assign(stderr, { isTTY: options.stderrTty ?? true });
@@ -66,6 +68,31 @@ test("plain stdout can coexist with a palette-sensitive stderr diagnostic", asyn
   });
 });
 
+test("cancelled palette lookup preserves exit 130 for version and parser diagnostics", async () => {
+  const lookup = spyOn(collector, "collectTerminalTheme").mockRejectedValue(
+    new CliError("Operation cancelled.", { code: "PROCESS_CANCELLED", exitCode: 130 }),
+  );
+  const noColor = process.env.NO_COLOR;
+  const exitCode = process.exitCode;
+  try {
+    delete process.env.NO_COLOR;
+    for (const arg of ["--version", "--invalid"]) {
+      const { runtime, stdout, stderr } = createCapturedRuntime();
+      Object.assign(stdout, { isTTY: true });
+      Object.assign(stderr, { isTTY: true });
+      process.exitCode = 0;
+      await runCliInProcess(["node", "cdx-chores", arg], runtime);
+      expect(process.exitCode).toBe(130);
+      expect(stderr.text).toBe("Operation cancelled.\n");
+    }
+  } finally {
+    lookup.mockRestore();
+    process.exitCode = exitCode ?? 0;
+    if (noColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = noColor;
+  }
+});
+
 test("only an automatic styled version badge needs a reader", async () => {
   const badge = await runWithLightReader(["--version"]);
   expect(badge.calls).toBe(1);
@@ -75,9 +102,34 @@ test("only an automatic styled version badge needs a reader", async () => {
   expect((await runWithLightReader(["--version", "--color-theme=dark"])).calls).toBe(0);
 });
 
+test("Doctor configuration prepares only styled auto text for stdout", () =>
+  withTempFixtureDir("doctor-config-palette", async (cwd) => {
+    await Bun.write(join(cwd, "invalid.toml"), "[codex-bench]\nruns = 0");
+    const args = ["--config", "invalid.toml", "doctor", "config"];
+    const light = await runWithLightReader(args, { cwd, stderrTty: false });
+    expect(light.calls).toBe(1);
+    expect(light.stdout).toContain("\x1b[30minvalid");
+    expect(light.stdout).toContain("\x1b[30mCONFIG_INVALID");
+    expect(light.stdout).toContain("\x1b[2minherited");
+    const dark = await runWithLightReader(["--color-theme=dark", ...args], { cwd });
+    expect(dark.calls).toBe(0);
+    expect(dark.stdout).toContain("\x1b[97minvalid");
+    for (const result of [
+      await runWithLightReader(args, { cwd, stdoutTty: false }),
+      await runWithLightReader(args, { cwd, noColor: true }),
+      await runWithLightReader(["--no-color", ...args], { cwd }),
+    ]) {
+      expect(result.calls).toBe(0);
+      expect(result.stdout).toBe(stripVTControlCharacters(light.stdout));
+    }
+    const json = await runWithLightReader([...args, "--json"], { cwd });
+    expect(json.calls).toBe(0);
+    expect(JSON.parse(json.stdout).configuration.status).toBe("invalid");
+  }));
+
 test("redirected Doctor inspection still uses the reader with an explicit palette", async () => {
   const doctor = await runWithLightReader(
-    ["--color-theme=dark", "doctor", "--terminal-theme", "--json"],
+    ["--color-theme=DaRk", "doctor", "--terminal-theme", "--json"],
     { stdoutTty: false, stderrTty: false },
   );
   expect(doctor.calls).toBe(1);

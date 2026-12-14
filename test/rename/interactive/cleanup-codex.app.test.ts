@@ -20,6 +20,7 @@ describe("interactive rename routing", () => {
       },
     });
 
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.actionCalls).toEqual([
       {
         name: "rename:cleanup",
@@ -300,6 +301,7 @@ describe("interactive rename routing", () => {
     expect(result.stdout).toContain("Falling back to manual cleanup settings.");
     expect(result.stdout).not.toMatch(/[\u2800-\u28ff]/u);
     expect(result.stdout).not.toContain("Waiting for Codex cleanup suggestions");
+    expect(result.stderr).not.toContain("session retention");
     expect(result.promptCalls).toContainEqual({
       kind: "select",
       message: "Cleanup output style",

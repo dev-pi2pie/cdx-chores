@@ -35,6 +35,7 @@ describe("interactive data stack codex review", () => {
       ],
     });
 
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.codexReportWrites).toEqual([
       {
         path: expect.stringContaining("data-stack-codex-report-20260225T000000Z-testabcd.json"),

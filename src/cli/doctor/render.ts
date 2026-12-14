@@ -4,6 +4,7 @@ import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { createDuckDbExtensionInstallCommand } from "../duckdb/extensions";
 import type { CliRuntime } from "../types";
 import type { DoctorReport } from "./report";
+import { renderConfigurationHealth } from "./configuration/render";
 import type { DoctorWorkflowId, DoctorWorkflowProjection } from "./workflow";
 
 function markdownPdfCapabilityStatus(
@@ -97,9 +98,10 @@ function renderBenchmarkPrerequisites(
 export function renderCompactDoctorReport(
   runtime: CliRuntime,
   projection: DoctorWorkflowProjection,
-  codexBenchmark: DoctorReport["codexBenchmark"],
+  report: DoctorReport,
 ): void {
   const pc = getCliColors(runtime, runtime.stdout);
+  const configurationCount = report.configuration?.issueCount ?? 0;
   const workflows = new Map(projection.workflows.map((workflow) => [workflow.id, workflow]));
   const state = (id: DoctorWorkflowId) => {
     return renderDoctorState(runtime, workflows.get(id)?.state ?? "unknown");
@@ -109,7 +111,7 @@ export function renderCompactDoctorReport(
   printLine(runtime.stdout);
   printLine(
     runtime.stdout,
-    `${formatCount(projection.issueCount, "issue")} · ${formatCount(projection.actionCount, "action")}`,
+    `${formatCount(projection.issueCount + configurationCount, "issue")} · ${formatCount(projection.actionCount + configurationCount, "action")}`,
   );
   printLine(runtime.stdout);
   printLine(runtime.stdout, pc.bold("Workflows:"));
@@ -126,7 +128,11 @@ export function renderCompactDoctorReport(
   printLine(runtime.stdout, `  ${pc.bold("Discovery")}: ${state("font.discovery")}`);
   printLine(runtime.stdout, `  ${pc.bold("Coverage")}: ${state("font.coverage")}`);
   printLine(runtime.stdout);
-  renderBenchmarkPrerequisites(runtime, codexBenchmark);
+  renderBenchmarkPrerequisites(runtime, report.codexBenchmark);
+  if (report.configuration) {
+    printLine(runtime.stdout);
+    renderConfigurationHealth(runtime, report.configuration, "summary");
+  }
 
   if (projection.conditions.length > 0) {
     printLine(runtime.stdout);
@@ -180,6 +186,10 @@ export function renderDetailedDoctorReport(runtime: CliRuntime, report: DoctorRe
   printLine(runtime.stdout, pc.bold("cdx-chores doctor"));
   printLine(runtime.stdout, `${pc.bold("Platform:")} ${report.platform}`);
   printLine(runtime.stdout, `${pc.bold("Node.js:")} ${report.nodeVersion}`);
+  if (report.configuration) {
+    printLine(runtime.stdout);
+    renderConfigurationHealth(runtime, report.configuration, "details");
+  }
   printLine(runtime.stdout);
   for (const item of [pandoc, ffmpeg, ffprobe, weasyprint]) {
     const statusText = item.available

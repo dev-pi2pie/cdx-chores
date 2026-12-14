@@ -1,7 +1,7 @@
 import { select } from "@inquirer/prompts";
 import type { Context as InquirerPromptContext } from "@inquirer/type";
 
-export type InteractiveDoctorOutput = "summary" | "details" | "json";
+export type InteractiveDoctorOutput = "summary" | "details" | "json" | "configuration";
 
 type DoctorOutputChoice = {
   name: string;
@@ -37,6 +37,11 @@ const DOCTOR_OUTPUT_CHOICES: readonly DoctorOutputChoice[] = [
     name: "JSON",
     value: "json",
     description: "Machine-readable evidence",
+  },
+  {
+    name: "Configuration",
+    value: "configuration",
+    description: "Show startup settings, sources and configuration issues",
   },
 ];
 

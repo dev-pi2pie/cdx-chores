@@ -47,6 +47,7 @@ export interface RenameBatchOptions {
   skipExt?: string[];
   codex?: boolean;
   codexExecution?: CodexExecutionOptions;
+  beforeCodexAnalysis?: () => void;
   codexTimeoutMs?: number;
   codexImages?: boolean;
   codexImagesTimeoutMs?: number;
@@ -114,6 +115,7 @@ export async function actionRenameBatch(
   });
   const codexAnalysis = await runRenameCodexAnalysis(runtime, initial.plans, {
     effectiveFlags: effectiveCodexFlags,
+    beforeCodexAnalysis: options.beforeCodexAnalysis,
     cli: {
       codex: options.codex,
       codexExecution,

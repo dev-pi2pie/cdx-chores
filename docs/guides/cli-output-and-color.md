@@ -1,12 +1,14 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-06
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
 
 ## Goal
+
+For theme selection across user, project and named files, see [CLI configuration](cli-configuration.md#inspect-and-override-settings).
 
 Explain how `cdx-chores` uses stdout, stderr, color, and diagnostic-label emphasis so terminal users and automation can rely on the same plain-text contract.
 
@@ -41,7 +43,16 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
+`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. Theme values are case-insensitive. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
+
+For commands and Interactive startup, `--color-theme` wins over `color-theme` in the `cli` section of a configuration file. A project preference overrides the user preference. An explicit `auto` restores detection even when a lower-priority file selects a fixed theme. For example, a project can restore automatic detection with this `cdx-chores.toml`.
+
+```toml
+[cli]
+color-theme = "auto"
+```
+
+Use `--config ./alternative.toml` before the command to select only that file or `--no-config` to bypass file preferences. Help and version work without loading these files.
 
 ```bash
 cdx-chores --color-theme=light
@@ -58,7 +69,7 @@ Doctor identifies the theme source as `Ghostty config`. The CLI checks which Gho
 
 ### Ghostty launch hint
 
-A valid launch hint takes priority over the saved configuration. An explicit `--color-theme=light` or `--color-theme=dark` always takes priority.
+A valid launch hint takes priority over the saved Ghostty configuration. A fixed CLI palette chosen through a flag or configuration file takes priority over the hint.
 
 To supply a palette hint, add the matching line to each Ghostty theme file you use, reload the configuration, and open a new pane. The CLI accepts lowercase `light` or `dark` in a local Ghostty shell and skips the hint in SSH, tmux and GNU Screen sessions. [Ghostty environment settings](https://ghostty.org/docs/config/reference#env)
 
@@ -171,6 +182,8 @@ cdx-chores rename batch ./photos --dry-run 2> diagnostics.log
 Structured and machine-oriented output remains plain data and must not store ANSI presentation. Styling is applied only while rendering eligible terminal text; it does not enter JSON, saved plans, generated documents, SQL-only output, or other artifacts.
 
 ## Domain-Owned Presentation
+
+[`doctor config`](../../README.md#doctor) and Interactive → Doctor → Configuration share a final report on stdout. Headings are bold, source labels and inherited settings are dimmed, and diagnostic codes and invalid or blocked section labels use the current error style. The report wraps long values and paths to fit the terminal. Redirected output stays plain. `doctor config --json` skips palette detection and preserves the full discovery evidence.
 
 `video frames` prints completion or partial-output counts followed by each destination or retained-output path on its own indented line. Eligible paths use standard cyan without bold; disabling color preserves the layout and path characters. Results use stdout and partial-output diagnostics use stderr. Its active progress uses compact live stderr status in a terminal and throttled plain lines when redirected. Inspected source frames, selected frames extracted and confirmed images written are distinct counts; estimates and unknown totals never establish completion. Status clears before results, errors or the next prompt.
 

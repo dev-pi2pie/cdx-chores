@@ -31,6 +31,7 @@ export interface RenameFileOptions {
   pattern?: string;
   codex?: boolean;
   codexExecution?: CodexExecutionOptions;
+  beforeCodexAnalysis?: () => void;
   serialOrder?: RenameSerialOrder;
   serialStart?: number;
   serialWidth?: number;
@@ -78,6 +79,7 @@ export async function actionRenameFile(
   let plan = initial.plan;
   const codexAnalysis = await runRenameCodexAnalysis(runtime, [initial.plan], {
     effectiveFlags: effectiveCodexFlags,
+    beforeCodexAnalysis: options.beforeCodexAnalysis,
     cli: {
       codex: options.codex,
       codexExecution,

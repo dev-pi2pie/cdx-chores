@@ -1,7 +1,7 @@
 ---
 title: "Codex Timeouts, Retries, And Recovery"
 created-date: 2026-08-22
-modified-date: 2026-09-05
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -11,6 +11,8 @@ agent: codex
 Help readers choose the correct Codex request control and understand where it applies. Timeouts, retries, semantic repair, and Interactive regeneration are related, but they do not share one lifecycle or one CLI option.
 
 ## Choose The Right Control
+
+To save a shared or Interactive timeout, see the [configuration example](cli-configuration.md#save-your-usual-settings).
 
 | If you want to...                                   | Use                                                | Ownership                        |
 | --------------------------------------------------- | -------------------------------------------------- | -------------------------------- |
@@ -54,7 +56,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and does not prompt for timeout configuration.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and does not prompt for timeout configuration.
 
 ## Duration Syntax
 
@@ -68,7 +70,7 @@ Use one positive integer followed immediately by a supported unit:
 10m
 ```
 
-The supported units are lowercase `ms`, `s`, and `m`. New duration-based CLI options accept at most `10m` (`600000ms`) per request attempt. Bare numbers, zero, negatives, decimals, whitespace, uppercase units, compound values such as `1m30s`, repeated occurrences of the same option, and values above `10m` are rejected before the command action begins.
+The units `ms`, `s` and `m` are case-insensitive. For example, `250MS` means 250 milliseconds, `30S` means 30 seconds and `2M` means two minutes. New duration-based CLI options accept at most `10m` (`600000ms`) per request attempt. Bare numbers, zero, negatives, decimals, whitespace, compound values such as `1m30s`, repeated occurrences of the same option, and values above `10m` are rejected before the command action begins.
 
 ## Timeout Meaning
 
@@ -102,6 +104,7 @@ The image timeout resolves in this order:
 --codex-images-timeout
   -> --codex-images-timeout-ms
   -> --codex-timeout
+  -> codex-timeout in the applicable file section
   -> 30-second default
 ```
 
@@ -111,6 +114,7 @@ The document timeout uses the equivalent document options:
 --codex-docs-timeout
   -> --codex-docs-timeout-ms
   -> --codex-timeout
+  -> codex-timeout in the applicable file section
   -> 30-second default
 ```
 

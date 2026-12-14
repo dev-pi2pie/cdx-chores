@@ -173,6 +173,7 @@ describe("interactive mode routing: data query source shape", () => {
     );
     expect(result.stdout).toContain("Inspecting worksheet structure");
     expect(result.stdout).toContain("Waiting for Codex source-shape suggestions");
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.stderr).toContain("Suggested source shape");
     expect(result.stderr).toContain("--header-row 7");
     expect(result.stderr).toContain("Accepted source shape: --range A1:B3 --header-row 7");

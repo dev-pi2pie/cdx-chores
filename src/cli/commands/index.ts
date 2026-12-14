@@ -1,6 +1,7 @@
-import { Option, type Command } from "commander";
+import type { Command } from "commander";
 
-import { actionDoctor } from "../actions";
+import type { actionDoctor } from "../actions";
+import { registerDoctorCommand } from "./doctor";
 import { runInteractiveMode } from "../interactive";
 import { createCodexTimeoutDurationOption } from "../options/codex-timeout-option";
 import {
@@ -29,7 +30,6 @@ export function registerCliCommands(
   runtime: CliRuntime,
   impls: RegisterCliCommandsImpls = {},
 ): void {
-  const actionDoctorImpl = impls.actionDoctorImpl ?? actionDoctor;
   const runInteractiveModeImpl = impls.runInteractiveModeImpl ?? runInteractiveMode;
   applyCodexExecutionOptions(program.command("interactive").description("Start interactive mode"))
     .addOption(
@@ -45,19 +45,7 @@ export function registerCliCommands(
       });
     });
 
-  program
-    .command("doctor")
-    .description("Check tool availability and current feature capabilities")
-    .option("--json", "Output machine-readable JSON", false)
-    .addOption(new Option("--details", "Output detailed human-readable evidence").conflicts("json"))
-    .addOption(
-      new Option("--terminal-theme", "Show the terminal theme, source and palette").conflicts(
-        "details",
-      ),
-    )
-    .action(async (options: { details?: boolean; json?: boolean; terminalTheme?: boolean }) => {
-      await actionDoctorImpl(runtime, { ...options, details: Boolean(options.details) });
-    });
+  registerDoctorCommand(program, runtime, impls.actionDoctorImpl);
 
   registerDataCommands(program, runtime);
   registerCodexInfoCommands(program, runtime, impls.actionCodexInfoImpl);

@@ -1,7 +1,7 @@
 ---
 title: "Data Extract Usage"
 created-date: 2026-03-18
-modified-date: 2026-11-19
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -200,11 +200,11 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and the extract flow does not prompt for timeout configuration. Each new source-shape or header-suggestion request receives its own window using the same session value, which is preserved through review and backtracking.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and the extract flow does not prompt for timeout configuration. Each new source-shape or header-suggestion request receives its own window using the same session value, which is preserved through review and backtracking.
 
 The direct embedded helpers `data extract --codex-suggest-shape` and `data extract --codex-suggest-headers` remain default-only and do not accept a command-local `--codex-timeout` option in this release.
 
-Those direct helpers also do not accept `--codex-model`, `--codex-provider`, or `--codex-reasoning-effort`: they inherit model/provider and request effort `low`. Interactive suggestions instead receive the execution settings supplied to the explicit `interactive` command, preserved across review and backtracking. See [Codex Execution Configuration](codex-execution-configuration.md) for the supported flags and session behavior.
+Those direct helpers also do not accept `--codex-model`, `--codex-provider`, or `--codex-reasoning-effort`: they inherit model/provider and request effort `low`. These direct suggestions ignore `[cli]` helper preferences, including retention. Interactive suggestions use the session settings from files and flags across review and backtracking. See [Codex Execution Configuration](codex-execution-configuration.md) for the supported flags and session behavior.
 
 Choose:
 

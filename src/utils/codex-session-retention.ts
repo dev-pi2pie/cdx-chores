@@ -1,4 +1,4 @@
-const SESSION_RETENTION_MODES = ["keep", "archive", "delete"] as const;
+import { SESSION_RETENTION_MODES } from "../configuration-schema.mjs";
 
 export type CodexSessionRetention = (typeof SESSION_RETENTION_MODES)[number];
 

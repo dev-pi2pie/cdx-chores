@@ -1,7 +1,7 @@
 ---
 title: "Test Suite Contract Ownership Catalog"
 created-date: 2026-08-23
-modified-date: 2026-11-22
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -31,19 +31,38 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 | Doctor                     | `test/doctor/`                                                                                                                                  | inspection, report projections, command routing, workflow, and Interactive ownership                       |
 | Markdown features          | `test/markdown/`, `test/markdown-docx/`, `test/markdown-frontmatter/`, `test/markdown-pdf/`                                                     | Markdown platform and feature-specific contracts                                                           |
 | Rename                     | `test/rename/`, `test/document-rename/`                                                                                                         | planning, apply lifecycle, adapters, presentation, commands, and Interactive flows                         |
+| Structured data            | `test/structured-data/`                                                                                                                         | decoding, parser grammar, value kinds, source locations, limits and cross-format examples                  |
 | Video                      | `test/video/`                                                                                                                                   | conversion actions, frame selection/export, command behavior, and Interactive flows                        |
 | Platform and utilities     | `test/codex-adapters/`, `test/fonts/`, `test/release-tooling/`, `test/utils/`                                                                   | shared adapter, font, release-tooling, and utility contracts                                               |
 | Codex discovery            | `test/codex-info/`                                                                                                                              | protocol parsing, transport, and isolated installed-Codex verification                                     |
-| Codex benchmark            | `test/codex-benchmark/`                                                                                                                         | tier rejection and malformed replies in unit tests, CLI outcomes and recovery, cancellation, and cleanup in Application tests |
+| Codex benchmark            | `test/codex-benchmark/`                                                                                                                         | [tier handling, CLI validation, trial rotation, retention and cleanup](#codex-benchmark) |
 | Test runner                | `test/test-runner/`                                                                                                                             | suite discovery, prerequisites, process/output ownership, reporting, retention, and terminal presentation  |
 | Shared fixtures            | `test/fixtures/`                                                                                                                                | checked-in data consumed by more than one accepted owner                                                   |
 | Global helpers             | `test/helpers/`                                                                                                                                 | independently reused, feature-neutral test infrastructure only                                             |
 
 ## Coverage Boundaries
 
+### CLI Configuration
+
+The [configuration scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) span these checks and the [benchmark fixtures](#codex-benchmark). Packaged startup time and peak memory belong to the [manual configuration spike](../guides/testing.md#configuration-loader-resource-checks). Keep performance measurements out of the managed suites.
+
+[Configuration tests](../../test/cli-foundations/configuration/) cover shared helper defaults, per-file Interactive overrides, removed command sections, shared validators, simulated platform paths, native file loading with POSIX symlink traversal, issue scope, preference precedence and startup routing. [Helper execution tests](../../test/cli-foundations/configuration/helper-execution.app.test.ts) compare both Interactive entry points, direct SQL drafting and `batch-rename` with Doctor using a synthetic SDK recorder. Direct header suggestions ignore shared defaults and helper errors. Rename checks cover aliases, consent and scoped timeouts. Simulated benchmarks verify independent defaults and case selection. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
+
+[Doctor configuration tests](../../test/doctor/commands/configuration.app.test.ts) cover option placement, read-only inspection, shared files, issue locations and Interactive completion from the startup snapshot. [Report tests](../../test/doctor/actions/configuration.unit.test.ts) cover compact discovery states, platform aliases, safe wrapping and workload estimates. [Palette tests](../../test/cli-foundations/color/palette-routing.app.test.ts) check stdout theme detection and plain output. [General Doctor tests](../../test/doctor/actions/report-projections.unit.test.ts) retain dependency evidence and count configuration issues once.
+
+[Schema checks](../../test/cli-foundations/configuration/editor-schema.app.test.ts) run the Node generator in an isolated directory and inspect the generated JSON for object and property types, allowed keys, choices, patterns, bounds and benchmark conflicts. They also check stable output and failure handling. [Build checks](../../test/release-tooling/version-sync.app.test.ts) verify that the embedded version matches `package.json` and that the generators run in the correct order. Configuration and Doctor fixtures exercise the CLI’s own JSON and JSONC validation, metadata masking and TOML positions. Package inspection, instrumented offline checks and [standalone Taplo checks](../researches/research-2026-12-13-unified-cli-configuration.md#standalone-schema-verification) remain manual.
+
 ### CLI Registration
 
 `test/cli-foundations/options/codex-execution-scope.app.test.ts` owns Codex execution-option registration scope. Its complete scenario matrix parses arguments through fresh Commander programs and real command registration, with captured output and a guard against action entry. Representative subprocess checks retain source-CLI startup, output routing, exit behavior, and rejection before input processing or file creation. They use Bun's source entrypoint and do not establish packaged Node compatibility. Execution-option parsing and Codex information routing retain their separate test owners.
+
+### Codex Benchmark
+
+[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation, both servers used by the concurrent driver and the loopback provider configuration before dispatch. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
+
+Application tests cover [rejection before launch](../../test/codex-benchmark/benchmark-validation.app.test.ts), [multi-model trial rotation](../../test/codex-benchmark/benchmark-runner.app.test.ts) and [synthetic SDK failures, cancellation and worker cleanup](../../test/codex-benchmark/sdk-retention.app.test.ts). Unit tests cover tier rejection and malformed replies.
+
+The Codex suite checks [CLI requests and persisted rollouts](../../test/codex-benchmark/benchmark-cli.codex.test.ts), [SDK retention](../../test/codex-benchmark/sdk-retention.codex.test.ts) and service tiers through both the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts) and [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts). These checks use the installed CLI with [predetermined loopback responses](../guides/testing.md#codex-test-isolation).
 
 ### Document Rename
 
@@ -107,6 +126,7 @@ The shared helper files have the following responsibilities:
 | `test/helpers/ansi.ts`                      | feature-neutral ANSI stripping reused across feature owners                                                                  |
 | `test/helpers/cli-action-test-utils.ts`     | action-test stream capture, CLI error assertions, no-output checks, and scoped cleanup                                       |
 | `test/helpers/cli-test-utils.ts`            | Bun source-CLI process launch, repository paths, owned temporary fixture lifecycle, designated exports, and captured streams |
+| `test/helpers/codex-fixture-environment.ts` | isolated command launches and synthetic SDK and discovery responses                                                          |
 | `test/helpers/native-prerequisites.ts`      | lazy, cached native prerequisites with explicit failure and bounded probe ownership                                          |
 | `test/helpers/native-prerequisite-probe.ts` | child probe for installed DuckDB and existing Excel/SQLite extension caches; no installation                                 |
 | `test/helpers/unit-boundary-preload.ts`     | verification instrumentation rejecting process, native, and fetch dependencies, including caught attempts                    |

@@ -76,6 +76,7 @@ describe("interactive mode routing: data query Codex single source", () => {
       },
     });
 
+    expect(result.stderr.match(/Codex session retention: keep \(default\)/g)).toHaveLength(1);
     expect(result.stdout).not.toContain("Drafting SQL with Codex");
     expect(result.stdout).not.toMatch(/[\u2800-\u28ff]/u);
     expect(result.actionCalls.filter((call) => call.name === "data:query:codex-draft")).toEqual([

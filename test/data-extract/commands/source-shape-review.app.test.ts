@@ -1,16 +1,14 @@
+import { runCodexCli } from "../../helpers/codex-fixture-environment";
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
 import {
-  chmod,
   readFile,
   writeFile,
   join,
   describe,
   expect,
   test,
-  createHeaderSuggestionStub,
   seedDataExtractFixtures,
   seedStackedMergedBandFixture,
-  REPO_ROOT,
   runCli,
   toRepoRelativePath,
   withTempFixtureDir,
@@ -26,50 +24,8 @@ describe("CLI data extract command source-shape artifacts", () => {
       const inputPath = join(fixtureDir, "messy.xlsx");
       const artifactPath = join(fixtureDir, "shape.json");
       const promptPath = join(fixtureDir, "shape-suggest-prompt.txt");
-      const stubPath = await createHeaderSuggestionStub({
-        promptPath,
-        suggestions: [],
-        workingDirectory: fixtureDir,
-      });
-      await writeFile(
-        stubPath,
-        `#!/usr/bin/env node
-import { writeFile } from "node:fs/promises";
-
-const prompt = await new Promise((resolve, reject) => {
-  let text = "";
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk) => {
-    text += chunk;
-  });
-  process.stdin.on("end", () => resolve(text));
-  process.stdin.on("error", reject);
-});
-
-await writeFile(${JSON.stringify(promptPath)}, prompt, "utf8");
-
-const response = JSON.stringify({
-  header_row: 7,
-  range: "B2:E11",
-  reasoning_summary: "The clean table starts at worksheet row 7 and spans columns B:E.",
-});
-
-process.stdout.write(JSON.stringify({ type: "thread.started", thread_id: "stub-thread" }) + "\\n");
-process.stdout.write(JSON.stringify({ type: "turn.started" }) + "\\n");
-process.stdout.write(JSON.stringify({
-  type: "item.completed",
-  item: { id: "msg-1", type: "agent_message", text: response },
-}) + "\\n");
-process.stdout.write(JSON.stringify({
-  type: "turn.completed",
-  usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 },
-}) + "\\n");
-`,
-        "utf8",
-      );
-      await chmod(stubPath, 0o755);
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "extract",
@@ -80,8 +36,15 @@ process.stdout.write(JSON.stringify({
           "--write-source-shape",
           toRepoRelativePath(artifactPath),
         ],
-        REPO_ROOT,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "excel",
+          response: {
+            header_row: 7,
+            range: "B2:E11",
+            reasoning_summary: "The clean table starts at worksheet row 7 and spans columns B:E.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -125,51 +88,8 @@ process.stdout.write(JSON.stringify({
       const inputPath = join(fixtureDir, "stacked-merged-band.xlsx");
       const artifactPath = join(fixtureDir, "shape-body-only.json");
       const promptPath = join(fixtureDir, "shape-suggest-prompt.txt");
-      const stubPath = await createHeaderSuggestionStub({
-        promptPath,
-        suggestions: [],
-        workingDirectory: fixtureDir,
-      });
-      await writeFile(
-        stubPath,
-        `#!/usr/bin/env node
-import { writeFile } from "node:fs/promises";
-
-const prompt = await new Promise((resolve, reject) => {
-  let text = "";
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk) => {
-    text += chunk;
-  });
-  process.stdin.on("end", () => resolve(text));
-  process.stdin.on("error", reject);
-});
-
-await writeFile(${JSON.stringify(promptPath)}, prompt, "utf8");
-
-const response = JSON.stringify({
-  body_start_row: 10,
-  header_row: null,
-  range: null,
-  reasoning_summary: "The current sheet selection is fine; only the logical body boundary needs to move to worksheet row 10.",
-});
-
-process.stdout.write(JSON.stringify({ type: "thread.started", thread_id: "stub-thread" }) + "\\n");
-process.stdout.write(JSON.stringify({ type: "turn.started" }) + "\\n");
-process.stdout.write(JSON.stringify({
-  type: "item.completed",
-  item: { id: "msg-1", type: "agent_message", text: response },
-}) + "\\n");
-process.stdout.write(JSON.stringify({
-  type: "turn.completed",
-  usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 },
-}) + "\\n");
-`,
-        "utf8",
-      );
-      await chmod(stubPath, 0o755);
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "extract",
@@ -180,8 +100,17 @@ process.stdout.write(JSON.stringify({
           "--write-source-shape",
           toRepoRelativePath(artifactPath),
         ],
-        REPO_ROOT,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "excel",
+          response: {
+            body_start_row: 10,
+            header_row: null,
+            range: null,
+            reasoning_summary:
+              "The current sheet selection is fine; only the logical body boundary needs to move to worksheet row 10.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);

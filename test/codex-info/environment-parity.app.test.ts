@@ -1,44 +1,14 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { chmod, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { codexGuard, createCodexFixtureEnvironment } from "../helpers/codex-fixture-environment";
+import { writeFile, appendFile } from "node:fs/promises";
 import { join } from "node:path";
-import { REPO_ROOT, withTempFixtureDir } from "../helpers/cli-test-utils";
+import { withTempFixtureDir } from "../helpers/cli-test-utils";
 
 test("SDK execution and discovery forward the same invocation environment", async () => {
   await withTempFixtureDir("codex-env-parity", async (directory) => {
-    const executable = join(directory, "codex-fixture.cjs");
-    await writeFile(
-      executable,
-      `#!/usr/bin/env node
-const env = { home: process.env.CODEX_HOME ?? null, marker: process.env.CDX_TEST_ENV_MARKER };
-if (process.argv[2] === "app-server") {
-  require("node:readline").createInterface({input:process.stdin}).on("line", line => {
-    const m = JSON.parse(line);
-    if (m.method === "initialized") return;
-    const result = m.method === "initialize"
-      ? {codexHome: require("node:path").resolve(process.env.CODEX_HOME || "/fixture-default"), userAgent:"cdx_chores/0.153.4 (fixture)"}
-      : {config:{captured:env}};
-    console.log(JSON.stringify({id:m.id,result}));
-  });
-} else {
-  process.stdin.resume();
-  process.stdin.on("end", () => {
-    console.log(JSON.stringify({type:"item.completed",item:{id:"fixture",type:"agent_message",text:JSON.stringify(env)}}));
-    console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:0,cached_input_tokens:0,output_tokens:0}}));
-  });
-}
-`,
-    );
-    await chmod(executable, 0o755);
-    const source = `
-      import { startCodexReadOnlyThread } from "./src/adapters/codex/shared.ts";
-      import { discoverCodexInfo } from "./src/adapters/codex/discovery/index.ts";
-      const before = {...process.env};
-      const thread = await startCodexReadOnlyThread(process.cwd());
-      const turn = await thread.run("synthetic environment check");
-      const discovery = await discoverCodexInfo({cwd:process.cwd(),view:"providers"});
-      process.stdout.write(JSON.stringify({sdk:JSON.parse(turn.finalResponse),discovery:discovery.config.captured,unchanged:JSON.stringify(before)===JSON.stringify(process.env)}));
-    `;
+    const isolated = await createCodexFixtureEnvironment(directory);
+    const probe = join(import.meta.dir, "fixtures/environment-parity.ts");
     for (const home of [
       undefined,
       "",
@@ -48,15 +18,14 @@ if (process.argv[2] === "app-server") {
       undefined,
     ]) {
       const env: NodeJS.ProcessEnv = {
-        ...process.env,
-        CDX_CHORES_CODEX_PATH: executable,
+        ...isolated,
         CDX_TEST_ENV_MARKER: "retained",
       };
       delete env.CODEX_HOME;
       if (home !== undefined) env.CODEX_HOME = home;
       const result = JSON.parse(
-        execFileSync(process.execPath, ["--eval", source], {
-          cwd: REPO_ROOT,
+        execFileSync(process.execPath, ["--no-env-file", "--preload", codexGuard, probe], {
+          cwd: directory,
           env,
           encoding: "utf8",
           timeout: 10_000,
@@ -66,5 +35,47 @@ if (process.argv[2] === "app-server") {
       expect(result.discovery).toEqual(result.sdk);
       expect(result.unchanged).toBe(true);
     }
+  });
+});
+
+test("isolated helpers reject a changed executable before any prompt is sent", async () => {
+  await withTempFixtureDir("codex-guard", async (root) => {
+    const env = await createCodexFixtureEnvironment(root);
+    expect(Object.keys(env).sort()).toEqual([
+      "CDX_CHORES_CODEX_PATH",
+      "CODEX_HOME",
+      "HOME",
+      "PATH",
+      "USERPROFILE",
+    ]);
+    const receipt = join(root, "started");
+    const other = join(root, "unexpected.mjs");
+    await writeFile(
+      other,
+      `#!/usr/bin/env node
+import {writeFileSync} from "node:fs";
+writeFileSync(${JSON.stringify(receipt)}, "started");
+`,
+      { mode: 0o755 },
+    );
+    const probe = join(import.meta.dir, "fixtures/environment-parity.ts");
+    function reject(...args: string[]) {
+      const result = spawnSync(
+        process.execPath,
+        ["--no-env-file", "--preload", codexGuard, probe, ...args],
+        {
+          cwd: root,
+          env,
+          encoding: "utf8",
+          timeout: 3000,
+        },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("Expected the isolated synthetic Codex executable");
+    }
+    reject("--mismatch");
+    expect(await Bun.file(receipt).exists()).toBe(false);
+    await appendFile(env.CDX_CHORES_CODEX_PATH, "\n// changed fixture\n");
+    reject();
   });
 });

@@ -109,6 +109,7 @@ describe("Codex execution source CLI boundaries", () => {
     const result = runCli(["--help"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Usage:");
+    expect(result.stdout).toContain("cdx-chores doctor config");
     expect(result.stderr).toBe("");
     for (const flag of flags) expect(result.stdout).not.toContain(flag);
   });

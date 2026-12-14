@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Project Helper"
 created-date: 2026-07-05
-modified-date: 2026-12-06
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -32,9 +32,11 @@ Common options:
 - `--codex-report-output <path>`: explicit diagnostic report JSON path.
 - `--overwrite`: allow selected project-generated outputs to be replaced when safe.
 - `--codex-timeout <duration>`: command-local deadline for each Codex project request attempt.
-- `--codex-model <model>`: override the inherited Codex model.
-- `--codex-provider <provider-id>`: override the inherited Codex provider.
-- `--codex-reasoning-effort <effort>`: requested effort; defaults to `low`.
+- `--codex-model <model>` selects the model for this invocation.
+- `--codex-provider <provider-id>` selects the provider for this invocation.
+- `--codex-reasoning-effort <effort>` selects the requested effort.
+
+Explicit flags override `[cli]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 One execution selection applies to the Profile, Template, and application-repair requests. Settings are not saved in the project bundle and do not enable an additional Codex path. See [Codex Execution Configuration](codex-execution-configuration.md) for accepted efforts, inheritance, and failure behavior.
 

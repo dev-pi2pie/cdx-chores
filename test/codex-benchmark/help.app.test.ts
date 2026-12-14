@@ -19,6 +19,9 @@ test("benchmark help explains shared runs, inheritance, retention and both outpu
     "codex-bench --codex-model MODEL --codex-speed standard --codex-speed fast",
   );
   expect(help).toContain("--compact Show medians");
+  expect(help).toContain("--no-compact");
+  expect(help).toContain("--no-show-token-usage");
+  expect(help).toContain("replaces the full [codex-bench] comparison");
   expect(help).toContain("--json Write one JSON report to stdout");
 });
 
@@ -26,6 +29,8 @@ test("Interactive help explains its command-local Codex options", () => {
   const result = runCli(["interactive", "--help"]);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Pass Codex options after this command.");
+  expect(result.stdout).toContain("Helpers share [cli] defaults.");
+  expect(result.stdout).toContain("Interactive checks [interactive] first in each file.");
   expect(result.stdout).toContain("Session retention applies to threads this command creates");
   expect(runCli(["--help"]).stdout).not.toContain("--session-retention");
 });

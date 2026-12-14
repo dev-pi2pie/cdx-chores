@@ -135,9 +135,9 @@ describe("Markdown PDF prepared Profile Codex services", () => {
       expect(output).toBe(prepared.suggestedOutputPath.replace(/\.yml$/, "-1.yml"));
       expect(destination.outputPath).toBe(output);
       expect(runnerCalls).toBe(1);
-      expect(await readdir(fixtureDir)).toEqual([
-        "report.md",
+      expect((await readdir(fixtureDir)).sort()).toEqual([
         "report-md-pdf-profile-20260722T090000Z-late.yml",
+        "report.md",
       ]);
     });
   });

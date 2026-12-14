@@ -1,14 +1,18 @@
 ---
 title: "Environment Variables"
 created-date: 2026-09-05
-modified-date: 2026-12-05
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
 
 ## Scope
 
-This guide covers environment variables consumed by `cdx-chores` and the Codex environment it inherits. Set variables in the calling shell or process; the tool does not load a `.env` file or provide its own configuration file. There are no environment aliases for the model, provider, reasoning, or timeout options. See [Codex Execution Configuration](./codex-execution-configuration.md) for those command options and their precedence.
+Set environment variables in the calling shell or process. `cdx-chores` does not load a `.env` file. Use [CLI configuration](cli-configuration.md) or explicit flags for model, provider, reasoning and timeout preferences.
+
+## Configuration discovery
+
+Set `XDG_CONFIG_HOME` to an absolute Unix path or a fully qualified Windows drive or UNC path to replace the default user search under `HOME` on Unix or `USERPROFILE` and `APPDATA` on Windows. Project discovery stays unchanged. See [directory priority](cli-configuration.md#where-files-are-found) and inspect the active roots with `cdx-chores doctor config --json`.
 
 ## Codex Home And Executable
 
@@ -109,3 +113,7 @@ The tool reads trimmed `HOME`, falling back to Node's home-directory lookup, to 
 - [Shared color policy](../../src/cli/colors.ts)
 - [Path-prompt environment parsing](../../src/cli/prompts/path-config.ts) and [prompt selection](../../src/cli/prompts/path.ts)
 - [DuckDB path display](../../src/cli/duckdb/extensions.ts)
+
+## Related Research
+
+- [User and project configuration files and Doctor diagnostics](../researches/research-2026-12-13-unified-cli-configuration.md)

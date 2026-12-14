@@ -1,4 +1,5 @@
 import { expect } from "bun:test";
+import { accessSync, constants, lstatSync, readFileSync } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { OwnedProcess, OwnedProcessOptions } from "../../../scripts/testing/execution/process";
@@ -28,6 +29,7 @@ interface Scenario {
   withholdInterruptReply?: boolean;
   withholdStartReplyThread?: number;
   omitTurnStart?: boolean;
+  traceStartup?: boolean;
   traceLifecycle?: boolean;
   mismatchedCompletion?: "thread" | "turn";
   holdTurnStart?: boolean;
@@ -83,11 +85,17 @@ export interface RunnerFixture {
 }
 
 const nodeCallerBuilds = new Map<string, ReturnType<typeof Bun.build>>();
+const syntheticServer = join(import.meta.dir, "benchmark-app-server.mjs");
 
 export async function buildNodeCaller(entry: string, cwd: string) {
   let pending = nodeCallerBuilds.get(entry);
   if (!pending) {
-    pending = Bun.build({ entrypoints: [entry], packages: "external", target: "node" });
+    pending = Bun.build({
+      entrypoints: [entry],
+      packages: "external",
+      target: "node",
+      define: { BUNDLED_CODEX_FIXTURES: JSON.stringify(import.meta.dir) },
+    });
     nodeCallerBuilds.set(entry, pending);
   }
   const build = await pending;
@@ -107,10 +115,7 @@ export async function withRunnerFixture<T>(
     const executable = join(root, "codex-fixture.mjs");
     const tracePath = join(home, "events.jsonl");
     await mkdir(home);
-    await copyFile(
-      join(REPO_ROOT, "test/codex-benchmark/fixtures/benchmark-app-server.mjs"),
-      executable,
-    );
+    await copyFile(syntheticServer, executable);
     await chmod(executable, 0o755);
     await writeFile(join(home, "scenario.json"), JSON.stringify(scenario));
     await writeFile(join(home, "unrelated.jsonl"), "unrelated\n");
@@ -131,6 +136,7 @@ export async function withRunnerFixture<T>(
         env: {
           PATH: process.env.PATH,
           HOME: root,
+          USERPROFILE: root,
           CODEX_HOME: home,
           CDX_CHORES_CODEX_PATH: executable,
         },
@@ -148,20 +154,62 @@ export async function withRunnerFixture<T>(
   return withTempFixtureDir("codex-benchmark-runner", run, canClean);
 }
 
-export function startCliBenchmark(options: BenchmarkOptions, args: string[], preload?: string) {
-  return startFixtureProcess({
-    executable: process.execPath,
+type CliBenchmarkOptions = Pick<BenchmarkOptions, "cwd" | "env"> & { runs?: number };
+
+const fixtureKeys = new Set([
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "CODEX_HOME",
+  "CDX_CHORES_CODEX_PATH",
+  "NO_COLOR",
+  "FIXTURE_LATE_TURN",
+  "FIXTURE_LIFECYCLE_GATE",
+  "FIXTURE_SHORT_ROLLOUT_TURN",
+  "CODEX_INTERNAL_ORIGINATOR_OVERRIDE",
+]);
+
+function fixtureEnvironment({ cwd, env: supplied }: CliBenchmarkOptions): NodeJS.ProcessEnv {
+  const env = { ...supplied };
+  const home = join(cwd, "codex-home");
+  const executable = join(cwd, "codex-fixture.mjs");
+  if (
+    env.HOME !== cwd ||
+    env.USERPROFILE !== cwd ||
+    env.CODEX_HOME !== home ||
+    env.CDX_CHORES_CODEX_PATH !== executable ||
+    Object.keys(env).some((key) => !fixtureKeys.has(key)) ||
+    !lstatSync(cwd).isDirectory() ||
+    !lstatSync(home).isDirectory() ||
+    !lstatSync(executable).isFile() ||
+    !readFileSync(executable).equals(readFileSync(syntheticServer))
+  ) {
+    throw new Error("Expected an isolated synthetic benchmark fixture.");
+  }
+  accessSync(executable, constants.X_OK);
+  return env;
+}
+
+export function startCliBenchmark(
+  options: CliBenchmarkOptions,
+  args: string[],
+  launch?: string | { nodeCaller: string; nodeOptions: string[] },
+  start: RunnerFixture["start"] = startFixtureProcess,
+) {
+  const env = fixtureEnvironment(options);
+  const node = typeof launch === "object";
+  return start({
+    executable: node ? "node" : process.execPath,
     args: [
-      ...(preload ? ["--preload", preload] : []),
-      join(REPO_ROOT, "src/bin.ts"),
+      ...(node ? launch.nodeOptions : launch ? ["--preload", launch] : []),
+      node ? launch.nodeCaller : join(REPO_ROOT, "src/bin.ts"),
       "codex-bench",
-      "--runs",
-      String(options.runs),
+      ...(options.runs === undefined ? [] : ["--runs", String(options.runs)]),
       ...args,
     ],
     cwd: options.cwd,
-    env: options.env ?? process.env,
-    timeoutMs: 10_000,
+    env,
+    timeoutMs: node ? 5_000 : 10_000,
     graceMs: 600,
     cleanupMs: 1_500,
   });

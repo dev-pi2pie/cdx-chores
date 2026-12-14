@@ -356,7 +356,7 @@ async function runControl(mode: Case, control: Control) {
                 ...fixture.options,
                 env: {
                   ...fixture.options.env,
-                  CDX_CHORES_CODEX_PATH: join(fixture.home, "missing-app-server"),
+                  FIXTURE_REJECT_APP_SERVER: "1",
                 },
               },
             }

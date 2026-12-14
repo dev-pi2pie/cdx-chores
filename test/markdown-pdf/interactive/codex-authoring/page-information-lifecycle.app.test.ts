@@ -63,6 +63,7 @@ describe("Interactive Codex page-information candidate lifecycle", () => {
         confirmQueue: [true, false, false, true],
       });
 
+      expect(result.stderr).not.toContain("session retention");
       expect(result.markdownPdfCodexPrepareCalls).toEqual([
         expect.objectContaining({
           artifact,

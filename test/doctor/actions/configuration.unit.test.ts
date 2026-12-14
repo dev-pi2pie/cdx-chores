@@ -1,0 +1,177 @@
+import { expect, test } from "bun:test";
+import { stripVTControlCharacters } from "node:util";
+import { getDisplayWidth } from "../../../src/cli/text-display-width";
+import { parseStructuredData } from "../../../src/structured-data";
+import { discover } from "../../../src/cli/configuration/discovery";
+import { renderConfigurationHealth } from "../../../src/cli/doctor/configuration/render";
+import { configurationHealth } from "../../../src/cli/doctor/configuration/report";
+import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
+import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
+
+test("Doctor reports platform-specific aliases and visible preferences without expanding a matrix", async () => {
+  for (const platform of ["win32", "linux"] as const) {
+    const windows = platform === "win32";
+    const env = {
+      HOME: "/private/user",
+      USERPROFILE: "C:/private/user",
+      APPDATA: "D:/private/app",
+    };
+    const { evidence } = await discover(
+      { mode: "automatic", platform, env, cwd: windows ? "D:/work" : "/work" },
+      async (path) => (path.includes("private") && path.endsWith(".json") ? "present" : "missing"),
+      true,
+    );
+    const text = JSON.stringify({
+      interactive: { "codex-model": "Model\u001b[31m\u202e", "codex-timeout": "60S" },
+      "codex-bench": { "codex-model": ["A", "B"], "codex-speed": ["Fast", "Standard"] },
+    });
+    const alias = evidence.sources[0]!.selected!.alias;
+    const snapshot = resolveConfiguration({
+      discovery: evidence,
+      files: [
+        { source: "user", alias, format: "json", text, result: parseStructuredData(text, "json") },
+      ],
+    });
+    const render = (json: boolean) => {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({
+        colorEnabled: false,
+        displayPathStyle: "absolute",
+      });
+      runtime.configuration = snapshot;
+      expect(showDoctorConfiguration(runtime, json)).toBe(0);
+      expectNoStderr();
+      for (const unsafe of ["private", "\u001b", "\u202e"])
+        expect(stdout.text).not.toContain(unsafe);
+      if (json) expect(stdout.text).toContain("XDG_CONFIG_HOME");
+      else expect(stdout.text).not.toContain("XDG_CONFIG_HOME");
+      if (windows) {
+        expect(stdout.text).toContain("%USERPROFILE%");
+        expect(stdout.text).toContain("%APPDATA%");
+        expect(stdout.text).not.toContain("~/");
+      } else {
+        expect(stdout.text).toContain("~/.config");
+        expect(stdout.text).not.toMatch(/USERPROFILE|APPDATA/);
+      }
+      return stdout.text;
+    };
+    const report = JSON.parse(render(true)).configuration;
+    expect(report.sources[0]).not.toHaveProperty("parsed");
+    expect(report.sections.interactive.effective["codex-model"].value).toBe(
+      "Model\u001b[31m\u202e",
+    );
+    expect(report.sections.interactive.effective["codex-timeout"]).toEqual({
+      value: "1m",
+      source: "user",
+      sourceSection: "interactive",
+    });
+    expect(Object.keys(report.sections)).toEqual(["cli", "interactive", "codex-bench"]);
+    expect(report.sections["codex-bench"]).toMatchObject({
+      selection: "matrix",
+      workload: { pairs: 4, measured: 12, total: 16 },
+    });
+    const output = render(false);
+    expect(output).toContain("Loaded files");
+    expect(output).toContain("Shadowed files");
+    expect(output).not.toContain("project · missing");
+    expect(output).toContain("1m (user [interactive])");
+    expect(output).toContain("matrix · pairs 4");
+    expect(snapshot.sections.interactive.effective?.["codex-timeout"]?.value).toBe(60000);
+  }
+});
+
+test("configuration wraps escaped paths, wide values and sources without dropping content", async () => {
+  const { evidence } = await discover({
+    mode: "explicit",
+    path: "sub/測試-\u001bname.toml",
+    platform: "linux",
+    cwd: "/work",
+    env: {},
+  });
+  const text = '[interactive]\ncodex-model="模型模型-1234567890"';
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      {
+        source: "explicit",
+        alias: evidence.sources[0]!.selected!.alias,
+        text,
+        format: "toml",
+        result: parseStructuredData(text, "toml"),
+      },
+    ],
+  });
+  const render = (columns?: number) => {
+    const { runtime, stdout } = createActionTestRuntime();
+    Object.assign(stdout, { isTTY: true, columns });
+    runtime.configuration = snapshot;
+    showDoctorConfiguration(runtime);
+    return stripVTControlCharacters(stdout.text);
+  };
+  const wide = render();
+  expect(wide).toContain("./sub/測試-\\u001bname.toml");
+  expect(wide).toContain("模型模型-1234567890 (explicit [interactive])");
+  const keyLine = wide.split("\n").find((line) => line.includes("模型模型"))!;
+  const fit = getDisplayWidth(keyLine);
+  expect(render(fit)).toContain(keyLine);
+  for (const columns of [fit - 1, 23, 8]) {
+    const narrow = render(columns);
+    expect(narrow.split("\n").every((line) => getDisplayWidth(line) <= columns)).toBe(true);
+    expect(narrow.replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
+  }
+});
+
+test("compact discovery distinguishes empty searches, unavailable roots and disabled files", async () => {
+  for (const mode of ["empty", "unavailable", "xdg", "disabled"] as const) {
+    const windows = mode === "xdg";
+    const { evidence } = await discover(
+      {
+        mode: mode === "disabled" ? "disabled" : "automatic",
+        platform: windows ? "win32" : "darwin",
+        cwd: windows ? "D:/work" : "/work",
+        env: windows
+          ? { XDG_CONFIG_HOME: "C:/private/xdg" }
+          : { HOME: mode === "unavailable" ? "" : "/private/user" },
+        systemHome: () => undefined,
+      },
+      async () => "missing",
+    );
+    const snapshot = resolveConfiguration({ discovery: evidence, files: [] });
+    const capture = () => createActionTestRuntime({ colorEnabled: false });
+    const config = capture();
+    config.runtime.configuration = snapshot;
+    expect(showDoctorConfiguration(config.runtime)).toBe(0);
+    const text = config.stdout.text;
+    expect(text).toStartWith("cdx-chores doctor config\n\n0 issues · 0 actions\n");
+    expect(text).not.toMatch(/private|missing|\]  valid/);
+    expect(text).toContain("[interactive]\n  Uses [cli] helper settings");
+    expect(text.indexOf("codex-model")).toBeLessThan(text.indexOf("codex-provider"));
+    const render = (view: "summary" | "details") => {
+      const { runtime, stdout } = capture();
+      renderConfigurationHealth(runtime, configurationHealth(snapshot, "text"), view);
+      return stdout.text;
+    };
+    const summary = render("summary");
+    if (mode === "unavailable") {
+      expect(text).toContain("User discovery unavailable");
+      expect(text).toMatch(/Project\s+no config file/);
+      expect(text).not.toMatch(/Files\s+none/);
+      expect(summary).toContain("User discovery unavailable");
+      expect(summary).toContain("Project: no config file");
+      expect(summary).not.toContain("no config files");
+    } else if (mode === "disabled") {
+      expect(text).toMatch(/Files\s+skipped/);
+      expect(summary).toContain("discovery disabled");
+    } else {
+      expect(text).toMatch(/Files\s+none/);
+      expect(summary).toContain("healthy · no config files");
+      if (windows) expect(text).toContain("%XDG_CONFIG_HOME%");
+      else {
+        const details = render("details");
+        expect(details).toContain("XDG_CONFIG_HOME  missing");
+        expect(details).toContain("Search order");
+        expect(details).not.toContain("private");
+      }
+    }
+  }
+});

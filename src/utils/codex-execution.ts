@@ -1,11 +1,11 @@
 import type { ModelReasoningEffort } from "@openai/codex-sdk";
+import { CODEX_SPEEDS, CODEX_REASONING_EFFORTS } from "../configuration-schema.mjs";
 
 import {
   resolveCodexSessionRetention,
   type CodexSessionRetention,
 } from "./codex-session-retention";
 
-const CODEX_SPEEDS = ["standard", "fast", "ultrafast"] as const;
 export type CodexSpeed = (typeof CODEX_SPEEDS)[number];
 
 export interface CodexExecutionOptions {
@@ -20,16 +20,7 @@ export type ResolvedCodexExecution = Readonly<
   CodexExecutionOptions & { reasoningEffort: ModelReasoningEffort }
 >;
 
-const REASONING_EFFORTS = [
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-  "ultra",
-  "persistent",
-] as const satisfies readonly ModelReasoningEffort[];
+const REASONING_EFFORTS = CODEX_REASONING_EFFORTS satisfies readonly ModelReasoningEffort[];
 
 function resolveIdentifier(value: unknown, name: string): string | undefined {
   if (value === undefined) {

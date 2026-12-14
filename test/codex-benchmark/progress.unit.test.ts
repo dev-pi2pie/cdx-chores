@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Writable } from "node:stream";
 
 import { createBenchmarkProgress } from "../../src/cli/codex-bench/progress";
+import { resolveConfiguration } from "../../src/cli/configuration/resolution";
 import { getDisplayWidth } from "../../src/cli/text-display-width";
 import { createReflowingTerminalBlock } from "../../src/cli/tui/reflowing-block";
 import { createCapturedRuntime } from "../helpers/cli-test-utils";
@@ -29,7 +30,9 @@ test.each([false, true])(
     );
     try {
       expect(chunks.join("")).toBe(
-        transient ? "" : "1 combination · 3 measured trials + 1 warm-up\n",
+        transient
+          ? ""
+          : "1 combination · 3 measured trials + 1 warm-up\nCodex session retention: keep (default)\n",
       );
       const selection = {
         model: "fixture-model",
@@ -80,6 +83,7 @@ test.each([false, true])(
       );
       expect(chunks.at(-1)).not.toMatch(/[\u2800-\u28ff]/u);
       expect(stdout.text).toBe("");
+      expect(chunks.join("").match(/session retention/g) ?? []).toHaveLength(transient ? 0 : 1);
     } finally {
       progress.stop();
     }
@@ -90,6 +94,40 @@ test.each([false, true])(
     expect(chunks).toHaveLength(finalLength);
   },
 );
+
+test("prints the benchmark retention source once at the initial stderr width", () => {
+  const full = "Codex session retention: delete (CLI)";
+  const configuration = resolveConfiguration(
+    { discovery: { mode: "disabled", platform: "linux", roots: [], sources: [] }, files: [] },
+    { "codex-bench": { "session-retention": "delete" } },
+  );
+  for (const [columns, expected] of [
+    [undefined, full],
+    [full.length, full],
+    [full.length - 1, "Retention: delete (CLI)"],
+    [17, "Retention: delete\n(CLI)"],
+  ] as const) {
+    const { runtime, stdout, stderr } = createCapturedRuntime({ colorEnabled: false });
+    runtime.configuration = configuration;
+    Object.assign(stdout, { isTTY: true, columns: 100 });
+    Object.assign(stderr, { isTTY: true, columns });
+    const progress = createBenchmarkProgress(
+      runtime,
+      { models: [], speeds: [], runs: 3 },
+      {
+        sessionRetention: "delete",
+      },
+    );
+    try {
+      Object.assign(stderr, { columns: 100 });
+      stderr.emit("resize");
+      expect(stderr.text).toBe(`1 combination · 3 measured trials + 1 warm-up\n${expected}\n`);
+      expect(stdout.text).toBe("");
+    } finally {
+      progress.stop();
+    }
+  }
+});
 
 test("clears each row when wide characters move to the next row after a shrink", () => {
   const { stdout } = createCapturedRuntime();

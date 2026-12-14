@@ -1,6 +1,6 @@
 {
   "name": "cdx-chores",
-  "version": "0.2.3-canary.3",
+  "version": "0.2.3-canary.4",
   "keywords": [
     "automation",
     "cli",
@@ -39,7 +39,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "node scripts/generate-embedded-version.mjs && tsdown",
+    "build": "node scripts/generate-embedded-version.mjs && tsdown && node scripts/generate-config-schema.mjs",
     "cli": "node dist/esm/bin.mjs",
     "test:unit": "bun scripts/testing/run.ts unit",
     "test:integration:app": "bun scripts/testing/run.ts app",
@@ -56,7 +56,7 @@
     "@inquirer/figures": "3.0.0",
     "@inquirer/prompts": "9.0.0",
     "@inquirer/search": "5.0.0",
-    "@openai/codex-sdk": "^0.177.3",
+    "@openai/codex-sdk": "^0.177.4",
     "@shikijs/transformers": "^4.6.1",
     "commander": "^15.1.0",
     "dingbat-to-unicode": "1.0.2",
@@ -81,6 +81,6 @@
     "typescript": "^7.0.2"
   },
   "engines": {
-    "node": "^22.23.5 || ^24.15.0 || >=26.0.0"
+    "node": "^22.24.0 || ^24.24.0 || >=26.15.0"
   }
 }

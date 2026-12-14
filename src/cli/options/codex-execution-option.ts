@@ -3,12 +3,12 @@ import { Command, InvalidArgumentError, Option } from "commander";
 
 import {
   resolveCodexExecution,
-  resolveCodexSelectors,
   type CodexExecutionOptions,
   type CodexSpeed,
   type ResolvedCodexExecution,
 } from "../../utils/codex-execution";
 import type { CodexSessionRetention } from "../../utils/codex-session-retention";
+import { parseExecutionValue } from "../configuration/values";
 
 export interface CodexExecutionCommandOptions {
   codexModel?: string;
@@ -36,8 +36,7 @@ function executionOption(
   repeatable = false,
 ): Option {
   const option = new Option(flags, description);
-  const parse = (value: string) =>
-    validateOption(() => resolveCodexSelectors({ [field]: value })[field]!);
+  const parse = (value: string) => validateOption(() => parseExecutionValue(field, value));
   if (repeatable) {
     return option.argParser<string[]>((value, previous) => [...(previous ?? []), parse(value)]);
   }
@@ -53,7 +52,9 @@ export function applyCodexExecutionOptions(command: Command, benchmark = false):
   if (!benchmark) {
     command.addHelpText(
       "after",
-      "\nPass Codex options after this command. Model, provider, and speed inherit from Codex when omitted.\n" +
+      "\nPass Codex options after this command. Explicit flags override file settings.\n" +
+        "Helpers share [cli] defaults. Interactive checks [interactive] first in each file.\n" +
+        "Model, provider, and speed inherit from Codex when neither source specifies them.\n" +
         "Session retention applies to threads this command creates after their final use.\n",
     );
   }

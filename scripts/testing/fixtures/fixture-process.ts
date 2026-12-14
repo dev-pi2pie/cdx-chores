@@ -60,23 +60,32 @@ export function completeRejectedFixtureLaunch(
   }
 }
 
+// A focused run has no outer runner to prevent further launches after an interrupt.
+let focusedInterrupted = false;
+
 /** Detached nested groups must hand ownership back to the outer suite before Bun exits. */
 export function startFixtureProcess(
   options: OwnedProcessOptions,
   observer?: ProcessObserver,
 ): OwnedProcess {
   const receipt = registerFixtureProcess();
-  if (!receipt) return startOwnedProcess(options, observer);
+  if (!receipt && focusedInterrupted) {
+    throw new ProcessLaunchRejectedError(new Error("Focused fixture run was interrupted."));
+  }
   const cancellation = new AbortController();
   const cancel = () => cancellation.abort();
+  const interrupt = () => {
+    if (!receipt) focusedInterrupted = true;
+    cancel();
+  };
   const removeListeners = () => {
-    process.off("SIGINT", cancel);
-    process.off("SIGTERM", cancel);
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", interrupt);
     options.signal?.removeEventListener("abort", cancel);
   };
-  // Bun owns the outer group; these detached children need its cancellation forwarded.
-  process.on("SIGINT", cancel);
-  process.on("SIGTERM", cancel);
+  // Detached children need cancellation in focused runs too. Only managed runs write receipts.
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", interrupt);
   options.signal?.addEventListener("abort", cancel, { once: true });
   if (options.signal?.aborted) cancel();
   let owned: OwnedProcess;
@@ -88,7 +97,7 @@ export function startFixtureProcess(
     throw error;
   }
   try {
-    receipt.started(owned.child.pid);
+    receipt?.started(owned.child.pid);
   } catch {
     owned.shutdown();
     // Keep pending unresolved if the handoff itself cannot be persisted.
@@ -110,7 +119,7 @@ export function startFixtureProcess(
       .then((result) => {
         try {
           const { pid, groupId, stopped, reason } = result;
-          receipt.complete({ pid, groupId, stopped, reason });
+          receipt?.complete({ pid, groupId, stopped, reason });
           return result;
         } catch {
           return {

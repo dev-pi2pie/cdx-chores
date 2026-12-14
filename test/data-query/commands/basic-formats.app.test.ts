@@ -17,7 +17,6 @@ import {
   toRepoRelativePath,
   withTempFixtureDir,
   fixturePath,
-  createHeaderSuggestionStub,
 } from "./support";
 
 describe("CLI data query command basic formats", () => {

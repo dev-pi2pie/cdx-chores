@@ -19,6 +19,7 @@ const scenario = JSON.parse(readFileSync(join(home, "scenario.json"), "utf8"));
 const threads = new Map();
 const send = (message) => console.log(JSON.stringify(message));
 const trace = (event) => appendFileSync(join(home, "events.jsonl"), `${JSON.stringify(event)}\n`);
+if (scenario.traceStartup) trace({ method: "fixture/start" });
 const traceLifecycle = (method, params) => {
   if (scenario.traceLifecycle) trace({ method, params });
 };

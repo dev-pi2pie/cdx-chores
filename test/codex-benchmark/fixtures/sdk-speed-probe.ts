@@ -1,11 +1,12 @@
+import { requireReadyProvider } from "./loopback.ts";
 import { Codex } from "@openai/codex-sdk";
 
 const [codexPathOverride, workingDirectory, prompt, tier] = process.argv.slice(2);
 if (!codexPathOverride || !workingDirectory || !prompt)
   throw new Error("Missing SDK probe arguments.");
-const env = Object.fromEntries(
-  Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-);
+const env = await requireReadyProvider(process.cwd(), process.env);
+if (codexPathOverride !== process.env.CDX_CHORES_CODEX_PATH || workingDirectory !== process.cwd())
+  throw new Error("Unexpected SDK probe arguments.");
 const codex = new Codex({
   codexPathOverride,
   env,
