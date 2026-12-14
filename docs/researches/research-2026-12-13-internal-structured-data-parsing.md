@@ -168,17 +168,14 @@ A file failure never triggers fallback to a lower-priority candidate. Doctor can
 
 ### Structured parsing
 
-Follow the [fixture refresh procedure](../../test/structured-data/fixtures/README.md#refresh-an-inventory) to compare upstream paths and bytes before updating the [inventory checksums](../plans/jobs/2026-12-14-structured-data-fixture-integrity.md).
-
-- **TOML conformance.** The pinned TOML 1.1.0 manifest lists 214 valid documents with typed JSON expectations and 467 invalid documents.[^manifest] Accept every valid document. Reject malformed UTF-8 in the decoder and invalid TOML in the parser. Run these checks with enough capacity to prevent resource limits from masking errors.
-- **Fixture comparisons.** Compare types and semantic values with the fixture expectations. Normalize only in the test harness. For example, `+inf` and `-nan` match the expected `inf` and `nan`.[^special] Separately assert that `raw` matches each original token exactly, including its sign.
-- **JSON and JSONC.** Compare JSONTestSuite expectations with actual outcomes.[^suite] Distinguish decoding, grammar, duplicate and limit failures. A depth limit can stop scanning before a grammar error becomes observable. Use a smaller malformed case to verify that error separately. Test JSONC comments, trailing commas, missing values and unterminated comments.
+- **TOML documents.** Verify typed values, key spans and table boundaries in documents with arrays of tables and multiline inline tables. Check malformed dates and attempts to reopen a closed table.
+- **JSON and JSONC.** Distinguish decoding, syntax, duplicate and limit failures. When a depth limit masks a syntax error, verify that error with a shallower example. Test JSONC comments, trailing commas, missing values and unterminated comments.
 - **Definition locations.** Check both spans in the [TOML examples](#definition-diagnostics), escaped JSON duplicates, quoted dots, sealed inline tables and legal array appends. Verify that the shared lookup maps each span to the original key segment.
-- **Scalar values.** Check safe integer boundaries, rounded fractions, extreme exponents, signed zero and TOML special floats. Verify that a user object with `kind` and `raw` remains an object.
-- **Dates and times.** Exercise all four temporal kinds, omitted seconds, invalid dates and fractional digits beyond the suite's millisecond checks.[^precision] Accept the RFC 3339 leap second `1990-12-31T23:59:60Z` and its equivalent `1990-12-31T15:59:60-08:00`.[^leap] Preserve both spellings in `raw`. Reject a seconds field of `61`.
+- **Scalar values.** Check safe integer boundaries, rounded fractions, extreme exponents, signed zero and TOML special floats. Preserve the sign of each float in its original token. Verify that a user object with `kind` and `raw` remains an object.
+- **Dates and times.** Exercise all four temporal kinds, omitted seconds, invalid dates and precision beyond milliseconds. Accept the RFC 3339 leap second `1990-12-31T23:59:60Z` and its equivalent `1990-12-31T15:59:60-08:00`.[^leap] Preserve both spellings in `raw`. Reject a seconds field of `61`.
 - **Decoding and positions.** Test absent, single and repeated leading BOMs, embedded U+FEFF and invalid bytes. Check LF, CRLF, lone CR and non-BMP characters. In JSONC, `// note` followed by a lone CR and `{}` must place the object at line 2, column 1.
 - **Resource measurements.** Measure decoding and parsing time and peak memory on realistic inputs, deep nesting, long dotted paths, large numbers and repeated prefixes. Test each parser limit just below, at and above its maximum. Record the chosen defaults and recommend a byte cap for file loading.
-- **Compatibility.** Run parser fixtures on supported Node.js versions. Compare values and repeated cases across formats. Confirm unchanged Markdown and rename behavior, package exports, dependency graph and lockfile.
+- **Compatibility.** Run the [shared parser checks](../guides/testing.md#structured-data-compatibility-checks) on supported Node.js versions. Compare values and repeated cases across formats. Confirm unchanged Markdown and rename behavior, package exports, dependency graph and lockfile.
 
 ### Unified CLI integration
 
@@ -201,8 +198,4 @@ The [CLI plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-2-fil
 [^toml10]: [TOML v1.0.0](https://toml.io/en/v1.0.0)
 [^tables]: [TOML v1.1.0, arrays of tables and conflicting definitions](https://toml.io/en/v1.1.0#array-of-tables)
 [^time]: [TOML v1.1.0, offset and local dates and times](https://toml.io/en/v1.1.0#offset-date-time)
-[^manifest]: [TOML 1.1.0 fixture manifest in toml-test v2.2.0](https://raw.githubusercontent.com/toml-lang/toml-test/v2.2.0/tests/files-toml-1.1.0)
-[^special]: [Special float inputs](https://raw.githubusercontent.com/toml-lang/toml-test/v2.2.0/tests/valid/float/inf-and-nan.toml) and [expected values](https://raw.githubusercontent.com/toml-lang/toml-test/v2.2.0/tests/valid/float/inf-and-nan.json) in toml-test v2.2.0
-[^precision]: [toml-test v2.2.0, precision coverage](https://raw.githubusercontent.com/toml-lang/toml-test/v2.2.0/README.md)
-[^leap]: [RFC 3339, leap-second examples](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.8) and [invalid seconds fixture](https://raw.githubusercontent.com/toml-lang/toml-test/v2.2.0/tests/invalid/datetime/second-over.toml)
-[^suite]: [JSONTestSuite](https://github.com/nst/JSONTestSuite)
+[^leap]: [RFC 3339, leap-second examples](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.8)

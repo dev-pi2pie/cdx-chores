@@ -1,21 +1,18 @@
-// Bundle this test entry point for Node. Run from the repository root.
-import { resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+// Bundle this test entry point for Node.js.
 import { checkExamples, checkLexemes } from "./conformance/examples";
 import { checkJson, checkJsonc } from "./conformance/json";
 import { checkToml } from "./conformance/toml";
 
-const directory = pathToFileURL(resolve("test/structured-data/fixtures") + sep);
-const toml = checkToml(directory);
-const json = checkJson(directory);
+checkToml();
+checkJson();
 checkJsonc();
 checkExamples();
 checkLexemes();
 console.log(
   JSON.stringify({
     node: process.version,
-    toml,
-    json,
+    toml: "passed",
+    json: "passed",
     jsonc: "passed",
     examples: "passed",
     lexemes: "passed",

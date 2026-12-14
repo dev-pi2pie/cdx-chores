@@ -55,21 +55,20 @@ export function checkExamples() {
   equivalent(
     `[cli]
 color-theme = "auto"
+codex-timeout = "90s"
 [interactive]
 codex-model = "model-a"
 codex-speed = "fast"
 codex-reasoning-effort = "low"
 codex-timeout = "60s"
 session-retention = "Archive"
-[rename.batch]
-codex-timeout = "90s"
 [codex-bench]
 codex-model = ["model-a", "model-b"]
 codex-speed = ["standard", "fast"]
 codex-reasoning-effort = "medium"
 runs = 1`,
     {
-      cli: { "color-theme": "auto" },
+      cli: { "color-theme": "auto", "codex-timeout": "90s" },
       interactive: {
         "codex-model": "model-a",
         "codex-speed": "fast",
@@ -77,7 +76,6 @@ runs = 1`,
         "codex-timeout": "60s",
         "session-retention": "Archive",
       },
-      rename: { batch: { "codex-timeout": "90s" } },
       "codex-bench": {
         "codex-model": ["model-a", "model-b"],
         "codex-speed": ["standard", "fast"],

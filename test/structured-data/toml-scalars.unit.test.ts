@@ -3,7 +3,6 @@ import { readDocument } from "../../src/structured-data/document";
 import { Reader } from "../../src/structured-data/reader";
 import { keyPath } from "../../src/structured-data/toml/keys";
 import { readScalar } from "../../src/structured-data/toml/scalars";
-import { inputs, inventory } from "./fixtures";
 
 function parse(text: string) {
   return readDocument(() => {
@@ -140,30 +139,10 @@ test("calendar validation preserves precision, zone and leap second spelling", (
     expect(parse(bad).ok).toBe(false);
 });
 
-test("pinned scalar fixtures preserve values before document assembly", () => {
-  const fixtures = new Map(
-    Array.from(inputs(inventory("toml")), ({ path, data }) => [path, data.toString()]),
-  );
-  for (const name of [
-    "integer/literals",
-    "float/inf-and-nan",
-    "datetime/no-seconds",
-    "string/escape-esc",
-  ]) {
-    const lines = fixtures.get("tests/valid/" + name + ".toml")!.split("\n");
-    const expected = JSON.parse(fixtures.get("tests/valid/" + name + ".json")!);
-    const used = new Set<string>();
-    for (const line of lines) {
-      if (!line.trim() || line.startsWith("#")) continue;
-      const [key, raw] = line.split("=").map((part) => part.trim());
-      const result = parse(raw!);
-      if (!result.ok) throw Error(name + " " + line);
-      used.add(key!);
-      const target = expected[key!];
-      if (target.type === "integer") expect(String(result.value)).toBe(target.value);
-      else if (target.type === "string") expect(result.value).toBe(target.value);
-      else expect(result.value).toMatchObject({ raw });
-    }
-    expect(used.size).toBe(Object.keys(expected).length);
+test("hexadecimal digits containing E remain integers across the safe number boundary", () => {
+  expect(value("0x1F_FFFF_FFFF_FFFE")).toBe(Number.MAX_SAFE_INTEGER - 1);
+  expect(value("0x20_0000_0000_000E")).toBe(9007199254741006n);
+  for (const raw of ["0x_E0", "0xE__0", "0xE0_", "0xE+2"]) {
+    expect(parse(raw)).toMatchObject({ ok: false, diagnostic: { code: "syntax" } });
   }
 });

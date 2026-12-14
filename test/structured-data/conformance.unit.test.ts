@@ -3,19 +3,15 @@ import { checkExamples, checkLexemes } from "./conformance/examples";
 import { checkJson, checkJsonc } from "./conformance/json";
 import { checkToml } from "./conformance/toml";
 
-test("TOML 1.1 fixtures preserve typed values, spellings and failure boundaries", () => {
-  checkToml();
-});
+test("TOML export settings retain typed values and table boundaries", checkToml);
 
-test("JSONTestSuite outcomes account for policy differences and bounded scans", () => {
-  checkJson();
-});
+test(
+  "JSON preserves scalar types and distinguishes decoding, syntax and depth failures",
+  checkJson,
+);
 
 test("JSONC comments and trailing commas preserve token boundaries", checkJsonc);
 
 test("configuration examples preserve types, ordered cases and per-file origins", checkExamples);
 
-test(
-  "source tokens, precision and decoded positions survive normalization in fixture comparisons",
-  checkLexemes,
-);
+test("numeric and temporal tokens preserve spelling and source positions", checkLexemes);

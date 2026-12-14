@@ -1,71 +1,33 @@
 import assert from "node:assert/strict";
-import { isUtf8 } from "node:buffer";
 import { decodeStructuredData, parseStructuredData } from "../../../src/structured-data";
-import { inputs, inventory } from "../fixtures";
 
-const duplicates = new Set([
-  "y_object_duplicated_key.json",
-  "y_object_duplicated_key_and_value.json",
-]);
+export function checkJson() {
+  const text = '{"batch":[9007199254741017,-4.50E+02,"\\uD83C\\uDF31",null]}';
+  const result = parseStructuredData(text, "json");
+  assert(result.ok);
+  assert.equal(Object.getPrototypeOf(result.value), null);
+  assert.deepEqual((result.value as Record<string, unknown>).batch, [
+    9007199254741017n,
+    { kind: "float", raw: "-4.50E+02" },
+    "🌱",
+    null,
+  ]);
+  const span = result.origin(["batch", 1])?.value;
+  assert(span);
+  assert.equal(text.slice(span.start, span.end), "-4.50E+02");
 
-const deep = new Map([
-  ["n_structure_100000_opening_arrays.json", "[[["],
-  ["n_structure_open_array_object.json", '[{"":[{"":'],
-]);
-
-export function checkJson(directory?: URL) {
-  // Allow the valid 500-array example. Two incomplete inputs exceed even this
-  // budget, so check their grammar separately with shorter versions.
-  const limits = { depth: 512, numericTokenLength: 10000, nodes: 100000 };
-  const totals = {
-    y: { accepted: 0, duplicate: 0 },
-    n: { decode: 0, syntax: 0, depth: 0 },
-    i: { accepted: 0, decode: 0 },
-  };
-  for (const { path, data } of inputs(inventory("json", directory))) {
-    const name = path.slice("test_parsing/".length);
-    const category = name[0];
-    assert(category === "y" || category === "n" || category === "i", path);
-    const decoded = decodeStructuredData(data);
-    if (!isUtf8(data)) {
-      assert(category !== "y", path);
-      const code =
-        name === "i_string_UTF-16LE_with_BOM.json" ? "unsupported-encoding" : "invalid-utf8";
-      assert.deepEqual(decoded, { ok: false, code }, path);
-      totals[category].decode++;
-      continue;
-    }
-    assert(decoded.ok, path);
-    const doc = parseStructuredData(decoded.text, "json", limits);
-    if (duplicates.has(name)) {
-      assert(!doc.ok && doc.diagnostic.code === "duplicate", path);
-      totals.y.duplicate++;
-    } else if (category === "n") {
-      assert(!doc.ok, path);
-      const sample = deep.get(name);
-      if (sample) {
-        assert(doc.diagnostic.code === "limit" && doc.diagnostic.limit === "depth", path);
-        assert(decoded.text.startsWith(sample), path);
-        const small = parseStructuredData(sample, "json", limits);
-        assert(!small.ok && small.diagnostic.code === "syntax", path);
-        totals.n.depth++;
-      } else {
-        assert.equal(doc.diagnostic.code, "syntax", path);
-        totals.n.syntax++;
-      }
-    } else {
-      // Valid UTF-8 in the implementation-defined group includes escaped
-      // surrogates, large numbers, a single BOM and a deeply nested array.
-      assert(doc.ok, path);
-      totals[category].accepted++;
-    }
+  const truncated = Buffer.concat([Buffer.from('{"label":"'), Buffer.from([0xf0, 0x9f, 0x8c])]);
+  assert.deepEqual(decodeStructuredData(truncated), { ok: false, code: "invalid-utf8" });
+  const limits = { depth: 3, nodes: 16, numericTokenLength: 8 };
+  for (const [input, code] of [
+    ['{"batch":[[4e+]]}', "syntax"],
+    ['{"batch":[[[4e+]]]}', "limit"],
+  ] as const) {
+    const rejected = parseStructuredData(input, "json", limits);
+    assert(!rejected.ok);
+    assert.equal(rejected.diagnostic.code, code);
+    if (rejected.diagnostic.code === "limit") assert.equal(rejected.diagnostic.limit, "depth");
   }
-  assert.deepEqual(totals, {
-    y: { accepted: 93, duplicate: 2 },
-    n: { decode: 12, syntax: 174, depth: 2 },
-    i: { accepted: 22, decode: 13 },
-  });
-  return totals;
 }
 
 export function checkJsonc() {

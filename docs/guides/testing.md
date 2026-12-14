@@ -177,9 +177,19 @@ DOCX validation uses owned OS temporary storage for generated inputs, builds, pa
 
 Video frames regular unit/application tests use controlled fixtures and injected tool behavior. Real-video, installed FFmpeg/FFprobe export checks and bounded synthetic workload measurements are explicit manual smoke checks, outside those suites and CI. Run them under the relevant implementation plan's budgets. Keep private inputs, outputs, captures and identifying details out of public records; record only the processing operation and passed/failed/not-tested outcome. Public synthetic evidence can describe reproducible cases and measured results.
 
+### Structured data compatibility checks
+
+The [parser tests](../../test/structured-data/) use inline examples and small limits. Run the focused suite with Bun and bundle the [shared checks](../../test/structured-data/run-conformance.ts) once. Repeat the final command with each [supported Node.js version](#platform-requirements-and-verification-coverage), then remove the temporary bundle.
+
+```bash
+bun test --preload ./test/helpers/unit-boundary-preload.ts ./test/structured-data/
+bun build --target=node --format=esm test/structured-data/run-conformance.ts --outfile examples/playground/.tmp-smoke/parser-checks.mjs
+node examples/playground/.tmp-smoke/parser-checks.mjs
+```
+
 ### Structured data resource checks
 
-The regular suite runs [pinned conformance cases](../../test/structured-data/fixtures/README.md#run-the-compatibility-checks) and small injected limits. Run the [resource spike](../../scripts/spikes/structured-data-limits.mjs) separately for full-size boundaries, deep nesting, fresh-process timings and peak memory. From the repository root, use the Node.js version under test with Bun and Git on `PATH`.
+Run the [resource spike](../../scripts/spikes/structured-data-limits.mjs) separately for full-size boundaries, deep nesting, fresh-process timings and peak memory. From the repository root, use the Node.js version under test with Bun and Git on `PATH`.
 
 ```bash
 node scripts/spikes/structured-data-limits.mjs

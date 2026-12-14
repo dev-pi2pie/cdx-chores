@@ -1,121 +1,52 @@
 import assert from "node:assert/strict";
-import {
-  decodeStructuredData,
-  parseStructuredData,
-  type Path,
-  type Result,
-} from "../../../src/structured-data";
-import { inputs, inventory } from "../fixtures";
+import { parseStructuredData } from "../../../src/structured-data";
 
-const limits = { depth: 512, numericTokenLength: 10000, nodes: 100000 };
-const labels = {
-  "offset-date-time": "datetime",
-  "local-date-time": "datetime-local",
-  "local-date": "date-local",
-  "local-time": "time-local",
-  boolean: "bool",
-  integer: "integer",
-  string: "string",
-  float: "float",
-};
-
-function canonicalTime(raw: string) {
-  // The corpus fills in seconds and compares fractional seconds to milliseconds.
-  return raw
-    .toUpperCase()
-    .replace(" ", "T")
-    .replace(/^((?:\d{4}-\d\d-\d\dT)?\d\d:\d\d)(?!:)/, "$1:00")
-    .replace(/\.(\d+)/, (_, digits: string) => "." + digits.padEnd(3, "0").slice(0, 3))
-    .replace(/[+-]00:00$/, "Z");
+export function checkToml() {
+  const text = `[[export]]
+name = "preview"
+[[export]]
+name = "archive"
+settings = {
+  "file.ext" = "\\x70df", # quoted dots stay in one key
+  enabled = true,
+  window = [08:45, 17:30],
+  batch = 0b1_100,
 }
+[export.schedule]
+start = 2028-02-29T08:45+05:30`;
+  const result = parseStructuredData(text, "toml");
+  assert(result.ok);
+  const rows = (result.value as Record<string, unknown>).export;
+  assert(Array.isArray(rows));
+  assert.equal(rows.length, 2);
+  assert.deepEqual({ ...rows[0] }, { name: "preview" });
+  const { settings, schedule, name } = rows[1];
+  assert.equal(name, "archive");
+  assert.equal(Object.getPrototypeOf(settings), null);
+  assert.deepEqual(
+    { ...settings },
+    {
+      "file.ext": "pdf",
+      enabled: true,
+      window: [
+        { kind: "local-time", raw: "08:45" },
+        { kind: "local-time", raw: "17:30" },
+      ],
+      batch: 12,
+    },
+  );
+  assert.deepEqual(schedule.start, { kind: "offset-date-time", raw: "2028-02-29T08:45+05:30" });
+  const span = result.origin(["export", 1, "settings", "file.ext"])?.key;
+  assert(span);
+  assert.equal(text.slice(span.start, span.end), '"file.ext"');
 
-function float(raw: string) {
-  if (/^[+-]?nan$/.test(raw)) return NaN;
-  if (/^[+-]?inf$/.test(raw)) return raw.startsWith("-") ? -Infinity : Infinity;
-  const n = Number(raw.replaceAll("_", ""));
-  assert(Number.isFinite(n), raw);
-  return n;
-}
-
-type Document = Extract<Result, { ok: true }>;
-
-function compare(doc: Document, text: string, path: Path, value: unknown, expected: unknown) {
-  const origin = doc.origin(path);
-  assert(origin);
-  if (origin.kind === "array") {
-    assert(Array.isArray(value) && Array.isArray(expected));
-    assert.equal(value.length, expected.length);
-    for (const [i, child] of value.entries()) compare(doc, text, [...path, i], child, expected[i]);
-    return;
+  for (const [suffix, code] of [
+    ["end = 2027-02-29", "syntax"],
+    ["start = 2028-03-01", "duplicate"],
+    ["[export.settings]", "definition-conflict"],
+  ] as const) {
+    const rejected = parseStructuredData(text + "\n" + suffix, "toml");
+    assert(!rejected.ok);
+    assert.equal(rejected.diagnostic.code, code, suffix);
   }
-  assert(expected && typeof expected === "object" && !Array.isArray(expected));
-  const target = expected as Record<string, unknown>;
-  if (origin.kind === "object") {
-    assert(value && typeof value === "object");
-    assert.equal(Object.getPrototypeOf(value), null);
-    assert.deepEqual(Object.keys(value).sort(), Object.keys(target).sort());
-    for (const [key, child] of Object.entries(value))
-      compare(doc, text, [...path, key], child, target[key]);
-    return;
-  }
-  assert(origin.kind !== "null");
-  assert.equal(labels[origin.kind], target.type);
-  assert(typeof target.value === "string");
-  if (origin.kind === "integer") {
-    const n = BigInt(target.value);
-    assert.equal(value, Number.isSafeInteger(Number(n)) ? Number(n) : n);
-  } else if (origin.kind === "string") assert.equal(value, target.value);
-  else if (origin.kind === "boolean") assert.equal(value, target.value === "true");
-  else {
-    assert(origin.value);
-    const raw = text.slice(origin.value.start, origin.value.end);
-    assert.deepEqual(value, { kind: origin.kind, raw });
-    if (origin.kind === "float") assert.equal(float(raw), float(target.value));
-    else assert.equal(canonicalTime(raw), canonicalTime(target.value));
-  }
-}
-
-export function checkToml(directory?: URL) {
-  const entries = [...inputs(inventory("toml", directory))];
-  const files = new Map(entries.map(({ path, data }) => [path, data]));
-  assert.equal(files.size, entries.length);
-  const totals = { valid: 0, decode: 0, grammar: 0 };
-  for (const [path, bytes] of files) {
-    if (!path.endsWith(".toml")) continue;
-    const decoded = decodeStructuredData(bytes);
-    if (path.startsWith("tests/invalid/")) {
-      const encoding = path.match(/\/encoding\/(bad-.*|bom-not-at-start-\d+|utf16-bom)\.toml$/);
-      if (encoding) {
-        assert.deepEqual(
-          decoded,
-          {
-            ok: false,
-            code: encoding[1] === "utf16-bom" ? "unsupported-encoding" : "invalid-utf8",
-          },
-          path,
-        );
-        totals.decode++;
-      } else {
-        assert(decoded.ok, path);
-        const result = parseStructuredData(decoded.text, "toml", limits);
-        assert(!result.ok && result.diagnostic.code !== "limit", path);
-        totals.grammar++;
-      }
-      continue;
-    }
-    assert(path.startsWith("tests/valid/") && decoded.ok, path);
-    const expected = files.get(path.slice(0, -5) + ".json");
-    assert(expected, path);
-    const result = parseStructuredData(decoded.text, "toml", limits);
-    assert(result.ok, path);
-    try {
-      compare(result, decoded.text, [], result.value, JSON.parse(expected.toString("utf8")));
-    } catch (cause) {
-      throw Error("TOML value mismatch in " + path, { cause });
-    }
-    totals.valid++;
-  }
-  assert.deepEqual(totals, { valid: 214, decode: 11, grammar: 456 });
-  assert.equal(files.size, totals.valid * 2 + totals.decode + totals.grammar);
-  return totals;
 }

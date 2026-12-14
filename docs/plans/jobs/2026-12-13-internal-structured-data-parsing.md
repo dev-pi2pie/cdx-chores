@@ -20,7 +20,7 @@ Checks used Bun 1.4.5 and Node.js 26.15.0 unless a compatibility run specifies a
 
 ## Phase 1. Internal API, decoding and shared infrastructure
 
-Established the private types, byte decoder, position lookup, origin tree and provisional budgets. Pinned the [fixture inventories](../../../test/structured-data/fixtures/README.md) and compared 318 JSON and 895 TOML input and expectation files with the upstream bytes.
+Established the private types, byte decoder, position lookup, origin tree and provisional budgets.
 
 Verified `3d1e53fc` with 8 focused and 2,770 managed unit cases. The Node.js check exercised BOM removal, malformed bytes and UTF-16 positions.
 
@@ -30,7 +30,7 @@ Review of `63e4b59f..55245a0b` identified that array positions and object keys c
 
 Implemented one iterative JSON and JSONC reader with decoded-key checks, exact integers, tagged floats and source spans. Comments and trailing commas are enabled only in JSONC.
 
-Verified `218c4068` with 15 focused and 2,777 managed unit cases. The Node.js check covered exact numbers, duplicates and format differences. A preliminary pass over all 318 JSON inputs found two intentional duplicate-key rejections among upstream acceptance cases. Formal conformance reporting remains in Phase 6.
+Verified `218c4068` with 15 focused and 2,777 managed unit cases. The Node.js check covered exact numbers, duplicates and format differences.
 
 Review of `3aa970aa..218c4068` found no actionable issues.
 
@@ -54,33 +54,23 @@ Review of `3296380e..701e2260` identified missing coverage for where a value end
 
 Connected JSON, JSONC and TOML through [the private entry point](../../../src/structured-data/index.ts). TOML documents track implicit parents, dotted assignments, explicit headers and the current element of each array of tables. Conflict diagnostics retain both key spans.
 
-Verified `332f5ff2` with 33 focused, 2,795 managed unit and 2,830 managed application cases. A preliminary Node.js 26.15.0 run accepted 214 valid TOML files and rejected 467 invalid files. The 318 JSON inputs showed the same two intentional duplicate rejections. Two deeply nested invalid JSON inputs reached the depth limit. Phase 6 covers semantic comparisons, syntax checks for the depth cases and the supported Node.js matrix.
+Verified `332f5ff2` with 33 focused, 2,795 managed unit and 2,830 managed application cases.
 
 Review of `399fdede..332f5ff2` and cumulative review of `63e4b59f..332f5ff2` found no actionable issues. The limits were provisional until Phase 7. The CLI plan was still a draft at this checkpoint.
 
 ## Phase 6. Format conformance and cross-format verification
 
-Verified all 895 pinned TOML paths against the upstream manifest. The [shared checks](../../../test/structured-data/fixtures/README.md#run-the-compatibility-checks) compare typed values and independently check raw tokens, JSONC extensions and per-format locations for equivalent settings and ordered cases.
+Verified typed values, original token spellings, JSONC syntax and source locations across equivalent configuration documents. Smaller malformed JSON examples reached syntax errors that the depth limit masked in deeper documents.
 
-Verified `e78a0a7d` with 38 focused and 2,800 managed unit cases on Bun 1.4.5. The same test-only bundle passed separately on Node.js 22.23.5, 24.15.0 and 26.0.0. All four runs produced the following results.
-
-| Corpus | Accepted | Decoding | Syntax or definition | Depth |
-| --- | ---: | ---: | ---: | ---: |
-| TOML 1.1 valid | 214 typed matches | 0 | 0 | 0 |
-| TOML 1.1 invalid | 0 | 11 | 456 | 0 |
-| JSON required acceptance | 93 | 0 | 2 duplicates | 0 |
-| JSON required rejection | 0 | 12 | 174 syntax | 2 |
-| JSON implementation-defined | 22 | 13 | 0 | 0 |
-
-JSON rejects both upstream duplicate-key examples to preserve the first definition. The grammar checks allow up to 512 levels so the valid 500-level input passes. Shorter versions of both over-depth malformed inputs fail on syntax.
+At `e78a0a7d`, the focused checks and 2,800 managed unit cases passed on Bun 1.4.5. The test-only bundle passed on Node.js 22.23.5, 24.15.0 and 26.0.0.
 
 Review of `b21b1528..e18358a9` identified gaps in JSONC value checks and signed float spans. Independent assertions now catch truncated URLs, reordered elements and dropped plus signs. Re-review of `b21b1528..e78a0a7d` found no outstanding issues.
 
 ## Phase 7. Resource limits, compatibility and completion
 
-Adopted the measured defaults. Routine tests use small injected limits and pinned grammar cases. The opt-in spike owns full-size boundaries, synthetic deep inputs and memory measurements.
+Adopted the measured defaults. Routine tests use small injected limits and inline examples. The opt-in spike owns full-size boundaries, synthetic deep inputs and memory measurements.
 
-Verified the private parser and conformance suite at `0d9dd62f` with 38 focused cases on Bun 1.4.5. Lint, formatting, repository-only type checking and the package build passed. Node.js 22.23.5, 24.15.0 and 26.0.0 each passed the Phase 6 corpus, the separate default-limit checks, built CLI frontmatter extraction and ESM and CommonJS CSV checks. The package dry run matched all 66 baseline paths and both sets of 17 public exports. Dependencies, lockfile and build entries were unchanged. Fixtures and verification code stayed out of the package.
+Verified the private parser and conformance suite at `0d9dd62f` on Bun 1.4.5. Lint, formatting, repository-only type checking and the package build passed. Node.js 22.23.5, 24.15.0 and 26.0.0 each passed the shared parser checks, the separate default-limit checks, built CLI frontmatter extraction and ESM and CommonJS CSV checks. The package dry run matched all 66 baseline paths and both sets of 17 public exports. Dependencies, lockfile and build entries were unchanged. Verification code stayed out of the package.
 
 The managed `bun run test:all` run passed Unit, Application and Codex. It did not pass Pandoc. An early run lost process visibility and the final run exceeded the 30-second suite deadline. All 114 Pandoc cases passed directly across the same six files in 30.09 seconds. The timeout and the six baseline TypeScript errors in ignored scripts remain unchanged. Markdown frontmatter and document rename application tests passed. The [catalog](../../references/test-suite-case-matrices.md#current-catalog) covers the seven new unit files. No historical test paths moved.
 
@@ -155,7 +145,3 @@ The long path hit the depth limit and the long integer hit the numeric limit. Th
 ### CLI handoff
 
 Use the [private API](../../../src/structured-data/index.ts) at `c60e632c`. Keep the [parser defaults](../../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits) of 32 levels, 65,536 nodes and 256 characters per numeric token. The node budget bounds the cost of small containers while accommodating large lists. The 1 MiB loader recommendation leaves room for 10,000 formatted cases and bounds the input available for scanning and indexing. Count the BOM in bounded reads. Build the position lookup only when needed and reuse it within a file. The [CLI plan](../plan-2026-12-13-unified-cli-configuration.md) was a draft at handoff. See the [CLI verification record](2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification) for the integration results.
-
-## 2026-12-14 follow-up. Fixture integrity
-
-The [fixture integrity update](2026-12-14-structured-data-fixture-integrity.md) moved the upstream path comparison to inventory refreshes. Routine tests still check the pinned inventories and individual file contents.

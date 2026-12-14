@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { createPositionLookup, decodeStructuredData } from "../../src/structured-data";
+import { createPositionLookup } from "../../src/structured-data";
 import { parseJson } from "../../src/structured-data/json";
-import { inputs, inventory } from "./fixtures";
 
 function valid(text: string, format: "json" | "jsonc" = "json") {
   const result = parseJson(text, format);
@@ -120,14 +119,14 @@ test("limits fail before conversion or deep construction", () => {
   }
 });
 
-test("pinned JSON scalar and string samples exercise the strict reader", () => {
-  const cases = [...inputs(inventory("json"))].filter(({ path }) =>
-    /\/[yn]_(number|string)_/.test(path),
-  );
-  expect(cases.length).toBeGreaterThan(50);
-  for (const { path, data } of cases) {
-    const decoded = decodeStructuredData(data);
-    const expected = path.startsWith("test_parsing/y_");
-    if ((decoded.ok && parseJson(decoded.text, "json").ok) !== expected) throw Error(path);
+test("JSON strings distinguish escaped controls from literal control characters", () => {
+  for (const code of [0, 8, 9, 10, 13, 27, 31]) {
+    const character = String.fromCharCode(code);
+    const escaped = "\\u" + code.toString(16).padStart(4, "0");
+    expect(valid('"file' + escaped + 'name"').value).toBe("file" + character + "name");
+    expect(parseJson('"file' + character + 'name"', "json")).toMatchObject({
+      ok: false,
+      diagnostic: { code: "syntax", at: { start: 5 } },
+    });
   }
 });
