@@ -155,3 +155,7 @@ The long path hit the depth limit and the long integer hit the numeric limit. Th
 ### CLI handoff
 
 Use the [private API](../../../src/structured-data/index.ts) at `c60e632c`. Keep the [parser defaults](../../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits) of 32 levels, 65,536 nodes and 256 characters per numeric token. The node budget bounds the cost of small containers while accommodating large lists. The 1 MiB loader recommendation leaves room for 10,000 formatted cases and bounds the input available for scanning and indexing. Count the BOM in bounded reads. Build the position lookup only when needed and reuse it within a file. The [CLI plan](../plan-2026-12-13-unified-cli-configuration.md) was a draft at handoff. See the [CLI verification record](2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification) for the integration results.
+
+## 2026-12-14 follow-up. Fixture integrity
+
+The [fixture integrity update](2026-12-14-structured-data-fixture-integrity.md) moved the upstream path comparison to inventory refreshes. Routine tests still check the pinned inventories and individual file contents.

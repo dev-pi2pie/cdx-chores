@@ -5,11 +5,8 @@ import {
   type Path,
   type Result,
 } from "../../../src/structured-data";
-import { inputs, inventory, sha256 } from "../fixtures";
+import { inputs, inventory } from "../fixtures";
 
-// SHA-256 of the pinned upstream manifest with "tests/" prefixed, sorted
-// lexically and joined by LF. Independent of the inventory's row encoding.
-const manifest = "19d396c98fb4effe991fd23f8ee4e0e27e59b737fc93abd8e9ecf0c0499cfcee";
 const limits = { depth: 512, numericTokenLength: 10000, nodes: 100000 };
 const labels = {
   "offset-date-time": "datetime",
@@ -82,7 +79,6 @@ export function checkToml(directory?: URL) {
   const entries = [...inputs(inventory("toml", directory))];
   const files = new Map(entries.map(({ path, data }) => [path, data]));
   assert.equal(files.size, entries.length);
-  assert.equal(sha256(Buffer.from([...files.keys()].sort().join("\n"))), manifest);
   const totals = { valid: 0, decode: 0, grammar: 0 };
   for (const [path, bytes] of files) {
     if (!path.endsWith(".toml")) continue;

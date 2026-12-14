@@ -3,7 +3,7 @@ import { checkExamples, checkLexemes } from "./conformance/examples";
 import { checkJson, checkJsonc } from "./conformance/json";
 import { checkToml } from "./conformance/toml";
 
-test("TOML 1.1 manifest, typed values, spellings and failure boundaries", () => {
+test("TOML 1.1 fixtures preserve typed values, spellings and failure boundaries", () => {
   checkToml();
 });
 

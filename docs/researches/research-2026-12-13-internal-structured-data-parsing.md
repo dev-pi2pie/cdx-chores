@@ -168,6 +168,8 @@ A file failure never triggers fallback to a lower-priority candidate. Doctor can
 
 ### Structured parsing
 
+Follow the [fixture refresh procedure](../../test/structured-data/fixtures/README.md#refresh-an-inventory) to compare upstream paths and bytes before updating the [inventory checksums](../plans/jobs/2026-12-14-structured-data-fixture-integrity.md).
+
 - **TOML conformance.** The pinned TOML 1.1.0 manifest lists 214 valid documents with typed JSON expectations and 467 invalid documents.[^manifest] Accept every valid document. Reject malformed UTF-8 in the decoder and invalid TOML in the parser. Run these checks with enough capacity to prevent resource limits from masking errors.
 - **Fixture comparisons.** Compare types and semantic values with the fixture expectations. Normalize only in the test harness. For example, `+inf` and `-nan` match the expected `inf` and `nan`.[^special] Separately assert that `raw` matches each original token exactly, including its sign.
 - **JSON and JSONC.** Compare JSONTestSuite expectations with actual outcomes.[^suite] Distinguish decoding, grammar, duplicate and limit failures. A depth limit can stop scanning before a grammar error becomes observable. Use a smaller malformed case to verify that error separately. Test JSONC comments, trailing commas, missing values and unterminated comments.
