@@ -98,6 +98,10 @@ Automated tests and CI must never send prompts to a live model provider, use per
 
 Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Set `USERPROFILE` to the fixture home as well when launching the CLI so Windows configuration discovery stays isolated. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
 
+For data and Markdown PDF command tests that send prompts, use [`runCodexCli`](../../test/helpers/codex-fixture-environment.ts). It disables Bun's automatic environment file loading and checks each SDK launch against the [synthetic executable](../../test/helpers/fixtures/codex-fixture.mjs). Data fixtures can request a copy of the required Excel or SQLite extension. The [environment parity probe](../../test/codex-info/environment-parity.app.test.ts) deliberately varies `CODEX_HOME` while keeping the user home isolated.
+
+The [SDK probes](../../test/codex-benchmark/fixtures/loopback.ts) check the temporary directories, environment allowlist and provider configuration. Before starting Codex, each probe sends a prompt-free `HEAD` request to the loopback address and checks the fixture ID. A closed or reused port fails the check.
+
 If a required environment, executable or local provider is missing, fail the test before sending a prompt. Never fall back to the caller's environment, personal configuration or a live provider.
 
 ## Progress, results, and cancellation

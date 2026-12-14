@@ -58,7 +58,7 @@ The [configuration scenarios](../researches/research-2026-12-13-unified-cli-conf
 
 ### Codex Benchmark
 
-[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation before spawning. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
+[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation, both servers used by the concurrent driver and the loopback provider configuration before dispatch. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
 
 Application tests cover [rejection before launch](../../test/codex-benchmark/benchmark-validation.app.test.ts), [multi-model trial rotation](../../test/codex-benchmark/benchmark-runner.app.test.ts) and [synthetic SDK failures, cancellation and worker cleanup](../../test/codex-benchmark/sdk-retention.app.test.ts). Unit tests cover tier rejection and malformed replies.
 
@@ -126,6 +126,7 @@ The shared helper files have the following responsibilities:
 | `test/helpers/ansi.ts`                      | feature-neutral ANSI stripping reused across feature owners                                                                  |
 | `test/helpers/cli-action-test-utils.ts`     | action-test stream capture, CLI error assertions, no-output checks, and scoped cleanup                                       |
 | `test/helpers/cli-test-utils.ts`            | Bun source-CLI process launch, repository paths, owned temporary fixture lifecycle, designated exports, and captured streams |
+| [`test/helpers/codex-fixture-environment.ts`](../../test/helpers/codex-fixture-environment.ts) | isolated command launches and synthetic SDK and discovery responses |
 | `test/helpers/native-prerequisites.ts`      | lazy, cached native prerequisites with explicit failure and bounded probe ownership                                          |
 | `test/helpers/native-prerequisite-probe.ts` | child probe for installed DuckDB and existing Excel/SQLite extension caches; no installation                                 |
 | `test/helpers/unit-boundary-preload.ts`     | verification instrumentation rejecting process, native, and fetch dependencies, including caught attempts                    |
