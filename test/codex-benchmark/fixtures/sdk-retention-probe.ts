@@ -1,3 +1,4 @@
+import { requireLoopbackProvider } from "./loopback";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { globSync } from "node:fs";
@@ -8,8 +9,7 @@ import { draftDataQueryWithCodex } from "../../../src/cli/data-query/runner";
 
 const [scenario, fixturePrompt, fixtureAnswer] = process.argv.slice(2);
 const cwd = process.cwd();
-const home = process.env.CODEX_HOME;
-assert(home);
+const home = requireLoopbackProvider(cwd, process.env);
 
 assert(scenario === "one-shot" || scenario === "reuse");
 assert(fixturePrompt && fixtureAnswer);

@@ -130,6 +130,7 @@ export async function withRunnerFixture<T>(
         cwd: root,
         env: {
           PATH: process.env.PATH,
+          FIXTURE_CODEX_DRIVERS: import.meta.dir,
           HOME: root,
           USERPROFILE: root,
           CODEX_HOME: home,
@@ -153,6 +154,7 @@ type CliBenchmarkOptions = Pick<BenchmarkOptions, "cwd" | "env"> & { runs?: numb
 
 const fixtureKeys = new Set([
   "PATH",
+  "FIXTURE_CODEX_DRIVERS",
   "HOME",
   "USERPROFILE",
   "CODEX_HOME",
@@ -169,6 +171,7 @@ function fixtureEnvironment({ cwd, env: supplied }: CliBenchmarkOptions): NodeJS
   const home = join(cwd, "codex-home");
   const executable = join(cwd, "codex-fixture.mjs");
   if (
+    env.FIXTURE_CODEX_DRIVERS !== import.meta.dir ||
     env.HOME !== cwd ||
     env.USERPROFILE !== cwd ||
     env.CODEX_HOME !== home ||

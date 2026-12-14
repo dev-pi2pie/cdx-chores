@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { withCodexReadOnlyThread } from "../../../src/adapters/codex/shared";
 
-const [scenario, executable] = process.argv.slice(2);
-assert(executable);
-assert(process.env.CODEX_HOME);
+import { requireSyntheticServer } from "./synthetic-launch";
+
+const [scenario, selected] = process.argv.slice(2);
+const executable = requireSyntheticServer(process.cwd(), process.env.CODEX_HOME, selected, true);
 const abort = new AbortController();
 const sessionRetention = scenario === "delete-close-error" ? "delete" : "archive";
 try {

@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { lifecycleDiagnostic, withLiveCodexFixture } from "../../codex-info/live-fixture";
 import { REPO_ROOT } from "../../helpers/cli-test-utils";
 
+import { fixtureModel, loopbackConfig, requireLoopbackProvider } from "./loopback";
+
 const codex = join(REPO_ROOT, "node_modules", ".bin", "codex");
-export const fixtureModel = "fixture-speed-model";
+export { fixtureModel };
 export const fixturePrompt = "Reply with fixture-ok.";
 export const fixtureAnswer = "fixture-ok";
 
@@ -133,40 +135,25 @@ export async function captureSpeedRequest(
       }
       const catalogPath = join(home, "model-catalog.json");
       await writeFile(catalogPath, JSON.stringify(catalog));
-      await writeFile(
-        join(home, "config.toml"),
-        [
-          `model = "${fixtureModel}"`,
-          `model_catalog_json = ${JSON.stringify(catalogPath)}`,
-          'model_provider = "fixture"',
-          `service_tier = "${baseline}"`,
-          'web_search = "disabled"',
-          "[model_providers.fixture]",
-          'name = "Loopback fixture"',
-          `base_url = "${provider.url}v1"`,
-          'wire_api = "responses"',
-          "requires_openai_auth = false",
-          "supports_websockets = false",
-          "request_max_retries = 0",
-          "stream_max_retries = 0",
-          "[features]",
-          "plugins = false",
-          "fast_mode = true",
-          "ultrafast_mode = true",
-        ].join("\n"),
-      );
+      await writeFile(join(home, "config.toml"), loopbackConfig(home, baseline, provider.port));
       // Bind every child to this home and provider, including focused runs outside the managed suite.
       const probeEnv = Object.freeze({
         ...env,
         CODEX_HOME: home,
         CDX_CHORES_CODEX_PATH: codex,
         NO_PROXY: "127.0.0.1",
+        FIXTURE_PROVIDER_PORT: String(provider.port),
+        FIXTURE_SERVICE_TIER: baseline,
+        FIXTURE_REPO_ROOT: REPO_ROOT,
       });
       await exercise({
         codex,
         cwd,
         env: probeEnv,
-        start: (options) => start({ ...options, env: probeEnv }),
+        start: (options) => {
+          requireLoopbackProvider(cwd, probeEnv);
+          return start({ ...options, env: probeEnv });
+        },
         close,
       });
     } finally {
