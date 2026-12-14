@@ -1,6 +1,7 @@
 ---
 title: "Internal structured data parsing"
 created-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -16,7 +17,7 @@ Build a private Node.js API that parses strict JSON, JSONC and full TOML 1.1.0. 
 
 ## Implementation order and ownership
 
-The [parser handoff](jobs/2026-12-13-internal-structured-data-parsing.md#cli-handoff) identifies the verified revision, private API and limits for the [unified CLI plan](plan-2026-12-13-unified-cli-configuration.md). That plan remains in draft until its implementation begins.
+The [parser handoff](jobs/2026-12-13-internal-structured-data-parsing.md#cli-handoff) identifies the verified revision, private API and limits for the [unified CLI plan](plan-2026-12-13-unified-cli-configuration.md).
 
 | Responsibility | Structured parsing | Unified CLI configuration |
 | --- | --- | --- |

@@ -1,6 +1,7 @@
 ---
 title: "Internal parsing API for JSON, JSONC and TOML"
 created-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -184,7 +185,7 @@ The [CLI plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-2-fil
 ## Related Plans
 
 - [Internal structured data parsing](../plans/plan-2026-12-13-internal-structured-data-parsing.md) covers the private API, format conformance and resource measurements. The [implementation record](../plans/jobs/2026-12-13-internal-structured-data-parsing.md) tracks verification and reviews.
-- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) will use the parser’s value types and source locations to validate settings and report errors.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) uses the parser’s value types and source locations to validate settings and report errors.
 
 ## References
 

@@ -1,6 +1,7 @@
 ---
 title: "Internal structured data parsing implementation"
 created-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -55,7 +56,7 @@ Connected JSON, JSONC and TOML through [the private entry point](../../../src/st
 
 Verified `332f5ff2` with 33 focused, 2,795 managed unit and 2,830 managed application cases. A preliminary Node.js 26.15.0 run accepted 214 valid TOML files and rejected 467 invalid files. The 318 JSON inputs showed the same two intentional duplicate rejections. Two deeply nested invalid JSON inputs reached the depth limit. Phase 6 covers semantic comparisons, syntax checks for the depth cases and the supported Node.js matrix.
 
-Review of `399fdede..332f5ff2` and cumulative review of `63e4b59f..332f5ff2` found no actionable issues. The limits remain provisional until Phase 7. The CLI plan remains in draft.
+Review of `399fdede..332f5ff2` and cumulative review of `63e4b59f..332f5ff2` found no actionable issues. The limits were provisional until Phase 7. The CLI plan was still a draft at this checkpoint.
 
 ## Phase 6. Format conformance and cross-format verification
 
@@ -153,4 +154,4 @@ The long path hit the depth limit and the long integer hit the numeric limit. Th
 
 ### CLI handoff
 
-Use the [private API](../../../src/structured-data/index.ts) at `c60e632c`. Keep the [parser defaults](../../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits) of 32 levels, 65,536 nodes and 256 characters per numeric token. The node budget bounds the cost of small containers while accommodating large lists. The 1 MiB loader recommendation leaves room for 10,000 formatted cases and bounds the input available for scanning and indexing. Count the BOM in bounded reads. Build the position lookup only when needed and reuse it within a file. The [CLI plan](../plan-2026-12-13-unified-cli-configuration.md) remains in draft.
+Use the [private API](../../../src/structured-data/index.ts) at `c60e632c`. Keep the [parser defaults](../../researches/research-2026-12-13-internal-structured-data-parsing.md#resource-limits) of 32 levels, 65,536 nodes and 256 characters per numeric token. The node budget bounds the cost of small containers while accommodating large lists. The 1 MiB loader recommendation leaves room for 10,000 formatted cases and bounds the input available for scanning and indexing. Count the BOM in bounded reads. Build the position lookup only when needed and reuse it within a file. The [CLI plan](../plan-2026-12-13-unified-cli-configuration.md) was a draft at handoff. See the [CLI verification record](2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification) for the integration results.

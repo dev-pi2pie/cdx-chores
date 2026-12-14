@@ -2,7 +2,7 @@
 title: "Unified CLI configuration implementation"
 created-date: 2026-12-13
 modified-date: 2026-12-14
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -135,3 +135,28 @@ At `d8ae0abd`, 12 packaged Doctor checks without the schema artifact recorded ze
 At `aa8fe9fb`, the [schema checks](../../researches/research-2026-12-13-unified-cli-configuration.md#standalone-schema-verification) compared generated constraints with CLI behavior across 21 JSON and 21 JSONC examples. They covered empty objects, metadata, mixed-case choices, types, bounds, lists, unknown keys and benchmark conflicts.
 
 At `d8ae0abd`, Taplo 0.10.0 passed nine isolated TOML checks using local schemas. Both `--schema` and a relative `#:schema` directive accepted a valid speed and rejected an unsupported one. Directive checks also covered retention, timeout units, benchmark cases, unknown keys and conflicts.
+
+## Phase 8. Documentation and final verification
+
+Root help and the related guides link to the [configuration guide](../../guides/cli-configuration.md). The [test catalog](../../references/test-suite-case-matrices.md#cli-configuration) covers all ten verification scenarios. Review caught a missing Windows profile override in the installed Codex fixture and guide links that could point to the wrong release. Both reviewers cleared Phase 8 (`26f5e2ee..ed94232f`) and the full implementation (`a0bd1341..ed94232f`) after fixes.
+
+### Regression checks
+
+At `6ae235a1`, 2,842 unit, 2,880 application and 20 isolated Codex cases passed. Model requests stayed on loopback. The managed Pandoc suite exceeded its 30-second limit twice. At `6ddedf52`, all 114 cases from the same six files passed directly in 32.03 seconds.
+
+At `ed94232f`, lint, formatting, 37 focused cases and type checking of 1,552 tracked TypeScript files passed. Seven manual builds verified guide URLs, including trimming padded tags and falling back to `v<version>` for whitespace-only input. The unrestricted type check reported five existing errors outside tracked sources. The package included the CLI, both module formats and the schema. Dependencies and the lockfile were unchanged.
+
+### Packaged CLI
+
+On macOS and Linux, Node.js 22.24.0, 24.24.0 and 26.15.0 passed all three file formats, automatic selection, explicit files, bypass, overrides, Doctor text and JSON, and error recovery at `ed94232f`. On macOS, recorded helper arguments and simulated benchmark trials agreed with Doctor. Four Interactive flows passed on macOS. Linux passed 21 filesystem checks on Node.js 26.15.0. Windows and WSL path checks used simulated inputs.
+
+### Size and startup
+
+The ESM CLI grew from 1,224,415 to 1,284,500 bytes (+4.91%). The [startup spike](../../../scripts/spikes/cli-configuration-limits.mjs) ran four alternating pairs of fresh Node.js 26.15.0 processes on macOS at `ed94232f`. Both modes kept the same 31-byte project JSON file in place. Times include the complete `doctor config --json` report.
+
+| File selection | Median elapsed | Highest peak RSS |
+| --- | ---: | ---: |
+| Automatic | 174.24 ms | 116,368 KiB |
+| `--no-config` | 172.62 ms | 116,192 KiB |
+
+These measurements describe this run. All six file-size and byte-order mark checks passed.

@@ -2,7 +2,7 @@
 title: "Unified CLI configuration and Doctor diagnostics"
 created-date: 2026-12-13
 modified-date: 2026-12-14
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -10,7 +10,7 @@ agent: codex
 
 Let users start `cdx-chores` with their usual Interactive preferences, override individual settings for a project and inspect where each value came from. Keep helper preferences independent of benchmark comparisons.
 
-This design extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [editor support](#configuration-schema-and-editor-support), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Startup, Doctor, helpers and benchmarks share the [configuration snapshot](../../src/cli/configuration/resolution.ts). Final verification remains in the [implementation plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification).
+This design extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [editor support](#configuration-schema-and-editor-support), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Startup, Doctor, helpers and benchmarks share the [configuration snapshot](../../src/cli/configuration/resolution.ts). See the [configuration guide](../guides/cli-configuration.md) for setup and recovery.
 
 ## Current Behavior
 
@@ -238,7 +238,7 @@ Preserve the tier ID returned by the catalog. If the model does not advertise a 
 
 ### Codex timeout units
 
-The [original timeout research](research-2026-07-05-codex-timeout-configuration.md#shared-base-timeout-contract) required an explicit unit. The [implementation plan](../plans/plan-2026-08-21-codex-request-timeout-contract.md#unit-ambiguity) explains why a bare number could be ambiguous for users accustomed to the legacy millisecond flags. Its [duration grammar](../plans/plan-2026-08-21-codex-request-timeout-contract.md#duration-grammar) also rejected uppercase units. This proposal relaxes only capitalization. Every duration still names its unit unambiguously.
+The [original timeout research](research-2026-07-05-codex-timeout-configuration.md#shared-base-timeout-contract) required an explicit unit. The [implementation plan](../plans/plan-2026-08-21-codex-request-timeout-contract.md#unit-ambiguity) explains why a bare number could be ambiguous for users accustomed to the legacy millisecond flags. Its [duration grammar](../plans/plan-2026-08-21-codex-request-timeout-contract.md#duration-grammar) also rejected uppercase units. The CLI now accepts either case for duration units and still requires an explicit unit.
 
 Accept one positive integer immediately followed by one of the following units. Both `m` and `M` mean minutes. Hours are unsupported.
 
@@ -705,7 +705,7 @@ Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog
 
 ## Related Plans
 
-- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers [shared helper defaults](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-73-shared-codex-helper-defaults) and [schema generation](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-74-configuration-schema-generation-and-editor-support) before final verification. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers [shared helper defaults](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-73-shared-codex-helper-defaults) and [schema generation](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-74-configuration-schema-generation-and-editor-support). The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification) includes final verification and review results.
 
 These completed plans describe the existing command contracts.
 

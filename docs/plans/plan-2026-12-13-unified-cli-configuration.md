@@ -2,7 +2,7 @@
 title: "Unified CLI configuration and Doctor inspection"
 created-date: 2026-12-13
 modified-date: 2026-12-14
-status: active
+status: completed
 agent: codex
 ---
 
@@ -32,7 +32,7 @@ The [structured parsing plan](plan-2026-12-13-internal-structured-data-parsing.m
 
 ## Unified job record
 
-The [implementation record](jobs/2026-12-13-unified-cli-configuration.md) tracks each phase, including the parser handoff, verification and reviews.
+The [implementation record](jobs/2026-12-13-unified-cli-configuration.md) covers the parser handoff, phase reviews and [final verification](jobs/2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification).
 
 For each phase, record the changes and decisions, tested revision, checks and results, exact reviewed `base..tip` range, findings and remaining limits. Use eight-character commit IDs. Verify and review each phase before checking it off. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later evidence updates from the revision tested.
 
@@ -154,8 +154,8 @@ Use [existing project tooling](../guides/testing.md#verification-tools) to check
 
 ## Phase 8. Documentation and final verification
 
-- [ ] Publish a unified configuration guide with examples for discovery, overrides, [editor setup](../researches/research-2026-12-13-unified-cli-configuration.md#editor-associations), inspection and recovery. Connect it to CLI help, Doctor usage, [environment controls](../guides/environment-variables.md), [terminal color](../guides/cli-output-and-color.md), execution, timeout and benchmark guides. Show how to inspect unfamiliar projects, force `keep` or bypass files.
-- [ ] Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) with the research scenarios. Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and the [managed regression suites](../guides/testing.md#choose-a-suite). For installed Codex checks, isolate temporary sessions and route model requests to the [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts).
-- [ ] Rebuild with `bun run build`. On the available host, exercise `node dist/esm/bin.mjs` on each [supported Node.js line](../guides/testing.md#platform-requirements-and-verification-coverage) with isolated files in all three formats, both Doctor outputs and small synthetic workloads. Keep simulated path cases outside this compatibility check. Record the host OS, exact Node.js versions and native results separately from simulated coverage. Confirm the dependency graph is unchanged.
-- [ ] Manually compare bundle size with the pre-integration build. Extend the configuration spike to run the packaged CLI in fresh Node.js processes with the same isolated environment and working directory. Compare `doctor config --json` loading a synthetic project file with `--no-config doctor config --json` while leaving the file in place. Record the runtime, workload, elapsed time through report completion and peak memory in the unified job record. This startup comparison includes report generation.
-- [ ] Review help, examples, links, metadata and the full implementation range against recorded behavior. Resolve findings and reconcile the checklists and evidence before marking the plan, research and job record complete under the [documentation policy](../../DOCUMENTATION_POLICY.md).
+- [x] Publish a [unified configuration guide](../guides/cli-configuration.md) with examples for discovery, overrides, [editor setup](../researches/research-2026-12-13-unified-cli-configuration.md#editor-associations), inspection and recovery. Connect it to CLI help, Doctor usage, [environment controls](../guides/environment-variables.md), [terminal color](../guides/cli-output-and-color.md), execution, timeout and benchmark guides. Show how to inspect unfamiliar projects, force `keep` or bypass files.
+- [x] Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) with the research scenarios. Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and the [managed regression suites](../guides/testing.md#choose-a-suite). For installed Codex checks, isolate temporary sessions and route model requests to the [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts).
+- [x] Rebuild with `bun run build`. On the available host, exercise `node dist/esm/bin.mjs` on each [supported Node.js line](../guides/testing.md#platform-requirements-and-verification-coverage) with isolated files in all three formats, both Doctor outputs and small synthetic workloads. Keep simulated path cases outside this compatibility check. Record the host OS, exact Node.js versions and native results separately from simulated coverage. Confirm the dependency graph is unchanged.
+- [x] Manually compare bundle size with the pre-integration build. Extend the configuration spike to run the packaged CLI in fresh Node.js processes with the same isolated environment and working directory. Compare `doctor config --json` loading a synthetic project file with `--no-config doctor config --json` while leaving the file in place. Record the runtime, workload, elapsed time through report completion and peak memory in the unified job record. This startup comparison includes report generation.
+- [x] Review help, examples, links, metadata and the full implementation range against recorded behavior. Resolve findings and reconcile the checklists and evidence before marking the plan, research and job record complete under the [documentation policy](../../DOCUMENTATION_POLICY.md).
