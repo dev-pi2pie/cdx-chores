@@ -126,7 +126,7 @@ The shared helper files have the following responsibilities:
 | `test/helpers/ansi.ts`                      | feature-neutral ANSI stripping reused across feature owners                                                                  |
 | `test/helpers/cli-action-test-utils.ts`     | action-test stream capture, CLI error assertions, no-output checks, and scoped cleanup                                       |
 | `test/helpers/cli-test-utils.ts`            | Bun source-CLI process launch, repository paths, owned temporary fixture lifecycle, designated exports, and captured streams |
-| [`test/helpers/codex-fixture-environment.ts`](../../test/helpers/codex-fixture-environment.ts) | isolated command launches and synthetic SDK and discovery responses |
+| `test/helpers/codex-fixture-environment.ts` | isolated command launches and synthetic SDK and discovery responses                                                          |
 | `test/helpers/native-prerequisites.ts`      | lazy, cached native prerequisites with explicit failure and bounded probe ownership                                          |
 | `test/helpers/native-prerequisite-probe.ts` | child probe for installed DuckDB and existing Excel/SQLite extension caches; no installation                                 |
 | `test/helpers/unit-boundary-preload.ts`     | verification instrumentation rejecting process, native, and fetch dependencies, including caught attempts                    |
