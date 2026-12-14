@@ -17,15 +17,14 @@ describe("embedded version sync", () => {
     expect(EMBEDDED_PACKAGE_VERSION).toBe(packageVersion as string);
   });
 
-  test("build script regenerates the embedded version before bundling", () => {
+  test("build generates the embedded version before bundling and the schema afterward", () => {
     const packageJson = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
       scripts?: { build?: string };
     };
-    const buildScript = packageJson.scripts?.build ?? "";
-    const generatorIndex = buildScript.indexOf("node scripts/generate-embedded-version.mjs");
-    const tsdownIndex = buildScript.indexOf("tsdown");
-
-    expect(generatorIndex).toBeGreaterThanOrEqual(0);
-    expect(tsdownIndex).toBeGreaterThan(generatorIndex);
+    expect(packageJson.scripts?.build?.split(/\s*&&\s*/)).toEqual([
+      "node scripts/generate-embedded-version.mjs",
+      "tsdown",
+      "node scripts/generate-config-schema.mjs",
+    ]);
   });
 });
