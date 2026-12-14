@@ -1,12 +1,14 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
 
 ## Goal
+
+For theme selection across user, project and named files, see [CLI configuration](cli-configuration.md#inspect-and-override-settings).
 
 Explain how `cdx-chores` uses stdout, stderr, color, and diagnostic-label emphasis so terminal users and automation can rely on the same plain-text contract.
 

@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -22,6 +22,8 @@ cdx-chores codex-bench --runs 1
 `doctor` checks that the app-server starts, reports a Codex version of at least 0.170.0, and shuts down. If shutdown fails, the check reports `failed` and keeps any version it read. `codex-info models --details` lists the tiers and defaults Codex advertises.
 
 ### Configure A Comparison
+
+See [CLI configuration](cli-configuration.md#benchmark-comparisons) for file locations, selection priority and a JSON example.
 
 Run `cdx-chores doctor config` before benchmarking an unfamiliar project. A project file can increase the number of requests, change which provider receives your prompt or permanently delete new benchmark sessions, including warm-ups. Inspect the selected files, sources and estimated workload before running. Use `cdx-chores --no-config codex-bench --runs 1` to bypass files or add `--session-retention keep` to preserve sessions.
 

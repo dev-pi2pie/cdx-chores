@@ -56,6 +56,10 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
   program
     .name("cdx-chores")
     .description("CLI chores toolkit for file/media/document workflow helpers")
+    .addHelpText(
+      "after",
+      "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.\nConfiguration guide: https://github.com/dev-pi2pie/cdx-chores/blob/main/docs/guides/cli-configuration.md",
+    )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
     .option("--no-color", "Disable ANSI colors", false)

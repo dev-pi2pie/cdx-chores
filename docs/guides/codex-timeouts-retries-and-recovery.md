@@ -12,6 +12,8 @@ Help readers choose the correct Codex request control and understand where it ap
 
 ## Choose The Right Control
 
+To save a shared or Interactive timeout, see the [configuration example](cli-configuration.md#save-your-usual-settings).
+
 | If you want to...                                   | Use                                                | Ownership                        |
 | --------------------------------------------------- | -------------------------------------------------- | -------------------------------- |
 | bound each Codex request attempt                    | `--codex-timeout <duration>`                       | shared request policy            |

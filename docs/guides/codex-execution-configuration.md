@@ -27,6 +27,8 @@ Speed selects the requested service tier. Use `standard` to override an inherite
 
 ## Helper file settings
 
+See [CLI configuration](cli-configuration.md) for file locations, supported keys and recovery.
+
 Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` before the command to load only that file, or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
 
 Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. For each key, Interactive checks project `[interactive]`, project `[cli]`, user `[interactive]`, then user `[cli]`. A named file uses the same section order on its own. Settings never activate assistance or grant consent.

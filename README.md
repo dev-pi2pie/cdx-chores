@@ -49,6 +49,10 @@ cdx-chores
 
 In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` or `Configuration`. Each choice prints its report and ends the session.
 
+## CLI configuration
+
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. The [configuration guide](docs/guides/cli-configuration.md) covers file locations, precedence, editor setup and recovery.
+
 ## Command Overview
 
 | Command group | Important subcommands                                                                                                                                         | Purpose                                                                                                         | Capability notes                                                                                                                                                                                                                                                                                                |
@@ -118,6 +122,8 @@ cdx-chores doctor --json
 ## Examples
 
 ### Doctor
+
+See [Inspect and override settings](docs/guides/cli-configuration.md#inspect-and-override-settings) for file selection and recovery examples.
 
 Compact workflow summary:
 
