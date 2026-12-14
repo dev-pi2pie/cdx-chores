@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { parsePreference } from "../../../src/cli/configuration/schema";
 import { REPO_ROOT, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
 test("the standalone generator writes a stable, closed configuration schema", () =>
@@ -57,6 +58,15 @@ test("the standalone generator writes a stable, closed configuration schema", ()
       const pattern = new RegExp(anyOf[1].pattern);
       expect(pattern.test(sample)).toBe(true);
       expect(pattern.test(sample + " ")).toBe(false);
+    }
+    for (const [key, sample] of Object.entries({
+      "color-theme": "dar\u212A",
+      "session-retention": "\u212AEEP",
+    })) {
+      expect(parsePreference("cli", key, "string", sample)).toEqual({
+        value: sample.toLowerCase(),
+      });
+      expect(new RegExp(cli[key].anyOf[1].pattern).test(sample)).toBe(true);
     }
     const duration = new RegExp(cli["codex-timeout"].pattern);
     for (const value of ["1Ms", "60S", "2M"]) expect(duration.test(value)).toBe(true);

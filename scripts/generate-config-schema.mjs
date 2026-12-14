@@ -10,9 +10,9 @@ import {
 } from "../src/configuration-schema.mjs";
 
 function alternatives(choices) {
-  return choices
-    .map((word) => word.replace(/[a-z]/g, (c) => "[" + c + c.toUpperCase() + "]"))
-    .join("|");
+  // String.toLowerCase() also maps the Kelvin sign (U+212A) to ASCII k.
+  const letter = (c) => (c === "k" ? "[kK\u212A]" : "[" + c + c.toUpperCase() + "]");
+  return choices.map((word) => word.replace(/[a-z]/g, letter)).join("|");
 }
 
 function choice(values) {

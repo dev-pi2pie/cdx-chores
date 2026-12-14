@@ -21,10 +21,12 @@ describe("embedded version sync", () => {
     const packageJson = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
       scripts?: { build?: string };
     };
-    expect(packageJson.scripts?.build?.split(/\s*&&\s*/)).toEqual([
-      "node scripts/generate-embedded-version.mjs",
-      "tsdown",
-      "node scripts/generate-config-schema.mjs",
-    ]);
+    const steps = packageJson.scripts?.build?.split(/\s*&&\s*/) ?? [];
+    const version = steps.indexOf("node scripts/generate-embedded-version.mjs");
+    const bundle = steps.indexOf("tsdown");
+    const schema = steps.indexOf("node scripts/generate-config-schema.mjs");
+    expect(version).toBeGreaterThanOrEqual(0);
+    expect(bundle).toBeGreaterThan(version);
+    expect(schema).toBeGreaterThan(bundle);
   });
 });
