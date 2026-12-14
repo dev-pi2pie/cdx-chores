@@ -118,20 +118,20 @@ The managed run started at `5fe5f016` and passed 2,839 unit cases and 2,876 appl
 
 ## Phase 7.4. Configuration schema generation and editor support
 
-The CLI and [Node generator](../../../scripts/generate-config-schema.mjs) share [section and value definitions](../../../src/configuration-schema.mjs). The build generates `dist/schemas/cdx-chores.schema.json` after bundling. The [execution guide](../../guides/codex-execution-configuration.md#editor-schema) explains local and version-pinned references. JSON and JSONC accept nonblank root `$schema` strings. TOML directives remain comments. No dependency or parser changes were needed.
+The CLI and [Node generator](../../../scripts/generate-config-schema.mjs) share [section and value definitions](../../../src/configuration-schema.mjs). The build produces `dist/schemas/cdx-chores.schema.json`. The [execution guide](../../guides/codex-execution-configuration.md#editor-schema) covers JSON and JSONC `$schema` references and TOML `#:schema` directives.
 
-Review of `590c242d..a84c5d82` found a difference between the editor patterns and CLI lowercasing for the Kelvin sign and an overly strict build-order assertion. `d8ae0abd` aligns the patterns and checks the relative order of the three required build steps. Both reviews of `590c242d..d8ae0abd` found no remaining actionable issues.
+After review of `590c242d..a84c5d82`, `d8ae0abd` aligned the schema’s Kelvin-sign handling with the CLI and relaxed the build test to check step order. Review of `dca1fb90..c10de0ed` identified missing coverage for optional sections and settings, added in `aa8fe9fb`. Both reviewers cleared `590c242d..d8ae0abd` and `dca1fb90..aa8fe9fb`.
 
 ### Package and CLI verification
 
-The managed run started with the changes in `f9dd5357` and passed 2,842 unit cases and 2,880 application cases. At `d8ae0abd`, 40 focused cases across nine files and the recurring checks passed. The unrestricted type check still reported the six baseline playground errors. No installed Codex checks or live requests ran.
+The first managed run started with the changes in `f9dd5357` and the second at `c10de0ed`. Each passed 2,842 unit and 2,880 application cases. At `d8ae0abd` and `aa8fe9fb`, 40 focused cases, lint, formatting and repository-scoped type checking passed. The unrestricted type check reported the six baseline playground errors. No installed Codex checks or live requests ran.
 
-A clean build on macOS used Node.js 22.23.5 for both generators and `tsdown`. The 9,158-byte schema matched the Node.js 26.15.0 build byte for byte and appeared in `npm pack --dry-run --json`. [Generator tests](../../../test/cli-foundations/configuration/editor-schema.app.test.ts) checked the flag matrix, repeatable output and skipped writes. An injected write failure exited with status 1.
+A clean macOS build with Node.js 22.23.5 produced the same 9,158-byte schema as Node.js 26.15.0. `npm pack --dry-run --json` included the schema. [Generator tests](../../../test/cli-foundations/configuration/editor-schema.app.test.ts) covered the flag matrix, deterministic output and skipped writes. An injected write failure exited with status 1.
 
-Without the schema artifact, 12 packaged Doctor checks covered text and JSON with local, loopback and invalid metadata in JSON and JSONC. Positive controls verified the monitors. The CLI opened no referenced file, sent no HTTP request and displayed no reference value. The guide examples yielded the same preferences in all three formats.
+At `d8ae0abd`, 12 packaged Doctor checks without the schema artifact recorded zero file opens or HTTP requests for schema references. At `aa8fe9fb`, eight checks confirmed that Doctor accepted valid inputs, rejected invalid ones and masked metadata.
 
 ### Standalone schema verification
 
-Ajv 6.15.0 validated the artifact against its local Draft 4 meta-schema and passed 20 JSON and 20 JSONC cases parsed by the internal reader. Taplo 0.10.0 passed nine TOML checks with isolated configuration and no catalogs. Both `--schema` and a document-relative `#:schema` accepted a valid speed and rejected an unsupported one. Directive-only checks covered mixed-case retention and units, shared defaults alongside cases, the Kelvin sign, a trailing newline, unknown keys and conflicting selections. These manual checks used no editor or language server.
+At `aa8fe9fb`, the [schema checks](../../researches/research-2026-12-13-unified-cli-configuration.md#standalone-schema-verification) compared generated constraints with CLI behavior across 21 JSON and 21 JSONC examples. They covered empty objects, metadata, mixed-case choices, types, bounds, lists, unknown keys and benchmark conflicts.
 
-A review question about trailing newlines did not reproduce. The CLI and generated patterns agreed on valid controls and rejected five line endings for theme, speed, reasoning effort, retention, timeout and case speed. Ajv rejected the newline examples for speed, timeout and cases. Taplo rejected the case example.
+At `d8ae0abd`, Taplo 0.10.0 passed nine isolated TOML checks using local schemas. Both `--schema` and a relative `#:schema` directive accepted a valid speed and rejected an unsupported one. Directive checks also covered retention, timeout units, benchmark cases, unknown keys and conflicts.
