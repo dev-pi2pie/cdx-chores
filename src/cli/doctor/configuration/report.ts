@@ -22,6 +22,7 @@ const actions: Record<Issue["code"], string> = {
   "definition-conflict": "Reconcile the definitions at both locations.",
   limit: "Reduce the reported resource usage to the indicated limit.",
   root: "Use an object or table containing configuration sections.",
+  metadata: "Set $schema to a nonblank string or remove it.",
   "unknown-section":
     "Use only [cli], [interactive] or [codex-bench]. Move only shared helper settings to [cli] and keep command-specific choices on the command line.",
   shape: "Use an object or table at this path.",

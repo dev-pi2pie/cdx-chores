@@ -35,7 +35,7 @@ type FileFailure =
 
 export type LoadedFile = { source: FileSource; alias: string } & (
   | { failure: FileFailure }
-  | { text: string; result: Result }
+  | { format: Format; text: string; result: Result }
 );
 
 export interface ConfigurationLoad {
@@ -71,7 +71,7 @@ async function readFile(file: Opened, maximum: number): Promise<LoadedFile> {
   if (length !== size) return { ...site, failure: { code: "changed" } };
   const decoded = decodeStructuredData(buffer.subarray(0, length));
   if (!decoded.ok) return { ...site, failure: decoded };
-  return { ...site, text: decoded.text, result: parseStructuredData(decoded.text, format) };
+  return { ...site, format, text: decoded.text, result: parseStructuredData(decoded.text, format) };
 }
 
 export async function loadConfiguration(

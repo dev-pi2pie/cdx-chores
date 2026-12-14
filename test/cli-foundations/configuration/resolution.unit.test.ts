@@ -11,6 +11,7 @@ function file(source: LoadedFile["source"], text: string, format: Format = "toml
   return {
     source,
     alias: "./" + source + "." + format,
+    format,
     text,
     result: parseStructuredData(text, format),
   };

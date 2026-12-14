@@ -19,6 +19,7 @@ const problems: Record<Issue["code"], string> = {
   "definition-conflict": "Conflicting definitions",
   limit: "Parser limit exceeded",
   root: "Expected an object or table at the root",
+  metadata: "Expected a nonblank schema reference",
   "unknown-section": "Unknown section",
   shape: "Expected an object or table",
   unknown: "Unknown option",

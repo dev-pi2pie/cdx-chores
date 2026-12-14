@@ -74,6 +74,26 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
     }
   }));
 
+test("Doctor validates a masked JSONC file without disclosing its editor reference", () =>
+  withTempFixtureDir("editor-reference", async (root) => {
+    const cwd = join(root, "work");
+    await mkdir(cwd);
+    const env = { HOME: cwd, USERPROFILE: cwd, APPDATA: cwd, XDG_CONFIG_HOME: cwd };
+    const name = "private.jsonc";
+    for (const valid of [true, false]) {
+      const value = valid ? "./secret.json" : ["./secret.json"];
+      await writeFile(join(root, name), "// editor\n" + JSON.stringify({ $schema: value }));
+      const result = runProcess(["--config", "../" + name, "doctor", "config", "--json"], cwd, env);
+      expect(result.exitCode).toBe(valid ? 0 : 2);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).not.toMatch(/secret|private\.jsonc/);
+      expect(result.stdout).toContain("<external>");
+      const config = JSON.parse(result.stdout).configuration;
+      expect(config.sections.cli.status).toBe(valid ? "valid" : "blocked");
+      if (!valid) expect(config.issues).toMatchObject([{ code: "CONFIG_METADATA", lines: [2] }]);
+    }
+  }));
+
 test("one file selected with two extensions invalidates both selections with one issue", () =>
   withTempFixtureDir("doctor-shared", async (cwd) => {
     const user = join(cwd, "profile");

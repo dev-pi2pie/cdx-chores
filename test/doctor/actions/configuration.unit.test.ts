@@ -29,7 +29,9 @@ test("Doctor reports platform-specific aliases and visible preferences without e
     const alias = evidence.sources[0]!.selected!.alias;
     const snapshot = resolveConfiguration({
       discovery: evidence,
-      files: [{ source: "user", alias, text, result: parseStructuredData(text, "json") }],
+      files: [
+        { source: "user", alias, format: "json", text, result: parseStructuredData(text, "json") },
+      ],
     });
     const render = (json: boolean) => {
       const { runtime, stdout, expectNoStderr } = createActionTestRuntime({
@@ -94,6 +96,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
         source: "explicit",
         alias: evidence.sources[0]!.selected!.alias,
         text,
+        format: "toml",
         result: parseStructuredData(text, "toml"),
       },
     ],

@@ -46,6 +46,7 @@ describe("doctor evidence report and legacy JSON projection", () => {
           source: "explicit",
           alias: "./named.toml",
           text,
+          format: "toml",
           result: parseStructuredData(text, "toml"),
         },
       ],

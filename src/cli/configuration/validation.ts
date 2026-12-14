@@ -28,6 +28,7 @@ export interface Issue {
     | Failure["code"]
     | Diagnostic["code"]
     | "root"
+    | "metadata"
     | "unknown-section"
     | "shape"
     | "unknown"
@@ -144,6 +145,13 @@ export function validateFile(file: LoadedFile) {
     report({ code: "root", scope: "file" }, root.value);
   } else {
     for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      // Editor references are opaque. Never follow them or retain them as preferences.
+      if (key === "$schema" && (file.format === "json" || file.format === "jsonc")) {
+        if (typeof child !== "string" || !child.trim()) {
+          report({ code: "metadata", scope: "file", keys: [key] }, origin([key])?.value);
+        }
+        continue;
+      }
       if (isSection(key)) visitSection(key, child);
       else {
         const node = origin([key])!;
