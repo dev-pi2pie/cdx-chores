@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { Command } from "commander";
 
 import { registerCliCommands } from "../../../src/cli/commands";
-import { EMBEDDED_PACKAGE_VERSION } from "../../../src/cli/program/version-embedded";
+import { EMBEDDED_RELEASE_TAG } from "../../../src/cli/program/version-embedded";
 import { createCapturedRuntime, runCli, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
 const flags = [
@@ -111,7 +111,7 @@ describe("Codex execution source CLI boundaries", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Usage:");
     expect(result.stdout).toContain(
-      `/blob/v${EMBEDDED_PACKAGE_VERSION}/docs/guides/cli-configuration.md`,
+      `/blob/${EMBEDDED_RELEASE_TAG}/docs/guides/cli-configuration.md`,
     );
     expect(result.stderr).toBe("");
     for (const flag of flags) expect(result.stdout).not.toContain(flag);

@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "bun:test";
 
-import { EMBEDDED_PACKAGE_VERSION } from "../../src/cli/program/version-embedded";
+import {
+  EMBEDDED_PACKAGE_VERSION,
+  EMBEDDED_RELEASE_TAG,
+} from "../../src/cli/program/version-embedded";
 import { REPO_ROOT } from "./fixtures";
 
 describe("embedded version sync", () => {
@@ -15,6 +18,7 @@ describe("embedded version sync", () => {
 
     expect(typeof packageVersion).toBe("string");
     expect(EMBEDDED_PACKAGE_VERSION).toBe(packageVersion as string);
+    expect([packageVersion, `v${packageVersion}`]).toContain(EMBEDDED_RELEASE_TAG);
   });
 
   test("build generates the embedded version before bundling and the schema afterward", () => {
