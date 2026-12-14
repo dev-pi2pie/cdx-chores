@@ -17,6 +17,12 @@ Current command scope:
 
 ## Quick Start
 
+Use the latest patch release in a supported Node.js line. The minimum versions include the [December 2026 security fixes](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+
+- Node.js 22.x starting at `22.24.0`
+- Node.js 24.x starting at `24.24.0`
+- Node.js `26.15.0` or later
+
 Install globally from npm:
 
 ```bash
@@ -42,12 +48,6 @@ cdx-chores
 ```
 
 In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` or `Configuration`. Each choice prints its report and ends the session.
-
-Use an up-to-date Node.js release in one of these supported ranges.
-
-- Node.js 22.x starting at `22.23.5`
-- Node.js 24.x starting at `24.15.0`
-- Node.js `26.0.0` or later
 
 ## Command Overview
 

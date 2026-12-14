@@ -59,9 +59,9 @@ Additional prerequisites depend on the selected suite:
 | Codex | Node.js and the repository-installed Codex CLI at `node_modules/.bin/codex` |
 | Pandoc | Pandoc available on `PATH` |
 
-Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.23.5 || ^24.15.0 || >=26.0.0`. This preserves the project's Node.js 22 minimum and accounts for Inquirer 9's exclusions of Node.js 23, 24.x before 24.15.0, and 25.
+Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.24.0 || ^24.24.0 || >=26.15.0`. These minimums follow the [December 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). Node.js 23 and 25 remain unsupported.
 
-Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [runtime verification record](../plans/jobs/2026-12-12-v0.2.3-canary.3-dependency-refresh.md#2026-12-12-nodejs-compatibility-follow-up).
+Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [Node.js baseline verification](../plans/jobs/2026-12-14-nodejs-security-baseline-refresh.md#verification).
 
 Application tests require Excel and SQLite extensions matching the installed DuckDB runtime. After a DuckDB upgrade, extensions cached for an older runtime do not satisfy preflight. From the repository root, build the current checkout and explicitly install its matching extensions before running the application suite or `test:all`:
 
@@ -74,7 +74,7 @@ See [DuckDB extension setup](data-duckdb-usage.md) for inspection and troublesho
 
 ## CI publishing runtimes
 
-The npm and GitHub Packages workflows build with Node.js 24.22.3 and Bun 1.4.5. These exact workflow versions are separate from the package compatibility minimum and do not require a `packageManager` field. Both workflows use frozen lockfile installation.
+The [npm](../../.github/workflows/publish-npm-packages.yml) and [GitHub Packages](../../.github/workflows/publish-github-packages.yml) workflows pin Node.js 24.24.0 and Bun 1.4.5. Both run `bun install --frozen-lockfile` before building the package.
 
 Actions are pinned to full commit SHAs with release-version comments. The release-notes workflow uses the pinned git-cliff action's default executable version without a separate override. The npm publish step keeps `NODE_AUTH_TOKEN: ""` for its generated registry configuration and authenticates through OIDC; GitHub Packages uses `GITHUB_TOKEN`. The current publishing workflows build packages but do not run the managed test suites. Run the applicable checks before publishing. See the [CI action and runtime refresh record](../plans/jobs/2026-10-23-ci-action-pins-and-runtime-refresh.md) for the reviewed pins, verification, and remaining hardening work.
 

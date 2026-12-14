@@ -140,19 +140,16 @@ if (cli) {
       const expectedFiles = await inspectProductPackage(join(inspected, "package"), manifest);
       await harness.result("product tarball: passed yes\n");
       stage = "minimum runtime";
+      const minimumVersion = "22.24.0";
       const runtime = join(workspace, "minimum-runtime");
       await mkdir(runtime);
       await writeFile(join(runtime, "package.json"), '{"private":true}');
       await npmRun(
-        ["install", "--no-audit", "--no-fund", "--package-lock=false", "node@22.23.5"],
+        ["install", "--no-audit", "--no-fund", "--package-lock=false", `node@${minimumVersion}`],
         runtime,
       );
       const minimumNode = await realpath(join(runtime, "node_modules/node/bin/node"));
-      await run(
-        minimumNode,
-        ["--eval", 'require("node:assert/strict").equal(process.versions.node, "22.23.5")'],
-        runtime,
-      );
+      assert.equal((await run(minimumNode, ["--version"], runtime)).trim(), `v${minimumVersion}`);
       let completed = 0;
       for (const installer of ["npm", "bun"]) {
         stage = `${installer} installation`;
