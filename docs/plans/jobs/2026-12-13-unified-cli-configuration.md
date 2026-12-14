@@ -160,3 +160,19 @@ The ESM CLI grew from 1,224,415 to 1,284,500 bytes (+4.91%). The [startup spike]
 | `--no-config` | 172.62 ms | 116,192 KiB |
 
 These measurements describe this run. All six file-size and byte-order mark checks passed.
+
+## 2026-12-14 follow-up. Configuration path resolution
+
+### Change
+
+On POSIX systems, `--config link/../prefs.toml` could silently load a local file with the same name. [Configuration paths](../../../src/cli/configuration/paths.ts) now preserve traversal through symlinks for explicit files and automatic discovery roots. Doctor masks explicit paths containing a `..` component as `<external>` and skips ambiguous roots when choosing display aliases.
+
+### Verification
+
+The [loader regression](../../../test/cli-foundations/configuration/loader.app.test.ts) reproduced the wrong selection before the fix. The managed application run started before the final alias refactor and passed 2,882 cases. At `4dfa86e6`, 2,842 unit cases, 23 focused cases, lint, formatting, the build and type checking of 1,552 tracked TypeScript files passed. The unrestricted check still reported five existing errors outside tracked sources.
+
+On macOS and Linux, Node.js 22.24.0, 24.24.0 and 26.15.0 passed packaged Doctor checks for relative and absolute paths, HOME and XDG discovery, and masking in text and JSON. Missing and non-directory components returned exit status 2 without fallback. [Windows path checks](../../../test/cli-foundations/configuration/discovery.unit.test.ts) and WSL environment checks used simulated inputs.
+
+### Review
+
+Both reviews of `39a66921..4dfa86e6` confirmed the correction with no remaining actionable findings.
