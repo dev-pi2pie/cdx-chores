@@ -150,6 +150,12 @@ Give process work explicit timeouts and shutdown budgets. Missing required tools
 
 To audit unit-test isolation, use [`unit-boundary-preload.ts`](../../test/helpers/unit-boundary-preload.ts), which detects attempts to use subprocesses, native dependencies, or fetch.
 
+### Verification tools
+
+New tests must run with the repository’s existing runtimes, declared dependencies and documented prerequisites for their suite. Use built-in APIs where possible. Do not import packages from unrelated global installations or their dependency trees. Do not install tools automatically during verification.
+
+Discuss any new external tool before introducing it into a verification workflow. Keep agreed standalone tools such as Taplo in manual checks, outside managed suites and CI. Record their versions and results separately from automated checks.
+
 ## Source checks and built-package verification
 
 Run the repository quality checks separately from tests:
