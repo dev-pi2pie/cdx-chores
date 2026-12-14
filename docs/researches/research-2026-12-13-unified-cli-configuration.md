@@ -395,11 +395,11 @@ When this ships, warn in the [execution guide](../guides/codex-execution-configu
 
 ## Configuration schema and editor support
 
-Ship one self-contained `dist/schemas/cdx-chores.schema.json` with each package. Use [JSON Schema Draft 4](https://json-schema.org/draft-04/draft-fge-json-schema-validation-00), supported by both [VS Code's JSON tooling](https://code.visualstudio.com/docs/languages/json#_json-schemas-and-settings) and [Taplo for TOML](https://taplo.tamasfe.dev/configuration/developing-schemas.html). Editors can suggest keys and values, explain scope and flag mistakes while users edit. The installed CLI remains authoritative for validation and execution.
+Ship one self-contained `dist/schemas/cdx-chores.schema.json` with each package. Use [JSON Schema Draft 4](https://json-schema.org/draft-04/draft-fge-json-schema-validation-00) across JSON, JSONC and [TOML tooling such as Taplo](https://taplo.tamasfe.dev/configuration/developing-schemas.html). Editors can use the schema to suggest keys and values, explain scope and flag mistakes. The installed CLI remains authoritative for validation and execution.
 
 ### Editor associations
 
-For a project file beside `node_modules`, JSON and JSONC can point to the locally installed package. Editors such as VS Code also support filename associations through `json.schemas`, which leave the configuration file unchanged.
+For a project file beside `node_modules`, JSON and JSONC can point to the locally installed package. Editors that support filename associations can also select the schema without changing the configuration file.
 
 ```json
 {
@@ -437,9 +437,18 @@ Use a local schema for offline editing. For user files outside a project, editor
 | Timeouts and counts | Check positive duration syntax with mixed-case `ms`, `s` and `m`. Describe the ten-minute limit. Bound integer `runs` from 1 through `Number.MAX_SAFE_INTEGER`. |
 | Benchmarks | Require nonempty arrays for lists, allow repeated pairs and reject `case` with either comparison axis inside `[codex-bench]`. Keep shared scalar settings independent. |
 
-Check the generated schema with a Draft 4 validator and small valid and invalid examples. Exercise the local associations above through the VS Code JSON language service and Taplo from the command line. Verify completion and diagnostics separately. Editor support for suggestions can vary even when validation agrees.
-
 The CLI checks exact [integer tokens](research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens), duration bounds, duplicate definitions, precedence and combined workload limits. A schema for one parsed document cannot establish the final settings across files and flags. Use [Doctor](#doctor-configuration-inspection) to inspect them. Editor annotations must never supply runtime defaults.
+
+### Standalone schema verification
+
+Check the canonical lowercase choices in the generated schema. Autocomplete presentation depends on the editor and falls outside verification. Run the following checks manually with local tools and isolated fixtures, without installing tools automatically or starting an editor, extension or language server.
+
+- **Draft 4.** Use an independent validator and a local copy of the Draft 4 meta-schema to check the generated artifact. Parse JSON and JSONC with the [internal parser](../../src/structured-data/index.ts) before validating the resulting objects against that artifact. Treat the example's `$schema` property as data. Check a relative path, a whitespace-only string and a non-string, plus mixed-case choices, empty lists, unknown keys and conflicting benchmark selections.
+- **TOML.** Run [standalone Taplo](https://taplo.tamasfe.dev/cli/usage/validation.html) with a minimal environment, a temporary home and cache, and no schema catalogs. Omit inherited `TAPLO_CONFIG` and `TAPLO_EXTRA_CA_CERTS`. Run `taplo check --no-auto-config --schema <local-file-URI> <file>` on a file without a directive. Then run `taplo check --no-auto-config <file>` with only a relative `#:schema` header. Run from outside the fixture directory to check document-relative lookup.
+
+For both Taplo routes, accept `codex-speed = "FAST"` under `[cli]` and require a schema error on the same key with `"unsupported"`. A successful syntax check alone cannot demonstrate that Taplo loaded the schema.
+
+Use the directive alone for the remaining TOML cases. Accept `session-retention = "Archive"`, `codex-timeout = "60S"` and a scalar `codex-model` under `[cli]` alongside `case` in `[codex-bench]`. Separately reject an unknown key and a benchmark section combining `case` with a model list. Record tool versions and outcomes separately from the CLI's own metadata and offline checks.
 
 ## Doctor Configuration Inspection
 
@@ -683,7 +692,7 @@ Run these checks through the packaged Node CLI where applicable, using synthetic
 | [Discovery](#user-directory-priority) | Directory priority beats extension priority. Check platform and XDG roots, missing and inaccessible paths, shadowed files, dangling links and [overlapping selections](#overlapping-selections) with masked paths. |
 | [Loading](#loading-and-diagnostics) | Use small injected byte limits in routine tests. Manually verify the 1 MiB boundary with and without a BOM. Report both definition sites and omit positions for decoding failures. |
 | [Startup and precedence](#source-priority) | Both Interactive entry points agree. Explicit and disabled modes skip discovery. Flag-like values and tokens after `--` cannot switch modes. Check project `[cli]` over user `[interactive]`, same-file Interactive overrides and explicit flags. Preserve unrelated settings and sources. |
-| [Editor schema](#configuration-schema-and-editor-support) | Check generated constraints, package contents and editor behavior. With the artifact absent, verify unchanged preferences, zero file opens or requests for referenced schemas and no metadata values in diagnostics. |
+| [Editor schema](#standalone-schema-verification) | Check generated constraints and package contents. Verify parsed JSON and JSONC with Draft 4 and both local TOML associations with Taplo. With the artifact absent, verify unchanged CLI preferences, zero CLI access to schema references and no metadata values in diagnostics. |
 | [Flag support](#flag-support-matrix) | TOML, JSONC and JSON enforce identical preference scope and normalization. Preserve case-sensitive IDs, including embedded `=`. Test boolean overrides and CLI-only controls. |
 | [Codex execution](#codex-speed-and-reasoning-effort) | Check SDK effort compatibility, tier mappings, inheritance, [timeout boundaries](#codex-timeout-units) and analyzer overrides. Verify that direct header suggestions ignore shared helper settings. |
 | [Benchmarks](#benchmark-selection-compatibility) | Reject conflicts. Compare replacements and duplicate pairs with generated trials. Test [overflow](#benchmark-workload-counts) at each step and recovery with smaller overrides. With `--json` and redirected stderr, unsafe counts exit 2 before prompt I/O or Codex startup. |
