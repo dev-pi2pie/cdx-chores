@@ -1,6 +1,7 @@
 ---
 title: "Unified CLI configuration and Doctor diagnostics"
 created-date: 2026-12-13
+modified-date: 2026-12-14
 status: in-progress
 agent: codex
 ---
@@ -9,9 +10,11 @@ agent: codex
 
 Let users start `cdx-chores` with their usual Interactive preferences, override individual settings for a project and inspect where each value came from. Keep helper preferences independent of benchmark comparisons.
 
-This design extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Startup, Doctor, helpers and benchmarks share the [configuration snapshot](../../src/cli/configuration/resolution.ts). Final verification remains in the [implementation plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification).
+This design extends the [earlier Codex execution research](research-2026-08-21-codex-execution-configuration.md#codex-information-discovery). It covers [configuration precedence](#configuration-precedence), [flag support](#flag-support-matrix), [editor support](#configuration-schema-and-editor-support), [session retention](#session-retention-presentation) and [Doctor inspection](#doctor-configuration-inspection). Startup, Doctor, helpers and benchmarks share the [configuration snapshot](../../src/cli/configuration/resolution.ts). Final verification remains in the [implementation plan](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-8-documentation-and-final-verification).
 
 ## Current Behavior
+
+Through Phase 7.2 the [schema](../../src/cli/configuration/schema.ts) reserves `[cli]` for the theme and gives each direct helper its own section. [Phase 7.3](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-73-shared-codex-helper-defaults) replaces those sections with shared defaults. [Phase 7.4](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-74-configuration-schema-generation-and-editor-support) adds an editor schema for that layout. Today the validator rejects a root `$schema` key and the TOML parser already skips `#:schema` comments.
 
 In a TTY, [bare startup](../../src/command.ts) opens the menu directly. The [explicit Interactive command](../../src/cli/commands/index.ts) first parses execution and timeout options. Both enter the same [Interactive session](../../src/cli/interactive/session.ts). The [path prompt](../../src/cli/prompts/path-config.ts) reads its own environment settings. A loader attached only to the explicit command would miss the primary use case.
 
@@ -35,9 +38,9 @@ The [duration parser](../../src/utils/codex-timeout.ts) accepts mixed-case units
 
 ### Use public flags as the vocabulary
 
-Configuration files are **versionless**. Start with the relevant command sections. The running `cdx-chores` package determines which sections, keys, values and combinations it accepts. Treat a top-level `version` key like any other unknown root key.
+Configuration files are **versionless**. Use only `[cli]`, `[interactive]` and `[codex-bench]`. Each section is optional. JSON and JSONC also allow [editor metadata](#editor-associations) at the root. The running `cdx-chores` package determines which sections, keys, values and combinations it accepts. Treat a top-level `version` key like any other unknown root key.
 
-Use the command's long flag name without the leading `--`. Preserve the flag's command scope, accepted values and repetition rules. For example, `codex-model` takes one ID in Interactive and an ordered list in the benchmark. Each command has its own section. There is no shared `[codex]` section or per-setting `reset` key.
+Use the command's long flag name without the leading `--`. Preserve the flag's command scope, accepted values and repetition rules. For example, `codex-model` takes one ID in Interactive and an ordered list in the benchmark. Sharing file preferences does not add global flags. For example, pass `--codex-speed` after `interactive` or a supported direct command.
 
 The [environment controls](../guides/environment-variables.md) operate independently of [preference precedence](#source-priority). `XDG_CONFIG_HOME` selects discovery roots, `NO_COLOR` suppresses styling and the Ghostty launch hint can inform automatic palette detection. None supplies a `color-theme` preference. Preserve path prompt controls, executable selection, Codex authentication and `CODEX_HOME`.
 
@@ -110,30 +113,40 @@ For each [configurable preference](#flag-support-matrix), read the selected mode
 
 **Only explicitly supplied preference flags have priority 1.** Settings loaded through `--config <path>` have priority 2. Parser defaults never override file settings. An omitted key preserves the lower-priority value. An explicit `false` overrides `true`. [Benchmark selection](#benchmark-selection-compatibility) treats the model and speed comparison as one choice.
 
-**Automatic mode.** The user file sets model `model-a`, speed `fast` and timeout `60s` in `[interactive]`. The project file sets only model `model-b`. Both `cdx-chores` and `cdx-chores interactive` use `model-b`, `fast` and `60s`.
+**File priority comes before section priority.** Within each selected file, look up each key in the order below. Continue to the next file only when no applicable section supplies it. Apply defaults or Codex inheritance last.
 
-**Explicit mode.** Suppose the file selected by `--config ./alternative.toml` contains these Interactive preferences.
+| Preference | First section in each file | Fallback in the same file |
+| --- | --- | --- |
+| Color theme for any command | `[cli]` | — |
+| Interactive helper setting | `[interactive]` | `[cli]` |
+| Direct helper setting | `[cli]` | — |
+| Benchmark execution or display setting | `[codex-bench]` | — |
+
+**Automatic mode.** A user sets `codex-speed = "fast"` in `[interactive]` and `codex-timeout = "60s"` in `[cli]`. A project sets only `codex-speed = "standard"` in `[cli]`. Both Interactive and direct helpers use `standard` and `60s`. Adding `codex-speed = "fast"` to the project's `[interactive]` changes only the menu session.
+
+**Explicit mode.** Suppose `alternative.toml` contains these settings.
 
 ```toml
-[interactive]
+[cli]
 codex-model = "model-a"
-codex-speed = "fast"
+codex-speed = "standard"
 codex-timeout = "60S"
-```
 
-The following command overrides only the model.
+[interactive]
+codex-speed = "fast"
+```
 
 ```sh
 cdx-chores --config ./alternative.toml interactive --codex-model model-c
 ```
 
-| Preference | `alternative.toml` | Explicit CLI option | Effective value |
-| --- | --- | --- | --- |
-| `codex-model` | `model-a` | `--codex-model model-c` | **`model-c`** |
-| `codex-speed` | `fast` | — | `fast` |
-| `codex-timeout` | `60S` | — | `1m` |
+| Preference | Effective value | Winning source |
+| --- | --- | --- |
+| `codex-model` | `model-c` | CLI flag |
+| `codex-speed` | `fast` | Explicit file `[interactive]` |
+| `codex-timeout` | `1m` | Explicit file `[cli]` |
 
-The session keeps the file's speed and timeout. Doctor [formats the same 60-second duration](#codex-timeout-units) as `1m`. The command leaves `alternative.toml` unchanged.
+The flag overrides only the model. Doctor [formats the 60-second duration](#codex-timeout-units) as `1m`. Neither automatic file participates and the named file stays unchanged.
 
 #### Unavailable roots and inspection errors
 
@@ -147,25 +160,23 @@ The CLI loader accepts regular files, including links to regular files. A dangli
 
 ### Flag support matrix
 
-**User, project and explicit files support the same keys and values.** Global preferences apply across commands. A dash means the section rejects the key. Use arrays for lists, even with one entry. The final column summarizes the [value normalization policy](#value-normalization-policy).
+**User, project and explicit files support the same preferences.** A dash means the section rejects the key. Use arrays for lists, even with one entry. The final column summarizes the [value normalization policy](#value-normalization-policy).
 
-| CLI option | `[cli]` | `[interactive]` | Direct helper sections | `[codex-bench]` | Case sensitivity |
-| --- | --- | --- | --- | --- | --- |
-| `--color-theme` | `auto`, `light` or `dark` | — | — | — | [Insensitive](#color-theme-resolution) |
-| `--codex-model` | — | Model ID | Model ID | List of model IDs | Sensitive |
-| `--codex-speed` | — | One speed | One speed | List of speeds | [Insensitive](#codex-speed-and-reasoning-effort) |
-| `--codex-provider` | — | Provider ID | Provider ID | Provider ID | Sensitive |
-| `--codex-reasoning-effort` | — | One effort | One effort | One effort | [Insensitive](#codex-speed-and-reasoning-effort) |
-| `--codex-timeout` | — | Duration | Duration | — | [Insensitive (units)](#codex-timeout-units) |
-| `--session-retention` | — | One mode | One mode | One mode | [Insensitive](#session-retention-presentation) |
-| `--case` | — | — | — | Ordered list of `MODEL=SPEED` pairs | `MODEL` sensitive, `SPEED` insensitive (including `inherit`) |
-| `--runs` | — | — | — | Positive integer per pair occurrence | N/A |
-| `--compact` | — | — | — | Boolean | N/A |
-| `--show-token-usage` | — | — | — | Boolean | N/A |
+| CLI option | `[cli]` | `[interactive]` | `[codex-bench]` | Case sensitivity |
+| --- | --- | --- | --- | --- |
+| `--color-theme` | `auto`, `light` or `dark` | — | — | [Insensitive](#color-theme-resolution) |
+| `--codex-model` | Model ID | Model ID | List of model IDs | Sensitive |
+| `--codex-speed` | One speed | One speed | List of speeds | [Insensitive](#codex-speed-and-reasoning-effort) |
+| `--codex-provider` | Provider ID | Provider ID | Provider ID | Sensitive |
+| `--codex-reasoning-effort` | One effort | One effort | One effort | [Insensitive](#codex-speed-and-reasoning-effort) |
+| `--codex-timeout` | Duration | Duration | — | [Insensitive (units)](#codex-timeout-units) |
+| `--session-retention` | One mode | One mode | One mode | [Insensitive](#session-retention-presentation) |
+| `--case` | — | — | Ordered list of `MODEL=SPEED` pairs | `MODEL` sensitive, `SPEED` insensitive (including `inherit`) |
+| `--runs` | — | — | Positive integer per pair occurrence | N/A |
+| `--compact` | — | — | Boolean | N/A |
+| `--show-token-usage` | — | — | Boolean | N/A |
 
-**Benchmark conflict.** Reject `--case` with either `--codex-model` or `--codex-speed` on the same command line. The same rule applies to the corresponding keys within one file. Across sources, the [higher-priority selection replaces the entire comparison](#benchmark-selection-compatibility).
-
-Direct helper sections follow the [commands that expose the shared execution options](../guides/codex-execution-configuration.md#command-scope). Use `[rename.file]`, `[rename.batch]`, `[data.query.codex]`, `[data.stack]`, `[md.pdf-profile.codex]`, `[md.pdf-template.codex]` or `[md.pdf-project.codex]`. JSON and JSONC use nested objects for these paths. Configuring a helper leaves its existing activation and consent requirements in place.
+**Benchmark conflict.** Reject `--case` with either `--codex-model` or `--codex-speed` on the same command line. In a file this conflict applies only within `[codex-bench]`. A scalar model or speed in `[cli]` or `[interactive]` can coexist with benchmark cases. Across sources, the [higher-priority selection replaces the entire comparison](#benchmark-selection-compatibility).
 
 #### Invocation-only options
 
@@ -254,44 +265,36 @@ Explicit CLI arguments cannot repair errors in a selected file. Check [combined 
 | Failure | Normal execution | Doctor inspection |
 | --- | --- | --- |
 | Discovery or read failure, conflicting formats for one target, byte overflow, decoding or syntax error, duplicate or incompatible definition, parser limit exceeded | Block every command using configuration | Report the failure and continue inspecting other readable sources |
-| Non-object root, unknown root key or unknown section path | Block every command using configuration | Report the file-wide issue and retain findings from other readable sources |
-| Invalid shape or preference in `cli` | Block all commands using global preferences | Mark `cli` invalid and suppress all effective settings |
-| Invalid shape of a known parent namespace | Block only commands with configuration sections beneath that path and their aliases | Report one issue at the parent and mark its affected descendants blocked |
-| Invalid shape of a known command section, unknown option within it, wrong type, unsupported value or conflicting options | Block only that command and its aliases | Mark the affected section invalid and keep unrelated settings visible |
+| Non-object root, unknown root key, invalid root [editor metadata](#editor-associations) or unknown section path | Block every command using configuration | Report the file-wide issue and retain findings from other readable sources |
+| Malformed `[cli]`, unknown key in it or invalid `color-theme` | Block every command using configuration | Mark `cli` invalid and suppress all effective settings |
+| Invalid value or type for a known helper key in `[cli]` | Block both Interactive entry points and supported direct helper commands and aliases | Report one helper issue per invalid setting. Retain the valid global theme and independent benchmark settings. |
+| Malformed `[interactive]` or `[codex-bench]`, unknown key within it, invalid value or conflicting options | Block only Interactive or only the benchmark, respectively | Mark that section invalid and keep unrelated settings visible |
 
-Require an object at each section and parent path in JSON and JSONC, and a table in TOML. An empty object or table is valid. Arrays, scalars and JSON null are invalid at these paths. Classify a value by its canonical path and parser kind before inspecting its contents. A float or date in `codex-bench.runs` is a scalar of the wrong type and invalidates only that section. Treat literal keys such as `__proto__` and `constructor` as ordinary input keys subject to the same scope rules.
+Require an object for each section in JSON and JSONC or a table in TOML. Empty sections are valid. Arrays, scalars and JSON null are invalid section shapes. Check parser kinds before inspecting contents. A float or date in `codex-bench.runs` invalidates only that section. Apply the same own-key checks to literal names such as `__proto__` and `constructor`.
 
-The following examples illustrate how the affected scope changes with the location of the error.
-
-| Invalid input | Affected commands |
-| --- | --- |
-| Unknown path `rename.other` | Every command that loads the file |
-| `rename = []` at the root | `rename file`, `rename batch` and `batch-rename`. Both `rename cleanup` and Interactive remain available. |
-| `{"rename":{"batch":[]}}`, TOML `[rename]` with `batch = []`, or an unknown key in `rename.batch` | Only `rename batch` and `batch-rename` |
-| Conflict in `[codex-bench]` | Only `codex-bench`, even with a valid CLI selection |
-| Invalid `[interactive]` preference | Both bare and explicit Interactive startup |
+A shared helper error applies by command, even before assistance is selected or when an override supplies a valid value. For example, invalid `[cli]` speed blocks `rename batch` and `batch-rename`. It leaves `rename cleanup`, video commands and `codex-bench` usable. An invalid `[interactive]` speed leaves direct helpers usable.
 
 Help, version, standalone Doctor and `--no-config` remain available for recovery.
 
 ### Keep helper and benchmark settings independent
 
-Use `[cli]` for global preferences and a section per canonical command path. Apply `[interactive]` throughout the menu session, including when entering a workflow that also has a direct command. Apply `[rename.batch]` only to direct `rename batch` and its alias `batch-rename`. Keep `codex-info` focused on Codex's own configuration.
+Only `color-theme` in `[cli]` is global. The six other keys supply defaults for [supported helper commands](../guides/codex-execution-configuration.md#command-scope) and Interactive. Apply only options the command exposes. Keep helper activation, request consent and analyzer-specific overrides intact.
 
-This example user file shows how scalar and repeatable flags map to TOML.
+For example, direct `data query codex` accepts shared settings. Direct `data query --codex-suggest-headers` and the header and shape suggestions in `data extract` use Codex without exposing those options. They ignore shared helper preferences and remain usable after helper-only validation errors. Leave `codex-info` focused on Codex's own configuration.
+
+Bare startup and explicit `interactive` resolve the same helper preferences once. Selecting Rename, Data or Markdown in the menu keeps those session settings. Direct invocations and aliases skip `[interactive]`. Benchmarks take all execution preferences, including provider, reasoning and retention, from their own flags and `[codex-bench]` under [source priority](#source-priority).
 
 ```toml
 [cli]
 color-theme = "auto"
+codex-model = "model-a"
+codex-speed = "standard"
+codex-timeout = "60s"
+session-retention = "keep"
 
 [interactive]
-codex-model = "model-a"
 codex-speed = "fast"
-codex-reasoning-effort = "low"
-codex-timeout = "60s"
 session-retention = "Archive"
-
-[rename.batch]
-codex-timeout = "90s"
 
 [codex-bench]
 codex-model = ["model-a", "model-b"]
@@ -300,11 +303,15 @@ codex-reasoning-effort = "medium"
 runs = 1
 ```
 
+With this user file alone, direct helpers use `standard` and keep sessions. Interactive uses `fast` and archives sessions. Both use `model-a` and a one-minute timeout. Running `cdx-chores interactive --codex-speed standard` changes only speed for that session. The benchmark runs its own matrix and defaults to `keep`.
+
+**Migrating earlier files.** Remove `[rename.file]`, `[rename.batch]`, `[data.query.codex]`, `[data.stack]`, `[md.pdf-profile.codex]`, `[md.pdf-template.codex]` and `[md.pdf-project.codex]`, including their parent objects in JSON and JSONC. Treat former roots as unknown sections with a file-wide error. Doctor should suggest moving only intentionally shared choices to `[cli]`. Keep command-specific choices on the command line. Never promote them automatically, especially provider or deletion settings.
+
 ### Benchmark selection compatibility
 
-Resolve **`codex-model`, `codex-speed` and `case` together**. Follow [source priority](#source-priority) and take the entire comparison from the first source that supplies any of the three. A project selection replaces the user selection. A CLI selection replaces any file selection. This prevents a model-only override from silently running against every configured speed. Supply both axes on the CLI to keep a specific speed list.
+For benchmark flags and `[codex-bench]` only, resolve **`codex-model`, `codex-speed` and `case` together**. Follow [source priority](#source-priority) and take the entire comparison from the first source that supplies any of the three. A project selection replaces the user selection. A CLI selection replaces any file selection. This prevents a model-only override from silently running against every configured speed. Supply both axes on the CLI to keep a specific speed list.
 
-Reject `case` alongside either matrix key in any one source, even if a higher-priority source replaces that selection. Preserve case order, repeated pairs and inherited speeds. Never append cases across sources. Each missing matrix axis inherits from Codex.
+Reject `case` alongside either matrix key within one `[codex-bench]` section or on one command line, even if a higher-priority source replaces that selection. Preserve case order, repeated pairs and inherited speeds. Never append cases across sources. Each missing matrix axis inherits from Codex.
 
 This alternative file selects two pairs.
 
@@ -386,6 +393,54 @@ Reuse the [shared Light and Dark palette](research-2026-12-04-adaptive-cli-prese
 
 When this ships, warn in the [execution guide](../guides/codex-execution-configuration.md#retain-codex-sessions) and [benchmark guide](../guides/codex-benchmark.md#manage-benchmark-sessions) that a file in the working directory can change the provider, increase the workload or permanently delete newly created Codex sessions. Recommend inspecting unfamiliar projects with `doctor config`, overriding retention with `--session-retention keep` or bypassing files with `--no-config`. Keep the runtime line informational without an additional warning or confirmation.
 
+## Configuration schema and editor support
+
+Ship one self-contained `dist/schemas/cdx-chores.schema.json` with each package. Use [JSON Schema Draft 4](https://json-schema.org/draft-04/draft-fge-json-schema-validation-00), supported by both [VS Code's JSON tooling](https://code.visualstudio.com/docs/languages/json#_json-schemas-and-settings) and [Taplo for TOML](https://taplo.tamasfe.dev/configuration/developing-schemas.html). Editors can suggest keys and values, explain scope and flag mistakes while users edit. The installed CLI remains authoritative for validation and execution.
+
+### Editor associations
+
+For a project file beside `node_modules`, JSON and JSONC can point to the locally installed package. Editors such as VS Code also support filename associations through `json.schemas`, which leave the configuration file unchanged.
+
+```json
+{
+  "$schema": "./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json",
+  "cli": { "codex-speed": "standard" },
+  "interactive": { "codex-speed": "fast" }
+}
+```
+
+Accept an optional, case-sensitive root `$schema` in JSON and JSONC only. Require a string containing at least one non-whitespace character. Do not resolve, open or fetch the reference. Discard it before preference resolution. A missing target has no effect on execution or Doctor. Report invalid metadata once at its source location without echoing its value. Duplicate keys still fail parsing and nested `$schema` keys follow the usual unknown-option rules.
+
+For TOML, put a [Taplo directive](https://taplo.tamasfe.dev/configuration/directives.html) at the top of the file. Taplo resolves relative paths from that file.
+
+```toml
+#:schema ./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json
+
+[cli]
+codex-speed = "standard"
+
+[interactive]
+codex-speed = "fast"
+```
+
+The [TOML reader](../../src/structured-data/toml/trivia.ts) treats the directive as a comment. Preserve the original text and line numbers. A quoted TOML root key `"$schema"` remains unknown. The shared editor schema describes parsed objects and cannot distinguish this TOML key from JSON metadata.
+
+Use a local schema for offline editing. For user files outside a project, editors can also use a [version-pinned jsDelivr URL](https://www.jsdelivr.com/) such as `https://cdn.jsdelivr.net/npm/cdx-chores@<version>/dist/schemas/cdx-chores.schema.json`. Substitute the exact public npm release containing the artifact that matches the installed CLI. Only the editor may download it. The package version identifies the release. Configuration files still have no `version` field.
+
+### Editor validation boundaries
+
+| Area | Schema guidance |
+| --- | --- |
+| Structure | Allow the three optional sections in the [flag matrix](#flag-support-matrix) and the metadata below. Reject additional properties at the root and within each section. |
+| Editor metadata | Allow an optional root `$schema` string containing at least one non-whitespace character (`pattern` of `\S`). Accept relative paths without requiring an absolute URI. |
+| Choices | Suggest lowercase choices and accept [mixed case](#value-normalization-policy). Require strings and use `anyOf` with a lowercase `enum` for suggestions and an anchored pattern with letter pairs like `[fF]` for mixed case. Accept `FAST` and `Archive` in their respective fields. Preserve identifier case. |
+| Timeouts and counts | Check positive duration syntax with mixed-case `ms`, `s` and `m`. Describe the ten-minute limit. Bound integer `runs` from 1 through `Number.MAX_SAFE_INTEGER`. |
+| Benchmarks | Require nonempty arrays for lists, allow repeated pairs and reject `case` with either comparison axis inside `[codex-bench]`. Keep shared scalar settings independent. |
+
+Check the generated schema with a Draft 4 validator and small valid and invalid examples. Exercise the local associations above through the VS Code JSON language service and Taplo from the command line. Verify completion and diagnostics separately. Editor support for suggestions can vary even when validation agrees.
+
+The CLI checks exact [integer tokens](research-2026-12-13-internal-structured-data-parsing.md#strict-integer-tokens), duration bounds, duplicate definitions, precedence and combined workload limits. A schema for one parsed document cannot establish the final settings across files and flags. Use [Doctor](#doctor-configuration-inspection) to inspect them. Editor annotations must never supply runtime defaults.
+
 ## Doctor Configuration Inspection
 
 `doctor config` reports file failures, validates every section of successfully parsed files and explains the effective settings in one report. It accepts no positional arguments. Its only local options are `--json` and `--help`. The design extends the existing [Doctor outputs](../../src/cli/actions/doctor.ts) and [Interactive menu](../../src/cli/interactive/doctor.ts).
@@ -421,14 +476,15 @@ Configuration
 
 [cli]
   color-theme             auto (default)
-
-[interactive]
   codex-model             inherited
   codex-provider          inherited
   codex-speed             inherited
   codex-reasoning-effort  low (default)
   codex-timeout           30s (default)
   session-retention       keep (default)
+
+[interactive]
+  Uses [cli] helper settings
 ```
 
 Follow [Doctor Summary](../../src/cli/doctor/render.ts) and the [terminal color guide](../guides/cli-output-and-color.md#diagnostic-presentation). Prepare the stdout palette for standalone text so `auto` uses available theme evidence. Reuse the session palette in Interactive. Skip theme detection for JSON. Use bold headings, plain setting names, readable values and subdued source labels and inherited values. Use the existing Light and Dark diagnostic styles for failures. Keep status words meaningful without color. Respect stdout styling, `--no-color` and `NO_COLOR`. Redirected output and JSON stay unstyled. Wrap long paths, values and sources at the available display width without losing information. Use a stable plain layout when the width is unknown.
@@ -482,15 +538,25 @@ Report the file mode as `automatic`, `explicit` or `disabled` in text and in `co
 
 ### Report settings by section
 
-Always include `[cli]` and `[interactive]`. Omit repetitive `valid` labels in human output. Mark `invalid` and `blocked` sections explicitly and omit their effective settings.
+Always include `[cli]` and `[interactive]`. Include `[codex-bench]` when present in a successfully parsed file, even if empty or invalid. Remove direct command sections from both reports. Omit routine `valid` labels in text. Mark `invalid` and `blocked` sections explicitly and follow the [rules for effective settings](#separate-overall-health-from-section-validity).
 
-Include benchmark and direct helper sections present in a successfully parsed file, even if empty or invalid. Also show the configurable descendants of a malformed parent. List each section once under its canonical path, such as `rename.batch`.
+Show the theme and direct helper defaults under `[cli]` in the [order above](#present-configuration-as-a-final-result). Use the short Interactive line only when both sections are valid and each helper key has the same `value`, `source` and `sourceSection` in both. Otherwise show all six resolved Interactive preferences when valid. For example, if the only file sets `fast` in `[cli]` and `FAST` in `[interactive]`, show `fast` from `[interactive]` even though the normalized values match. Reserve `inherited` for values delegated to Codex. Leave model and tier availability checks to Codex.
 
-For each valid section, show safe effective values, including defaults, and their sources. Follow the [normalization policy](#value-normalization-policy) and label delegated settings as inherited. Leave model and tier availability checks to Codex.
+For each file value, name the file scope and supplying section. Use `(CLI flag)` for a real argument. With the [example user file](#keep-helper-and-benchmark-settings-independent), the Interactive report includes the following entries.
 
-Use the setting order shown in the [healthy report](#present-configuration-as-a-final-result) for Interactive and the same relative order for direct helpers. Group benchmark comparison settings before run and display preferences. With the [example user file](#keep-helper-and-benchmark-settings-independent), Interactive shows `model-a (user)`, `fast (user)`, `1m (user)` and `archive (user)`.
+```text
+[interactive]
+  codex-model             model-a (user [cli])
+  codex-provider          inherited
+  codex-speed             fast (user [interactive])
+  codex-reasoning-effort  low (default)
+  codex-timeout           1m (user [cli])
+  session-retention       archive (user [interactive])
+```
 
-For a valid benchmark section, show selection mode, pairs, reasoning effort, run count and [scheduled workload](#benchmark-workload-counts). Describe a matrix by its two axes without expanding the product. The [two-case example](#benchmark-selection-compatibility) schedules two warm-ups and two measured trials.
+In `doctor config --json`, always include the full effective map for each valid section. Keep `source` as `user`, `project`, `explicit`, `cli`, `default` or `inherited`. Add `sourceSection` only for file values, using the section name without brackets. For example, the Interactive model above is `{"value":"model-a","source":"user","sourceSection":"cli"}`. An explicit flag has `source: "cli"` and no file section. Keep the shorter [runtime retention labels](#session-retention-presentation) unchanged.
+
+For a valid benchmark section, group comparison settings before run and display preferences. Show selection mode, pairs, reasoning effort, run count and [scheduled workload](#benchmark-workload-counts). Describe a matrix by its two axes without expanding the product. The [two-case example](#benchmark-selection-compatibility) schedules two warm-ups and two measured trials.
 
 ### Diagnose a conflict once
 
@@ -560,11 +626,13 @@ Use `healthy` or `invalid` for the overall status. Any configuration error makes
 
 | Section status | Meaning | `effective` |
 | --- | --- | --- |
-| `invalid` | The section has its own validation error. | `null` |
-| `blocked` | A discovery, read, file-wide or global error prevents resolution, or a malformed parent blocks this section. | `null` |
+| `invalid` | The section has its own validation error. | `null` except for the theme rule below |
+| `blocked` | A file-wide or global error prevents resolution, or a shared helper error blocks Interactive. | `null` |
 | `valid` | Settings resolved successfully. | Map of values and sources |
 
-Keep discovery evidence and issues visible. In the conflict example, only `codex-bench` is invalid. Show global and Interactive settings and omit the benchmark workload. If `cli` itself is invalid, mark other sections without their own errors as blocked.
+Keep discovery evidence and issues visible. In the conflict example, only `codex-bench` is invalid. Show shared and Interactive settings and omit the benchmark workload.
+
+**Theme rule.** When only the helper keys in `[cli]` fail validation and there is no file-wide or global failure, mark `cli` invalid but retain only the resolved `color-theme` in its effective map and text. Mark Interactive blocked unless it has its own error. Count each shared issue once with scope `helper`. The benchmark remains independent. A file-wide or global failure suppresses all effective settings, including the theme.
 
 | Outcome | Behavior |
 | --- | --- |
@@ -578,7 +646,21 @@ Keep discovery evidence and issues visible. In the conflict example, only `codex
 
 ## Implementation Direction
 
-Keep file values out of Commander defaults so [option conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Use one set of command definitions for all three formats. Reject empty lists for repeatable options and identify configurable options in command help.
+Keep file values out of Commander defaults so [option conflicts](../../src/cli/commands/codex-bench.ts) apply only to arguments supplied together. Use one schema for all three formats. Identify helper commands and aliases independently of file sections. The [startup integration](../../src/cli/program/configuration.ts) must collect direct helper flags even when their file settings come from `[cli]` and keep Interactive flags local to that session. Reject empty lists for repeatable options and identify configurable options in command help.
+
+### Schema generation
+
+Share declarative section membership, key names, value kinds, repetition rules and choice sets between the [runtime schema](../../src/cli/configuration/schema.ts) and a standalone Node generator. Put the data in a small, dependency-free `.mjs` module with literal types preserved through JSDoc. Import it directly from the TypeScript validators and Node script. This avoids starting the CLI or loading its TypeScript import graph during generation. Keep descriptions, examples and JSON Schema construction in the build scripts. The CLI never loads the generated artifact.
+
+Extend the [build command](../../package.json) in this order.
+
+```sh
+node scripts/generate-embedded-version.mjs && tsdown && node scripts/generate-config-schema.mjs
+```
+
+The [version generator](../../scripts/generate-embedded-version.mjs) prepares source before bundling. The schema generator writes the final distribution file after [bundling](../../tsdown.config.ts). Declare `http://json-schema.org/draft-04/schema#` as the schema dialect and restrict `$ref` to fragments within the file. Create the destination directory, emit stable UTF-8 JSON with a final newline, skip identical writes and fail the build on generation or write errors. Keep the generated file out of Git. The package already includes `dist`.
+
+Pass the selected format from the [loader](../../src/cli/configuration/loader.ts) to [file validation](../../src/cli/configuration/validation.ts) so the metadata exception works even when the displayed path is masked. Keep the private parser API unchanged.
 
 ### Loading and diagnostics
 
@@ -600,19 +682,20 @@ Run these checks through the packaged Node CLI where applicable, using synthetic
 | --- | --- |
 | [Discovery](#user-directory-priority) | Directory priority beats extension priority. Check platform and XDG roots, missing and inaccessible paths, shadowed files, dangling links and [overlapping selections](#overlapping-selections) with masked paths. |
 | [Loading](#loading-and-diagnostics) | Use small injected byte limits in routine tests. Manually verify the 1 MiB boundary with and without a BOM. Report both definition sites and omit positions for decoding failures. |
-| [Startup and precedence](#source-priority) | Both Interactive entry points agree. Explicit and disabled modes skip discovery. Flag-like values and tokens after `--` cannot switch modes. Overrides preserve unrelated settings and sources. |
-| [Flag support](#flag-support-matrix) | TOML, JSONC and JSON enforce identical scope and normalization. Preserve case-sensitive IDs, including embedded `=`. Test boolean overrides and CLI-only controls. |
-| [Codex execution](#codex-speed-and-reasoning-effort) | Check SDK effort compatibility, tier mappings, inheritance, [timeout boundaries](#codex-timeout-units) and analyzer overrides. |
+| [Startup and precedence](#source-priority) | Both Interactive entry points agree. Explicit and disabled modes skip discovery. Flag-like values and tokens after `--` cannot switch modes. Check project `[cli]` over user `[interactive]`, same-file Interactive overrides and explicit flags. Preserve unrelated settings and sources. |
+| [Editor schema](#configuration-schema-and-editor-support) | Check generated constraints, package contents and editor behavior. With the artifact absent, verify unchanged preferences, zero file opens or requests for referenced schemas and no metadata values in diagnostics. |
+| [Flag support](#flag-support-matrix) | TOML, JSONC and JSON enforce identical preference scope and normalization. Preserve case-sensitive IDs, including embedded `=`. Test boolean overrides and CLI-only controls. |
+| [Codex execution](#codex-speed-and-reasoning-effort) | Check SDK effort compatibility, tier mappings, inheritance, [timeout boundaries](#codex-timeout-units) and analyzer overrides. Verify that direct header suggestions ignore shared helper settings. |
 | [Benchmarks](#benchmark-selection-compatibility) | Reject conflicts. Compare replacements and duplicate pairs with generated trials. Test [overflow](#benchmark-workload-counts) at each step and recovery with smaller overrides. With `--json` and redirected stderr, unsafe counts exit 2 before prompt I/O or Codex startup. |
-| [Validation](#validation-scope) | Malformed files, namespaces and sections affect only the documented commands and aliases. Doctor distinguishes invalid sections from blocked ones. |
+| [Validation](#validation-scope) | Reject former command sections. Distinguish global, shared helper and section errors. Verify the retained theme, unaffected commands and alias behavior. |
 | [Session retention](#session-retention-presentation) | Check mode, source, consent timing and one-time display across retries. Cover exact fit, one column less, wrapping, both palettes, plain output and JSON. |
-| [Doctor](#doctor-configuration-inspection) | Check option placement, help without discovery, issue counts and exit codes. Compare compact text with the full evidence in Details and JSON. Verify the Interactive snapshot and final return without another prompt. Configuration-only inspection never starts workflows, dependency checks or Codex. |
+| [Doctor](#doctor-configuration-inspection) | Check option placement, help without discovery, issue counts and exit codes. Compare compact text with the full evidence in Details and JSON. Distinguish `[cli]` from CLI flags even when values match. Verify the Interactive snapshot and final return without another prompt. Configuration-only inspection never starts workflows, dependency checks or Codex. |
 
 Use the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and [testing guide](../guides/testing.md) to place checks. Reuse the [SDK](../../test/codex-benchmark/speed-wiring.codex.test.ts), [app-server](../../test/codex-benchmark/app-server-speed-wiring.codex.test.ts) and [helper](../../test/codex-adapters/direct/execution-transport.app.test.ts) fixtures.
 
 ## Related Plans
 
-- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) includes the [Doctor presentation revision](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-72-doctor-configuration-presentation-and-interactive-behavior) before final verification. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
+- [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) covers [shared helper defaults](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-73-shared-codex-helper-defaults) and [schema generation](../plans/plan-2026-12-13-unified-cli-configuration.md#phase-74-configuration-schema-generation-and-editor-support) before final verification. The [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks progress and verification.
 
 These completed plans describe the existing command contracts.
 
