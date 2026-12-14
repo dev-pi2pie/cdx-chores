@@ -8,7 +8,7 @@ agent: codex
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Helpers share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
+Interactive and direct commands with Codex execution options share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
@@ -60,7 +60,7 @@ Former command sections such as `[rename.batch]` are rejected. Move only prefere
 | `interactive`                                 | All Codex helper requests in that session                       |
 | `codex-bench`                                 | Fresh benchmark warm-ups and measured trials                    |
 
-Place execution options after the adopted command. Root and parent commands do not accept them. Direct `data query --codex-suggest-headers` and `data extract --codex-suggest-headers` / `--codex-suggest-shape` keep inherited model/provider selection and the `low` helper default. Direct `rename cleanup` and deterministic Markdown commands also do not expose these options.
+Place execution options after the adopted command. Root and parent commands do not accept them. Direct `data query --codex-suggest-headers` and `data extract --codex-suggest-headers` / `--codex-suggest-shape` ignore all `[cli]` helper preferences, including timeout and retention. They inherit model and provider, request `low` effort, use the 30-second default and keep sessions. Direct `rename cleanup` and deterministic Markdown commands also do not expose these options.
 
 `codex-bench` accepts repeated model and speed flags for a matrix, or repeated `--case MODEL=SPEED` entries for exact pairs. Provider and reasoning effort each take one value for the invocation. See [Codex Benchmark](codex-benchmark.md) for examples and how to read the results.
 

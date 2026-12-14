@@ -72,7 +72,7 @@ cdx-chores data query codex ./examples/playground/data-extract/stacked-merged-ba
 
 ### Codex execution selection
 
-The `codex` child uses `[cli]`. Explicit flags override file settings.
+The `codex` child uses `[cli]` helper preferences. Explicit flags override file settings. Direct `data query --codex-suggest-headers` ignores these preferences, including timeout and retention.
 
 | Option                              | Without a flag or file setting                               |
 | ----------------------------------- | --------------------------------------------------- |

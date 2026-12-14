@@ -204,7 +204,7 @@ The root-level form is rejected. Without a flag or a timeout in `[interactive]` 
 
 The direct embedded helpers `data extract --codex-suggest-shape` and `data extract --codex-suggest-headers` remain default-only and do not accept a command-local `--codex-timeout` option in this release.
 
-Those direct helpers also do not accept `--codex-model`, `--codex-provider`, or `--codex-reasoning-effort`: they inherit model/provider and request effort `low`. Interactive suggestions instead receive the execution settings supplied to the explicit `interactive` command, preserved across review and backtracking. See [Codex Execution Configuration](codex-execution-configuration.md) for the supported flags and session behavior.
+Those direct helpers also do not accept `--codex-model`, `--codex-provider`, or `--codex-reasoning-effort`: they inherit model/provider and request effort `low`. These direct suggestions ignore `[cli]` helper preferences, including retention. Interactive suggestions use the session settings from files and flags across review and backtracking. See [Codex Execution Configuration](codex-execution-configuration.md) for the supported flags and session behavior.
 
 Choose:
 

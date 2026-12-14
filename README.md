@@ -87,7 +87,7 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 
 The Codex SDK baseline for `v0.2.3-canary.4` is `@openai/codex-sdk` `0.177.4`.
 
-Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Direct helpers and Interactive share `[cli]` defaults. Within each file `[interactive]` overrides them for the menu. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
+Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Direct commands with Codex execution options and Interactive share `[cli]` defaults. Within each file `[interactive]` overrides them for the menu. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
 
 Inspect the configuration and reported catalog without drafting a helper result:
 
