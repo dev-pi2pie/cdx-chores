@@ -20,6 +20,12 @@ type RootInfo = {
 type Directory = { path: string; alias: string };
 const formats: Format[] = ["toml", "jsonc", "json"];
 
+// POSIX must traverse each directory (including symlinks) before interpreting "..".
+function resolvePosix(directory: string, filename: string) {
+  if (posix.isAbsolute(filename)) return filename;
+  return directory.endsWith("/") ? directory + filename : directory + "/" + filename;
+}
+
 function qualified(value: string, windows: boolean) {
   if (value.includes("\0")) return false;
   if (!windows) return posix.isAbsolute(value);
@@ -37,7 +43,24 @@ export function configurationPaths(input: DiscoveryInput) {
   const env = input.env ?? process.env;
   const roots: RootInfo[] = [];
   const cwd = { path: input.cwd, alias: "." };
-  const aliases: Directory[] = [cwd];
+  const aliases: Directory[] = [];
+
+  // path.relative collapses parent components in both operands and can mislabel the file.
+  function addAlias(directory: Directory) {
+    if (!windows && directory.path.split("/").includes("..")) return;
+    aliases.push({ path: path.normalize(directory.path), alias: directory.alias });
+  }
+  addAlias(cwd);
+
+  function explicitAlias(filename: string) {
+    if (!windows && filename.split("/").includes("..")) return "<external>";
+    for (const root of aliases.sort((a, b) => b.path.length - a.path.length)) {
+      const part = path.relative(root.path, filename);
+      if (part === ".." || part.startsWith(".." + path.sep) || path.isAbsolute(part)) continue;
+      return part ? root.alias + path.sep + part : root.alias;
+    }
+    return "<external>";
+  }
 
   function root(
     variable: RootInfo["variable"],
@@ -51,7 +74,7 @@ export function configurationPaths(input: DiscoveryInput) {
     };
     roots.push(info);
     let value = raw;
-    if (info.state === "available") info.origin = "environment";
+    if (value && info.state === "available") info.origin = "environment";
     else {
       try {
         value = fallback?.();
@@ -61,8 +84,8 @@ export function configurationPaths(input: DiscoveryInput) {
       if (!value || !qualified(value, windows)) return;
       info.origin = variable === "APPDATA" ? "conventional" : "system";
     }
-    const directory = { path: path.normalize(value!), alias };
-    aliases.push(directory);
+    const directory = { path: value, alias };
+    addAlias(directory);
     return directory;
   }
 
@@ -84,7 +107,9 @@ export function configurationPaths(input: DiscoveryInput) {
     for (const format of formats) {
       const suffix = path.join(...parts, "cdx-chores." + format);
       target.push({
-        filename: path.join(directory.path, suffix),
+        filename: windows
+          ? win32.join(directory.path, suffix)
+          : resolvePosix(directory.path, suffix),
         alias: directory.alias + path.sep + suffix,
         format,
       });
@@ -109,17 +134,11 @@ export function configurationPaths(input: DiscoveryInput) {
       explicit.push({ filename: null, alias: "<external>" });
       return { platform, roots, user, project, explicit };
     }
-    const filename = path.resolve(input.cwd, input.path);
-    let alias = "<external>";
-    // Prefer the most specific known root. Never show a parent traversal.
-    for (const root of aliases.sort((a, b) => b.path.length - a.path.length)) {
-      const part = path.relative(root.path, filename);
-      if (part === ".." || part.startsWith(".." + path.sep) || path.isAbsolute(part)) continue;
-      alias = part ? root.alias + path.sep + part : root.alias;
-      break;
-    }
+    const filename = windows
+      ? win32.resolve(input.cwd, input.path)
+      : resolvePosix(input.cwd, input.path);
     const format = formats.find((f) => filename.endsWith("." + f));
-    explicit.push({ filename, alias, format });
+    explicit.push({ filename, alias: explicitAlias(filename), format });
   }
   return { platform, roots, user, project, explicit };
 }

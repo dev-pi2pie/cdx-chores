@@ -131,6 +131,13 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
     expect(sources).toHaveLength(1);
     expect(sources[0]?.selected?.alias).toBe(alias);
   }
+  const sources = await check({
+    ...unix,
+    env: { ...unix.env, XDG_CONFIG_HOME: "/work/link/.." },
+    mode: "explicit",
+    path: "./here.toml",
+  });
+  expect(sources[0]?.selected?.alias).toBe("./here.toml");
   expect(
     (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[0]?.selected?.alias,
   ).toBe("<external>");

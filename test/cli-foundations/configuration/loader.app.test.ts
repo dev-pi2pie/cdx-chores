@@ -61,6 +61,39 @@ test("same-file selections are processed once using open file identities", () =>
     expect(JSON.stringify(conflict)).not.toContain(cwd);
   }));
 
+test.skipIf(process.platform === "win32")(
+  "POSIX configuration paths traverse directories before resolving parent components",
+  () =>
+    withTempFixtureDir("config", async (cwd) => {
+      const input = await fixture(cwd);
+      const target = join(input.env.XDG_CONFIG_HOME, "settings");
+      await mkdir(target);
+      await symlink(target, join(cwd, "link"));
+      const name = "cdx-chores.toml";
+      const contents = '[cli]\ncolor-theme = "light"';
+      await writeFile(join(input.env.XDG_CONFIG_HOME, name), contents);
+      await writeFile(join(cwd, name), '[cli]\ncolor-theme = "dark"');
+
+      const explicit = async (path: string) =>
+        (await loadConfiguration({ ...input, mode: "explicit", path })).files;
+      for (const path of [`link/../${name}`, `${cwd}/link/../${name}`]) {
+        expect(await explicit(path)).toMatchObject([
+          { source: "explicit", alias: "<external>", text: contents },
+        ]);
+      }
+      for (const entry of ["missing", name]) {
+        expect(await explicit(`${entry}/../${name}`)).toMatchObject([
+          { source: "explicit", failure: { code: "unavailable" } },
+        ]);
+      }
+      const env = { XDG_CONFIG_HOME: `${cwd}/link/..` };
+      expect((await loadConfiguration({ ...input, env })).files[0]).toMatchObject({
+        source: "user",
+        text: contents,
+      });
+    }),
+);
+
 test("explicit files enforce byte limits including BOM before decoding", () =>
   withTempFixtureDir("config", async (cwd) => {
     const input = { ...(await fixture(cwd)), mode: "explicit", path: "alternative.json" } as const;

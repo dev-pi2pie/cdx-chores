@@ -1,6 +1,7 @@
 ---
 title: "CLI configuration"
 created-date: 2026-12-14
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -35,6 +36,8 @@ cdx-chores --no-config doctor config
 [Doctor](../../README.md#doctor) reports the selected files, effective settings, sources and issues without starting Codex or checking dependencies. The JSON report includes discovery details such as shadowed files. Exit status is `0` for a healthy configuration and `2` for configuration errors. In the menu, choose **Doctor → Configuration** to inspect the current session, including its explicit flags.
 
 Place file selectors before the command. Choose at most one per invocation.
+
+For `--config`, relative paths start in the working directory. On macOS and Linux, `link/../prefs.toml` follows `link` before moving to its parent. If `link` is missing or points to a regular file, the command fails. Doctor masks explicit paths containing a `..` component as `<external>` on these systems.
 
 | Mode | Highest to lowest priority for each preference |
 | --- | --- |

@@ -94,6 +94,8 @@ Check the same filenames independently in the invocation's working directory (`$
 
 Determine the format from each selected filename, even when it links to a target with a different name. Check regular-file status and compare identities on the open handles used for [bounded reads](#loading-and-diagnostics). This covers identical paths, symbolic links and hard links.
 
+On POSIX systems, preserve directory traversal in explicit paths and automatic discovery roots. Let the filesystem follow symlinks before processing `..`. For display, mask explicit paths containing a `..` component as `<external>` and exclude roots containing `..` from alias matching. Normalizing either path for comparison could identify a different file.
+
 | User and project selections | Result |
 | --- | --- |
 | Different files | Validate each independently and apply [source priority](#source-priority). |
