@@ -196,9 +196,15 @@ Run the [configuration spike](../../scripts/spikes/cli-configuration-limits.mjs)
 node scripts/spikes/cli-configuration-limits.mjs --help
 node scripts/spikes/cli-configuration-limits.mjs
 node scripts/spikes/cli-configuration-limits.mjs --keep-results
+bun run build
+node scripts/spikes/cli-configuration-limits.mjs --startup
 ```
 
 The spike builds the private loader in memory and writes one padded JSON file at a time. The report on stdout lists the total bytes, BOM presence and outcome. Only inputs one byte over the limit should report `bytes`. The [job record](../plans/jobs/2026-12-13-unified-cli-configuration.md) tracks the results.
+
+Use `--startup` after building to compare `doctor config --json` with `--no-config doctor config --json`. Four pairs of fresh Node.js processes alternate which mode runs first. Each uses the same isolated environment and directory with one project file. The spike checks that the theme comes from the project in automatic mode and from defaults in disabled mode.
+
+The JSON report includes the platform, Node.js version, project size in bytes and each sample’s mode, elapsed milliseconds and peak resident memory in KiB. Timing covers process launch through exit, including the measurement hook and report generation. These observations describe the complete invocation and have no pass threshold.
 
 Each invocation uses a unique directory under `examples/playground/.tmp-smoke/cli-configuration-limits/`. The spike cleans up on success, failure and cancellation. If ownership is uncertain, it stops and reports the directory for inspection. On success, `--keep-results` saves only `summary.json` and prints its path to stderr.
 

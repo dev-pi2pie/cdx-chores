@@ -5,12 +5,13 @@ import { spawn } from "node:child_process";
 export function runChild(
   executable,
   args,
-  { signal, cwd, input, timeout = 30000, capture = false, maxOutputBytes = 16384 },
+  { signal, cwd, env, input, timeout = 30000, capture = false, maxOutputBytes = 16384 },
 ) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       cwd,
+      env,
       stdio: [input === undefined ? "ignore" : "pipe", capture ? "pipe" : "ignore", "pipe"],
     });
     let output = "";
