@@ -72,7 +72,7 @@ test("Doctor reports platform-specific aliases and visible preferences without e
     expect(output).toContain("Loaded files");
     expect(output).toContain("Shadowed files");
     expect(output).not.toContain("project · missing");
-    expect(output).toContain("1m (user)");
+    expect(output).toContain("1m (user [interactive])");
     expect(output).toContain("matrix · pairs 4");
     expect(snapshot.sections.interactive.effective?.["codex-timeout"]?.value).toBe(60000);
   }
@@ -107,8 +107,8 @@ test("configuration wraps escaped paths, wide values and sources without droppin
   };
   const wide = render();
   expect(wide).toContain("./sub/測試-\\u001bname.toml");
-  expect(wide).toContain("模型模型-1234567890 (explicit)");
-  const keyLine = wide.split("\n").find((line) => line.includes("codex-model"))!;
+  expect(wide).toContain("模型模型-1234567890 (explicit [interactive])");
+  const keyLine = wide.split("\n").find((line) => line.includes("模型模型"))!;
   const fit = getDisplayWidth(keyLine);
   expect(render(fit)).toContain(keyLine);
   for (const columns of [fit - 1, 23, 8]) {
@@ -141,6 +141,7 @@ test("compact discovery distinguishes empty searches, unavailable roots and disa
     const text = config.stdout.text;
     expect(text).toStartWith("cdx-chores doctor config\n\n0 issues · 0 actions\n");
     expect(text).not.toMatch(/private|missing|\]  valid/);
+    expect(text).toContain("[interactive]\n  Uses [cli] helper settings");
     expect(text.indexOf("codex-model")).toBeLessThan(text.indexOf("codex-provider"));
     const render = (view: "summary" | "details") => {
       const { runtime, stdout } = capture();

@@ -1,4 +1,4 @@
-import type { PreferenceValue } from "../../configuration/schema";
+import type { Preference, PreferenceValue } from "../../configuration/schema";
 import type { CliRuntime } from "../../types";
 import { describeDiscovery } from "./discovery";
 import { configurationOutput, type ConfigurationOutput } from "./output";
@@ -130,6 +130,26 @@ const settingOrder = [
   "show-token-usage",
 ];
 
+function usesSharedSettings({ cli, interactive }: ConfigurationReport["sections"]) {
+  const shared = cli?.effective;
+  if (
+    !shared ||
+    cli.status !== "valid" ||
+    interactive?.status !== "valid" ||
+    !interactive.effective
+  )
+    return false;
+  return Object.entries(interactive.effective).every(([key, setting]) => {
+    const other = shared[key as Preference];
+    return (
+      other &&
+      setting.value === other.value &&
+      setting.source === other.source &&
+      setting.sourceSection === other.sourceSection
+    );
+  });
+}
+
 export function renderConfigurationReport(runtime: CliRuntime, report: ConfigurationReport) {
   const output = configurationOutput(runtime);
   const { line, heading, field } = output;
@@ -144,11 +164,17 @@ export function renderConfigurationReport(runtime: CliRuntime, report: Configura
     line();
     heading("[" + name + "]", section.status === "valid" ? "" : section.status);
     if (!section.effective) continue;
+    if (name === "interactive" && usesSharedSettings(report.sections)) {
+      line("  Uses [cli] helper settings");
+      continue;
+    }
     const entries = Object.entries(section.effective).sort(
       ([a], [b]) => settingOrder.indexOf(a) - settingOrder.indexOf(b),
     );
-    for (const [key, { value, source }] of entries) {
-      field(key, displayValue(value), source === "inherited" ? "" : "(" + source + ")", 24);
+    for (const [key, { value, source, sourceSection }] of entries) {
+      const label = source === "cli" ? "CLI flag" : source;
+      const origin = sourceSection ? label + " [" + sourceSection + "]" : label;
+      field(key, displayValue(value), source === "inherited" ? "" : "(" + origin + ")", 24);
     }
     if (section.workload) {
       const { pairs, warmups, measured, total } = section.workload;

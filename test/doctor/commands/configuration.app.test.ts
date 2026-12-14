@@ -125,8 +125,8 @@ test("Interactive Configuration ends the session after reporting the startup sna
       expect(result.out.match(/cdx-chores doctor config/g)).toHaveLength(1);
       expect(result.out).toContain("Loaded files");
       expect(result.out).toContain("validation errors");
-      expect(result.out).toContain("90s (explicit)");
-      expect(result.out).toContain("MixedCase (cli)");
+      expect(result.out).toContain("90s (explicit [interactive])");
+      expect(result.out).toContain("MixedCase (CLI flag)");
       expect(result.out).toContain("[codex-bench]  invalid");
       expect(result.out).not.toContain("Cancelled.");
       expect(select).toHaveBeenCalledTimes(1);
@@ -140,6 +140,27 @@ test("Interactive Configuration ends the session after reporting the startup sna
       inspect.mockRestore();
       output.mockRestore();
       select.mockRestore();
+    }
+  }));
+
+test("equal normalized speeds still identify the section supplying the menu setting", () =>
+  withTempFixtureDir("doctor-sources", async (cwd) => {
+    const args = ["--config", "prefs.toml", "doctor", "config"];
+    await writeFile(
+      join(cwd, "prefs.toml"),
+      '[cli]\ncodex-speed="fast"\n[interactive]\ncodex-speed="FAST"',
+    );
+    const text = await invoke(cwd, ...args);
+    expect(text.status).toBe(0);
+    expect(text.out).toContain("fast (explicit [cli])");
+    expect(text.out).toContain("fast (explicit [interactive])");
+    const { sections } = JSON.parse((await invoke(cwd, ...args, "--json")).out).configuration;
+    for (const name of ["cli", "interactive"]) {
+      expect(sections[name].effective["codex-speed"]).toEqual({
+        value: "fast",
+        source: "explicit",
+        sourceSection: name,
+      });
     }
   }));
 
@@ -174,7 +195,26 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(conflict.output).toMatch(/2:1\s+codex-speed\s+3:1\s+case/);
     expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(conflict.config.sections.interactive.status).toBe("valid");
-    const unknown = await report("[unknown]");
+    const helper = await report(
+      '[cli]\ncolor-theme="light"\ncodex-speed="bad"\n[codex-bench]\nruns=1',
+    );
+    expect(helper.issue.scope).toBe("helper");
+    expect(helper.config.sections.cli).toEqual({
+      status: "invalid",
+      effective: {
+        "color-theme": { value: "light", source: "explicit", sourceSection: "cli" },
+      },
+    });
+    expect(helper.config.sections.interactive).toEqual({ status: "blocked", effective: null });
+    expect(helper.config.sections["codex-bench"].status).toBe("valid");
+    expect(helper.output).toMatch(
+      /\[cli\]  invalid\s+color-theme\s+light \(explicit \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+codex-model/,
+    );
+    const global = await report('[cli]\ncolor-theme="light"\nwrong=true');
+    expect(global.config.sections.cli.effective).toBeNull();
+    expect(global.output).not.toContain("light");
+    const unknown = await report("[rename.batch]");
+    expect(unknown.issue.action).toContain("command-specific choices");
     expect(unknown.output).toContain("Loaded files");
     expect(unknown.output).toContain("validation errors");
     expect(unknown.output).not.toContain("Failed selections");
