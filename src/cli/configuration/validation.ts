@@ -5,6 +5,7 @@ import {
   type Position,
   type Span,
 } from "../../structured-data";
+import { comparisonKeys } from "../../configuration-schema.mjs";
 import type { LoadedFile } from "./loader";
 import type { FileSource } from "./paths";
 import {
@@ -46,7 +47,7 @@ export interface Issue {
 }
 
 export const sectionNames = Object.keys(sections) as Section[];
-export const comparisonKeys = ["codex-model", "codex-speed", "case"] as const;
+export { comparisonKeys };
 
 export function comparisonConflict(values: Record<string, unknown>) {
   const keys = comparisonKeys.filter(

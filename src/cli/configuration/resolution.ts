@@ -2,7 +2,13 @@ import { DEFAULT_CODEX_REQUEST_TIMEOUT_MS } from "../../utils/codex-timeout";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { resolveCodexExecution } from "../../utils/codex-execution";
 import type { ConfigurationLoad } from "./loader";
-import { sections, type Preference, type PreferenceValue, type Section } from "./schema";
+import {
+  sections,
+  type Preference,
+  type PreferenceRule,
+  type PreferenceValue,
+  type Section,
+} from "./schema";
 import {
   comparisonConflict,
   comparisonKeys,
@@ -25,7 +31,7 @@ type Normalized<Rule> = Rule extends "integer"
 
 // Only values explicitly supplied and normalized by the CLI option parsers belong here.
 export type CliOverrides = {
-  [S in Section]?: { [K in keyof (typeof sections)[S]]?: Normalized<(typeof sections)[S][K]> };
+  [S in Section]?: { [K in keyof (typeof sections)[S]]?: Normalized<PreferenceRule<S, K>> };
 };
 
 type Layer = { source: Source; values: Settings };

@@ -1,4 +1,5 @@
 import type { BenchmarkCase } from "../../adapters/codex/benchmark/types";
+import { sections } from "../../configuration-schema.mjs";
 import type { ValueKind } from "../../structured-data";
 import type { CodexExecutionOptions } from "../../utils/codex-execution";
 import { parseTimeoutMilliseconds } from "../../utils/codex-timeout";
@@ -9,37 +10,31 @@ function execution<K extends keyof CodexExecutionOptions>(field: K) {
   return (input: string) => parseExecutionValue(field, input);
 }
 
-const common = {
-  "codex-provider": execution("provider"),
-  "codex-reasoning-effort": execution("reasoningEffort"),
-  "session-retention": execution("sessionRetention"),
-};
+export { sections };
+type Sections = typeof sections;
+export type Section = keyof Sections;
+export type Preference = { [S in Section]: keyof Sections[S] }[Section];
+type RuleName = { [S in Section]: Sections[S][keyof Sections[S]] }[Section];
 
-const helper = {
-  ...common,
-  "codex-model": execution("model"),
-  "codex-speed": execution("speed"),
-  "codex-timeout": parseTimeoutMilliseconds,
-};
+const rules = {
+  theme: parseCliColorTheme,
+  model: execution("model"),
+  provider: execution("provider"),
+  effort: execution("reasoningEffort"),
+  retention: execution("sessionRetention"),
+  speed: execution("speed"),
+  timeout: parseTimeoutMilliseconds,
+  models: { list: execution("model") },
+  speeds: { list: execution("speed") },
+  cases: { list: parseBenchmarkCase },
+  integer: "integer",
+  boolean: "boolean",
+} as const satisfies Record<RuleName, Rule>;
 
-const benchmark = {
-  ...common,
-  "codex-model": { list: helper["codex-model"] },
-  "codex-speed": { list: helper["codex-speed"] },
-  case: { list: parseBenchmarkCase },
-  runs: "integer",
-  compact: "boolean",
-  "show-token-usage": "boolean",
-} as const;
-
-export const sections = {
-  cli: { "color-theme": parseCliColorTheme, ...helper },
-  interactive: helper,
-  "codex-bench": benchmark,
-};
-
-export type Section = keyof typeof sections;
-export type Preference = keyof typeof helper | keyof typeof benchmark | "color-theme";
+export type PreferenceRule<
+  S extends Section,
+  K extends keyof Sections[S],
+> = (typeof rules)[Sections[S][K] & RuleName];
 
 export function isSection(name: string): name is Section {
   return Object.hasOwn(sections, name);
@@ -77,9 +72,9 @@ export function parsePreference(
   kind: ValueKind,
   input: unknown,
 ): ParsedPreference {
-  const rules: Readonly<Record<string, Rule>> = sections[section];
   if (!supports(section, key)) return { error: "unknown" };
-  const rule = rules[key]!;
+  const names: Readonly<Record<string, RuleName>> = sections[section];
+  const rule = rules[names[key]!];
   const invalid = { error: "invalid" } as const;
   if (rule === "integer") {
     return kind === "integer" && isRunCount(input) ? { value: input } : invalid;
@@ -88,13 +83,13 @@ export function parsePreference(
     return kind === "boolean" && typeof input === "boolean" ? { value: input } : invalid;
   }
   if (typeof rule === "function") {
-    const value = kind === "string" ? parseString(rule, input) : undefined;
+    const value = kind === "string" ? parseString<Scalar | undefined>(rule, input) : undefined;
     return value === undefined ? invalid : { value };
   }
   if (kind !== "array" || !Array.isArray(input) || !input.length) return invalid;
   const values = [];
   for (const [index, item] of input.entries()) {
-    const value = parseString(rule.list, item);
+    const value = parseString<ListItem>(rule.list, item);
     if (value === undefined) return { ...invalid, index };
     values.push(value);
   }

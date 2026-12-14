@@ -1,6 +1,7 @@
+import { CLI_COLOR_THEMES } from "../configuration-schema.mjs";
 import type { TerminalTheme, TerminalThemeReading } from "./terminal-theme/reading";
 
-export const CLI_COLOR_THEMES = ["auto", "light", "dark"] as const;
+export { CLI_COLOR_THEMES };
 
 export type CliColorTheme = (typeof CLI_COLOR_THEMES)[number];
 
