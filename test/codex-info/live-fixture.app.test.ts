@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { once } from "node:events";
 import { access } from "node:fs/promises";
+import { join } from "node:path";
 
 import { withLiveCodexFixture } from "./live-fixture";
 
@@ -8,8 +9,10 @@ describe("Codex live fixture ownership", () => {
   test("cleans up a rejected configuration without replacing its original failure", async () => {
     const original = new Error("configuration rejected");
     let scratch = "";
-    const run = withLiveCodexFixture(async ({ root, start, close }) => {
+    const run = withLiveCodexFixture(async ({ root, env, start, close }) => {
       scratch = root;
+      expect(env.HOME).toBe(join(root, "home"));
+      expect(env.USERPROFILE).toBe(env.HOME);
       const owned = start({ executable: process.execPath, args: ["-e", "process.exit(1)"] });
       await once(owned.child, "exit");
       await close(owned);

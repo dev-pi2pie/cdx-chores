@@ -99,6 +99,7 @@ export async function withLiveCodexFixture(
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH,
       HOME: join(root, "home"),
+      USERPROFILE: join(root, "home"),
       TMPDIR: join(root, "tmp"),
       XDG_CONFIG_HOME: join(root, "config"),
       XDG_DATA_HOME: join(root, "data"),
