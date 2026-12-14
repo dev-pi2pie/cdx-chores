@@ -114,4 +114,24 @@ Ten packaged Node.js checks on macOS covered text and JSON for empty discovery, 
 
 Review of `61416c4e..cdac6f6c` found that Windows fixtures could read the real profile, palette assertions stopped at the report and alias checks stopped at the command action. `5fc7fb8d` isolates both home variables, checks the Light palette on unrelated and benchmark routes after a helper error and [compares a dry-run alias request with Doctor](../../../test/cli-foundations/configuration/helper-execution.app.test.ts). Documentation review clarified which direct suggestions ignore helper choices and why benchmarks use their own section. Both reviews of `61416c4e..fa237210` found no remaining actionable issues.
 
-The managed suites passed 2,839 unit cases and 2,876 application cases before the final fixture changes. At `5fc7fb8d`, 63 focused cases passed across 13 files, along with lint, formatting and repository-scoped type checking. The fresh Node.js build passed isolated Doctor text and JSON checks for automatic, explicit and disabled files, precedence, migration and helper errors. The unrestricted type check still reported the six baseline playground errors. Codex requests used synthetic fixtures only.
+The managed run started at `5fe5f016` and passed 2,839 unit cases and 2,876 application cases before the final fixture checks. At `5fc7fb8d`, 63 focused cases passed across 13 files, along with lint, formatting and repository-scoped type checking. The fresh Node.js build passed isolated Doctor text and JSON checks for automatic, explicit and disabled files, precedence, migration and helper errors. The unrestricted type check still reported the six baseline playground errors. Codex requests used synthetic fixtures only.
+
+## Phase 7.4. Configuration schema generation and editor support
+
+The CLI and [Node generator](../../../scripts/generate-config-schema.mjs) share [section and value definitions](../../../src/configuration-schema.mjs). The build generates `dist/schemas/cdx-chores.schema.json` after bundling. The [execution guide](../../guides/codex-execution-configuration.md#editor-schema) explains local and version-pinned references. JSON and JSONC accept nonblank root `$schema` strings. TOML directives remain comments. No dependency or parser changes were needed.
+
+Review of `590c242d..a84c5d82` found a difference between the editor patterns and CLI lowercasing for the Kelvin sign and an overly strict build-order assertion. `d8ae0abd` aligns the patterns and checks the relative order of the three required build steps. Both reviews of `590c242d..d8ae0abd` found no remaining actionable issues.
+
+### Package and CLI verification
+
+The managed run started with the changes in `f9dd5357` and passed 2,842 unit cases and 2,880 application cases. At `d8ae0abd`, 40 focused cases across nine files and the recurring checks passed. The unrestricted type check still reported the six baseline playground errors. No installed Codex checks or live requests ran.
+
+A clean build on macOS used Node.js 22.23.5 for both generators and `tsdown`. The 9,158-byte schema matched the Node.js 26.15.0 build byte for byte and appeared in `npm pack --dry-run --json`. [Generator tests](../../../test/cli-foundations/configuration/editor-schema.app.test.ts) checked the flag matrix, repeatable output and skipped writes. An injected write failure exited with status 1.
+
+Without the schema artifact, 12 packaged Doctor checks covered text and JSON with local, loopback and invalid metadata in JSON and JSONC. Positive controls verified the monitors. The CLI opened no referenced file, sent no HTTP request and displayed no reference value. The guide examples yielded the same preferences in all three formats.
+
+### Standalone schema verification
+
+Ajv 6.15.0 validated the artifact against its local Draft 4 meta-schema and passed 20 JSON and 20 JSONC cases parsed by the internal reader. Taplo 0.10.0 passed nine TOML checks with isolated configuration and no catalogs. Both `--schema` and a document-relative `#:schema` accepted a valid speed and rejected an unsupported one. Directive-only checks covered mixed-case retention and units, shared defaults alongside cases, the Kelvin sign, a trailing newline, unknown keys and conflicting selections. These manual checks used no editor or language server.
+
+A review question about trailing newlines did not reproduce. The CLI and generated patterns agreed on valid controls and rejected five line endings for theme, speed, reasoning effort, retention, timeout and case speed. Ajv rejected the newline examples for speed, timeout and cases. Taplo rejected the case example.
