@@ -1,6 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Command } from "commander";
+import { registerCliCommands } from "../../../src/cli/commands";
+import { prepareConfiguration } from "../../../src/cli/program/configuration";
 import { runCli as invoke } from "../../../src/command";
 import * as interactive from "../../../src/cli/interactive";
 import * as actions from "../../../src/cli/actions";
@@ -60,6 +63,23 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       menu.mockRestore();
       hint.mockRestore();
       process.exitCode = exitCode ?? 0;
+    }
+  }));
+
+test("a helper error leaves the configured palette active for other commands and benchmarks", () =>
+  withTempFixtureDir("config-palette", async (cwd) => {
+    await writeFile(join(cwd, "prefs.toml"), '[cli]\ncolor-theme="light"\ncodex-speed="bad"');
+    for (const path of [["font", "list"], ["codex-bench"]]) {
+      const { runtime } = createCapturedRuntime({ cwd });
+      const program = new Command();
+      registerCliCommands(program, runtime);
+      const command = path.reduce(
+        (parent, name) => parent.commands.find((cmd) => cmd.name() === name)!,
+        program,
+      );
+      await prepareConfiguration(runtime, command, { mode: "explicit", path: "prefs.toml" });
+      expect(runtime.configuration?.status).toBe("invalid");
+      expect(runtime.palette).toEqual({ theme: "light", origin: "explicit" });
     }
   }));
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Command } from "commander";
 import { runCli } from "../../../src/command";
@@ -139,6 +139,27 @@ test("direct header suggestions ignore shared helper settings and errors", async
     }),
   );
 }, 25_000);
+
+test("batch-rename sends the shared Doctor settings to the document analyzer", async () => {
+  await withSdkRecorder(
+    async (recorder) => {
+      const run = launcher(recorder);
+      await mkdir(join(recorder.cwd, "docs"));
+      await writeFile(join(recorder.cwd, "docs", "notes.md"), "# Weekly report\nProject notes.");
+      await writeFile(
+        join(recorder.cwd, "cdx-chores.toml"),
+        '[cli]\ncodex-model="Shared"\ncodex-timeout="55s"\n[interactive]\ncodex-model="Menu"',
+      );
+      const settings = JSON.parse(run(cli, "doctor", "config", "--json").stdout).configuration
+        .sections.cli.effective;
+      run(cli, "batch-rename", "docs", "--codex-docs", "--dry-run");
+      const [args] = recorder.readArgs();
+      expect(args?.[args.indexOf("--model") + 1]).toBe(settings["codex-model"].value);
+      expect(recorder.readTimeouts()).toEqual([55000]);
+    },
+    JSON.stringify({ suggestions: [{ filename: "notes.md", title: "Weekly report" }] }),
+  );
+}, 15000);
 
 test("rename batch and its alias preserve consent and scoped timeouts", () =>
   withTempFixtureDir("helper-alias", async (cwd) => {

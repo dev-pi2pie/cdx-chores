@@ -236,29 +236,25 @@ test("formats benchmark home and prompt paths, with both aliases giving absolute
     const prompt = join(home, "task.txt");
     const relativePrompt = relative(options.cwd, prompt);
     const prefix = process.platform === "win32" ? "%USERPROFILE%" : "~";
-    const fixtureOptions = { ...options, env: { ...options.env, USERPROFILE: options.cwd } };
     await writeFile(prompt, "Fixture prompt");
 
-    const json = await jsonBenchmark(fixtureOptions, ["--prompt-file", prompt]);
+    const json = await jsonBenchmark(options, ["--prompt-file", prompt]);
     expect(json.ok).toBe(true);
     expect(json.report.run.codexHome).toBe(`${prefix}${sep}${relative(options.cwd, home)}`);
     expect(json.report.prompt.path).toBe(`${prefix}${sep}${relativePrompt}`);
-    const compact = await startCliBenchmark(fixtureOptions, ["--compact", "--prompt-file", prompt])
+    const compact = await startCliBenchmark(options, ["--compact", "--prompt-file", prompt])
       .completion;
     expect(compact.ok).toBe(true);
     expect(compact.stdout).toContain(`Prompt source · ${prefix}${sep}${relativePrompt}`);
 
     for (const alias of ["--absolute", "--abs"]) {
-      const run = await jsonBenchmark(fixtureOptions, ["--prompt-file", relativePrompt, alias]);
+      const run = await jsonBenchmark(options, ["--prompt-file", relativePrompt, alias]);
       expect(run.ok).toBe(true);
       expect(run.report.run.codexHome).toBe(home);
       expect(run.report.prompt.path).toBe(prompt);
     }
-    const explicit = await startCliBenchmark(fixtureOptions, [
-      "--prompt-file",
-      relativePrompt,
-      "--abs",
-    ]).completion;
+    const explicit = await startCliBenchmark(options, ["--prompt-file", relativePrompt, "--abs"])
+      .completion;
     expect(explicit.ok).toBe(true);
     expect(explicit.stdout).toContain(`Prompt source · ${prompt}`);
   });

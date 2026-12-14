@@ -73,6 +73,7 @@ process.stdin.on("end", () => {
         return {
           PATH: process.env.PATH,
           HOME: home,
+          USERPROFILE: home,
           CODEX_HOME: codexHome,
           CDX_CHORES_CODEX_PATH: environmentPath,
         };

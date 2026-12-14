@@ -91,7 +91,10 @@ test("an explicit axis or case replaces the comparison and preserves independent
   await withRunnerFixture({}, async ({ options }) => {
     await writeFile(
       join(options.cwd, "cdx-chores.toml"),
-      `[codex-bench]
+      `[cli]
+color-theme="light"
+codex-speed="invalid"
+[codex-bench]
 codex-model=["model-b"]
 codex-speed=["standard","ultrafast"]
 codex-provider="fixture-provider"

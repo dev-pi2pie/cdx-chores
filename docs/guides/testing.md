@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-13
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -96,7 +96,7 @@ Automated tests and CI must never send prompts to a live model provider, use per
 | Application | Use an [SDK argument recorder](../../test/codex-adapters/direct/execution-transport.app.test.ts), a [simulated app-server](../../test/codex-benchmark/fixtures/benchmark-app-server.mjs) or a [synthetic SDK executable](../../test/codex-benchmark/fixtures/sdk-retention-executable.mjs). Check [invalid CLI inputs](../../test/codex-benchmark/benchmark-validation.app.test.ts) before any Codex launch. |
 | Codex | Use the installed CLI for [protocol and discovery checks](../../test/codex-info/live-protocol.codex.test.ts). Route model requests to a [loopback provider](../../test/codex-benchmark/fixtures/speed-provider.ts) that returns predetermined responses. |
 
-Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
+Build child environments from an allowlist. For model requests, set `HOME` and `CODEX_HOME` to temporary fixture directories. Set `USERPROFILE` to the fixture home as well when launching the CLI so Windows configuration discovery stays isolated. Keep generated threads, rollouts and retention operations inside the fixture. Apply the same rules to [focused runs](#focused-local-testing), where the managed runner does not provide isolation.
 
 If a required environment, executable or local provider is missing, fail the test before sending a prompt. Never fall back to the caller's environment, personal configuration or a live provider.
 

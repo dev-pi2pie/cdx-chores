@@ -131,6 +131,7 @@ export async function withRunnerFixture<T>(
         env: {
           PATH: process.env.PATH,
           HOME: root,
+          USERPROFILE: root,
           CODEX_HOME: home,
           CDX_CHORES_CODEX_PATH: executable,
         },
@@ -169,7 +170,7 @@ function fixtureEnvironment({ cwd, env: supplied }: CliBenchmarkOptions): NodeJS
   const executable = join(cwd, "codex-fixture.mjs");
   if (
     env.HOME !== cwd ||
-    (env.USERPROFILE !== undefined && env.USERPROFILE !== cwd) ||
+    env.USERPROFILE !== cwd ||
     env.CODEX_HOME !== home ||
     env.CDX_CHORES_CODEX_PATH !== executable ||
     Object.keys(env).some((key) => !fixtureKeys.has(key)) ||
