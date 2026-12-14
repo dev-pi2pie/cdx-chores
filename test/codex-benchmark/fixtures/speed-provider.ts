@@ -115,6 +115,7 @@ export async function captureSpeedRequest(
   baseline: (typeof speedCases)[number]["baseline"],
   exercise: (fixture: ProbeFixture) => Promise<void>,
   answers: string | readonly string[] = fixtureAnswer,
+  identity: "current" | "stale" = "current",
 ) {
   await access(codex, constants.X_OK);
   const requests: Record<string, unknown>[] = [];
@@ -147,7 +148,13 @@ export async function captureSpeedRequest(
       await writeFile(join(home, "config.toml"), loopbackConfig(home, baseline, provider.port));
       // Bind every child to this home and provider, including focused runs outside the managed suite.
       const probeEnv = Object.freeze(
-        loopbackEnvironment(root, baseline, provider.port, env.PATH, providerId),
+        loopbackEnvironment(
+          root,
+          baseline,
+          provider.port,
+          env.PATH,
+          identity === "stale" ? "stale" : providerId,
+        ),
       );
       await exercise({
         codex,

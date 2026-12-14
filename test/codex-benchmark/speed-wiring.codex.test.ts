@@ -1,9 +1,12 @@
-import { requireReadyProvider } from "./fixtures/loopback";
 import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { buildNodeCaller } from "./fixtures/runner";
 
 import {
   captureSpeedRequest,
   fixtureModel,
+  fixturePrompt,
+  fixtureAnswer,
   runSdkProbe,
   speedCases,
 } from "./fixtures/speed-provider";
@@ -21,11 +24,26 @@ test.each(speedCases)(
   15_000,
 );
 
-test("a stale SDK probe cannot send a prompt to a reused provider port", async () => {
-  const requests = await captureSpeedRequest("default", async ({ cwd, env }) => {
-    await expect(
-      requireReadyProvider(cwd, { ...env, FIXTURE_PROVIDER_ID: "stale" }),
-    ).rejects.toThrow("Unexpected Codex fixture provider");
-  });
+test("both SDK drivers reject a reused port before sending a prompt", async () => {
+  const requests = await captureSpeedRequest(
+    "default",
+    async (fixture) => {
+      const diagnostic = "Unexpected Codex fixture provider.";
+      await expect(runSdkProbe(fixture)).rejects.toThrow(diagnostic);
+      const driver = await buildNodeCaller(
+        join(import.meta.dir, "fixtures/sdk-retention-probe.ts"),
+        fixture.cwd,
+      );
+      const result = await fixture.start({
+        executable: "node",
+        args: [driver, "one-shot", fixturePrompt, fixtureAnswer],
+        timeoutMs: 8000,
+      }).completion;
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(diagnostic);
+    },
+    [],
+    "stale",
+  );
   expect(requests).toEqual([]);
-});
+}, 20000);
