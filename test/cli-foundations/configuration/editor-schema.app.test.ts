@@ -20,7 +20,7 @@ test("the standalone generator writes a stable, closed configuration schema", ()
     expect(text.endsWith("\n")).toBe(true);
     const schema = JSON.parse(text);
     expect(schema.$schema).toBe("http://json-schema.org/draft-04/schema#");
-    expect(schema.additionalProperties).toBe(false);
+    expect(schema).toMatchObject({ type: "object", additionalProperties: false });
     expect(Object.keys(schema.properties).sort()).toEqual([
       "$schema",
       "cli",
@@ -42,7 +42,7 @@ test("the standalone generator writes a stable, closed configuration schema", ()
       "codex-bench": [...common, "case", "runs", "compact", "show-token-usage"],
     })) {
       const section = schema.properties[name];
-      expect(section.additionalProperties).toBe(false);
+      expect(section).toMatchObject({ type: "object", additionalProperties: false });
       expect(Object.keys(section.properties).sort()).toEqual(keys.sort());
     }
     const cli = schema.properties.cli.properties;
@@ -72,6 +72,8 @@ test("the standalone generator writes a stable, closed configuration schema", ()
     for (const value of ["1Ms", "60S", "2M"]) expect(duration.test(value)).toBe(true);
     for (const value of ["0s", "2h", "2"]) expect(duration.test(value)).toBe(false);
     const bench = schema.properties["codex-bench"];
+    expect(bench.properties.compact.type).toBe("boolean");
+    expect(bench.properties["show-token-usage"].type).toBe("boolean");
     expect(bench.not.anyOf).toEqual([
       { required: ["case", "codex-model"] },
       { required: ["case", "codex-speed"] },
