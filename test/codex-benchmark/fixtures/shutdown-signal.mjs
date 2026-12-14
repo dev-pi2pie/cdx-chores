@@ -48,7 +48,12 @@ if (process.env.FIXTURE_RECORD_APP_SERVER === "1") {
     process.off("exit", recordNoSpawn);
     const receipt = join(owner.home, "app-server-spawn");
     writeFileSync(receipt, "starting", { flag: "wx" });
-    const child = spawn(executable, args, options);
+    // Exercise an actual failed spawn after the driver has verified the synthetic server.
+    const target =
+      process.env.FIXTURE_REJECT_APP_SERVER === "1"
+        ? join(owner.home, "missing-app-server")
+        : executable;
+    const child = spawn(target, args, options);
     // A partial write may contain a shorter, valid-looking PID.
     writeFileSync(receipt, `${child.pid ?? "not-started"}\n`);
     if (process.env.FIXTURE_READ_TURN_AFTER_EXIT === "1") {

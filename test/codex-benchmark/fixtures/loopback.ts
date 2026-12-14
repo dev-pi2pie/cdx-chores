@@ -1,3 +1,5 @@
+import { liveEnvironment } from "../../codex-info/fixtures/live-environment.ts";
+import { installedCodex } from "./paths.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -26,6 +28,22 @@ export function loopbackConfig(home: string, baseline: "default" | "fast", port:
   ].join("\n");
 }
 
+export function loopbackEnvironment(
+  root: string,
+  baseline: "default" | "fast",
+  port: number,
+  path: string | undefined,
+) {
+  return {
+    ...liveEnvironment(root, path),
+    CODEX_HOME: join(root, "home", ".codex"),
+    CDX_CHORES_CODEX_PATH: installedCodex,
+    NO_PROXY: "127.0.0.1",
+    FIXTURE_PROVIDER_PORT: String(port),
+    FIXTURE_SERVICE_TIER: baseline,
+  };
+}
+
 // Also check inside the two SDK drivers, which can be executed without Bun's test launcher.
 export function requireLoopbackProvider(cwd: string, env: NodeJS.ProcessEnv) {
   const root = join(cwd, "..");
@@ -33,23 +51,30 @@ export function requireLoopbackProvider(cwd: string, env: NodeJS.ProcessEnv) {
   const port = Number(env.FIXTURE_PROVIDER_PORT);
   const baseline = env.FIXTURE_SERVICE_TIER;
   if (
-    !env.FIXTURE_REPO_ROOT ||
-    env.CDX_CHORES_CODEX_PATH !== join(env.FIXTURE_REPO_ROOT, "node_modules", ".bin", "codex") ||
-    env.HOME !== join(root, "home") ||
-    env.USERPROFILE !== env.HOME ||
-    env.CODEX_HOME !== home ||
-    env.CODEX_API_KEY ||
-    env.OPENAI_API_KEY ||
+    !env.PATH ||
+    cwd !== join(root, "project") ||
     !Number.isInteger(port) ||
     port < 1 ||
     port > 65535 ||
     (baseline !== "default" && baseline !== "fast")
   )
     throw new Error("Expected an isolated Codex loopback environment.");
+  const allowed = loopbackEnvironment(root, baseline, port, env.PATH);
+  if (
+    // macOS initializes this process-local setting even for an empty environment.
+    Object.keys(env).some(
+      (key) =>
+        !(process.platform === "darwin" && key === "__CF_USER_TEXT_ENCODING") &&
+        !Object.hasOwn(allowed, key),
+    ) ||
+    Object.entries(allowed).some(([key, value]) => env[key] !== value)
+  ) {
+    throw new Error("Expected an isolated Codex loopback environment.");
+  }
   const actual = readFileSync(join(home, "config.toml"), "utf8");
   const expected = loopbackConfig(home, baseline, port);
   if (actual !== expected && actual !== 'model_reasoning_effort = "low"\n' + expected) {
     throw new Error("Expected the fixture loopback provider.");
   }
-  return home;
+  return allowed;
 }

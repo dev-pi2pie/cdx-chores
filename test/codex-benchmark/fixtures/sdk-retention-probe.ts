@@ -9,7 +9,7 @@ import { draftDataQueryWithCodex } from "../../../src/cli/data-query/runner";
 
 const [scenario, fixturePrompt, fixtureAnswer] = process.argv.slice(2);
 const cwd = process.cwd();
-const home = requireLoopbackProvider(cwd, process.env);
+const home = requireLoopbackProvider(cwd, process.env).CODEX_HOME;
 
 assert(scenario === "one-shot" || scenario === "reuse");
 assert(fixturePrompt && fixtureAnswer);

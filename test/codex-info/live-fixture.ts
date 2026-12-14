@@ -1,3 +1,4 @@
+import { liveEnvironment } from "./fixtures/live-environment";
 import { startFixtureProcess } from "../../scripts/testing/fixtures/fixture-process.ts";
 import {
   flushFixtureExports,
@@ -96,16 +97,7 @@ export async function withLiveCodexFixture(
       await mkdir(join(root, directory), { recursive: true });
     }
     // Never forward account state, API keys, user configuration, or ancestor Git state.
-    const env: NodeJS.ProcessEnv = {
-      PATH: process.env.PATH,
-      HOME: join(root, "home"),
-      USERPROFILE: join(root, "home"),
-      TMPDIR: join(root, "tmp"),
-      XDG_CONFIG_HOME: join(root, "config"),
-      XDG_DATA_HOME: join(root, "data"),
-      XDG_CACHE_HOME: join(root, "cache"),
-      GIT_CEILING_DIRECTORIES: root,
-    };
+    const env = liveEnvironment(root, process.env.PATH);
     await run({
       root,
       cwd,

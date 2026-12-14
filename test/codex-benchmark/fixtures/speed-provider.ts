@@ -3,10 +3,14 @@ import { join } from "node:path";
 
 import { lifecycleDiagnostic, withLiveCodexFixture } from "../../codex-info/live-fixture";
 import { REPO_ROOT } from "../../helpers/cli-test-utils";
+import {
+  fixtureModel,
+  loopbackConfig,
+  loopbackEnvironment,
+  requireLoopbackProvider,
+} from "./loopback";
+import { installedCodex as codex } from "./paths";
 
-import { fixtureModel, loopbackConfig, requireLoopbackProvider } from "./loopback";
-
-const codex = join(REPO_ROOT, "node_modules", ".bin", "codex");
 export { fixtureModel };
 export const fixturePrompt = "Reply with fixture-ok.";
 export const fixtureAnswer = "fixture-ok";
@@ -137,15 +141,7 @@ export async function captureSpeedRequest(
       await writeFile(catalogPath, JSON.stringify(catalog));
       await writeFile(join(home, "config.toml"), loopbackConfig(home, baseline, provider.port));
       // Bind every child to this home and provider, including focused runs outside the managed suite.
-      const probeEnv = Object.freeze({
-        ...env,
-        CODEX_HOME: home,
-        CDX_CHORES_CODEX_PATH: codex,
-        NO_PROXY: "127.0.0.1",
-        FIXTURE_PROVIDER_PORT: String(provider.port),
-        FIXTURE_SERVICE_TIER: baseline,
-        FIXTURE_REPO_ROOT: REPO_ROOT,
-      });
+      const probeEnv = Object.freeze(loopbackEnvironment(root, baseline, provider.port, env.PATH));
       await exercise({
         codex,
         cwd,

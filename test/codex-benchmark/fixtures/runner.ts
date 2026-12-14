@@ -90,7 +90,12 @@ const syntheticServer = join(import.meta.dir, "benchmark-app-server.mjs");
 export async function buildNodeCaller(entry: string, cwd: string) {
   let pending = nodeCallerBuilds.get(entry);
   if (!pending) {
-    pending = Bun.build({ entrypoints: [entry], packages: "external", target: "node" });
+    pending = Bun.build({
+      entrypoints: [entry],
+      packages: "external",
+      target: "node",
+      define: { BUNDLED_CODEX_FIXTURES: JSON.stringify(import.meta.dir) },
+    });
     nodeCallerBuilds.set(entry, pending);
   }
   const build = await pending;
@@ -130,7 +135,6 @@ export async function withRunnerFixture<T>(
         cwd: root,
         env: {
           PATH: process.env.PATH,
-          FIXTURE_CODEX_DRIVERS: import.meta.dir,
           HOME: root,
           USERPROFILE: root,
           CODEX_HOME: home,
@@ -154,7 +158,6 @@ type CliBenchmarkOptions = Pick<BenchmarkOptions, "cwd" | "env"> & { runs?: numb
 
 const fixtureKeys = new Set([
   "PATH",
-  "FIXTURE_CODEX_DRIVERS",
   "HOME",
   "USERPROFILE",
   "CODEX_HOME",
@@ -171,7 +174,6 @@ function fixtureEnvironment({ cwd, env: supplied }: CliBenchmarkOptions): NodeJS
   const home = join(cwd, "codex-home");
   const executable = join(cwd, "codex-fixture.mjs");
   if (
-    env.FIXTURE_CODEX_DRIVERS !== import.meta.dir ||
     env.HOME !== cwd ||
     env.USERPROFILE !== cwd ||
     env.CODEX_HOME !== home ||

@@ -1,7 +1,6 @@
+import { dirname } from "node:path";
 import { runCodexBenchmark } from "../../../src/adapters/codex/benchmark";
 import { inspectCodexBenchmark } from "../../../src/cli/doctor/codex-benchmark";
-
-import { dirname } from "node:path";
 import { requireSyntheticServer } from "./synthetic-launch";
 
 const cwd = process.cwd();
