@@ -61,6 +61,7 @@ test("Doctor reports platform-specific aliases and visible preferences without e
     expect(report.sections.interactive.effective["codex-timeout"]).toEqual({
       value: "1m",
       source: "user",
+      sourceSection: "interactive",
     });
     expect(Object.keys(report.sections)).toEqual(["cli", "interactive", "codex-bench"]);
     expect(report.sections["codex-bench"]).toMatchObject({

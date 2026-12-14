@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  canRun,
+  blockingIssue,
   resolveConfiguration,
   type CliOverrides,
 } from "../../../src/cli/configuration/resolution";
@@ -23,7 +23,7 @@ function load(...files: LoadedFile[]): ConfigurationLoad {
 test("defaults apply after precedence, including explicit false and equal normalized values", () => {
   const snapshot = resolveConfiguration(
     load(
-      file("project", '[interactive]\ncodex-model="Model-B"\n[codex-bench]\ncompact=false'),
+      file("project", '[cli]\ncodex-model="Model-B"\n[codex-bench]\ncompact=false'),
       file(
         "user",
         `[cli]
@@ -39,11 +39,11 @@ compact=true`,
     { cli: { "color-theme": "dark" } },
   );
   expect(snapshot.status).toBe("healthy");
-  const { cli, interactive, "codex-bench": bench, "rename.batch": batch } = snapshot.sections;
+  const { cli, interactive, "codex-bench": bench } = snapshot.sections;
   expect(cli.effective?.["color-theme"]).toEqual({ source: "cli", value: "dark" });
   expect(interactive.effective).toMatchObject({
-    "codex-model": { source: "project", value: "Model-B" },
-    "session-retention": { source: "user", value: "archive" },
+    "codex-model": { source: "project", sourceSection: "cli", value: "Model-B" },
+    "session-retention": { source: "user", sourceSection: "interactive", value: "archive" },
     "codex-reasoning-effort": { source: "user", value: "high" },
     "codex-timeout": { source: "default", value: 30000 },
   });
@@ -51,8 +51,8 @@ compact=true`,
     compact: { source: "project", value: false },
     "codex-reasoning-effort": { source: "inherited", value: null },
   });
-  expect(batch).toMatchObject({
-    visible: false,
+  expect(cli).toMatchObject({
+    visible: true,
     effective: {
       "codex-reasoning-effort": { source: "default", value: "low" },
       "session-retention": { source: "default", value: "keep" },
@@ -64,16 +64,17 @@ test("named files supply only the settings not overridden by the command line", 
   const input = load(
     file(
       "explicit",
-      '{"interactive":{"codex-model":"A","codex-timeout":"1M",}, "rename":{"file":{}}}',
+      '{"interactive":{"codex-model":"A","codex-speed":"FAST",}, "cli":{"codex-speed":"standard","codex-timeout":"1M"}}',
       "jsonc",
     ),
   );
   const snapshot = resolveConfiguration(input, { interactive: { "codex-model": "B" } });
   expect(snapshot.sections.interactive.effective).toMatchObject({
     "codex-model": { value: "B", source: "cli" },
-    "codex-timeout": { value: 60000, source: "explicit" },
+    "codex-speed": { value: "fast", sourceSection: "interactive", source: "explicit" },
+    "codex-timeout": { value: 60000, source: "explicit", sourceSection: "cli" },
   });
-  expect(snapshot.sections["rename.file"].visible).toBe(true);
+  expect(snapshot.sections.cli.effective?.["codex-speed"]?.value).toBe("standard");
   expect(snapshot.sections["codex-bench"]).toMatchObject({
     visible: false,
     workload: { pairs: 1, warmups: 1, measured: 3, total: 4 },
@@ -99,32 +100,35 @@ test("a fatal parse keeps both definition sites and still reports the other file
       ],
     },
     { code: "shape", source: "project", section: "interactive" },
-    { code: "unknown", source: "project", section: "rename.file" },
+    { code: "unknown-section", source: "project", keys: ["rename"] },
   ]);
   expect(snapshot.files.map((f) => f.status)).toEqual(["invalid", "invalid"]);
   expect(snapshot.sections.interactive.status).toBe("invalid");
   expect(snapshot.sections.cli.status).toBe("blocked");
   expect(Object.values(snapshot.sections).every((s) => s.effective === null)).toBe(true);
-  expect(canRun(snapshot, "rename cleanup")).toBe(false);
+  expect(blockingIssue(snapshot)).toBeDefined();
 });
 
-test("namespace and leaf failures block only the affected commands and aliases", () => {
-  const parent = resolveConfiguration(load(file("project", "rename=[]")));
-  expect(parent.issues).toHaveLength(1);
-  expect(parent.sections["rename.file"]).toEqual({
-    visible: true,
-    status: "blocked",
-    effective: null,
-  });
-  for (const name of ["rename batch", "batch-rename", "rename file"])
-    expect(canRun(parent, name)).toBe(false);
-  for (const name of ["rename cleanup", "interactive", ""]) expect(canRun(parent, name)).toBe(true);
-  const leaf = resolveConfiguration(
-    load(file("project", "[rename]\nbatch=[]\n[interactive]\ncodex-speed=1")),
+test("helper errors survive overrides without blocking unrelated commands", () => {
+  const snapshot = resolveConfiguration(
+    load(
+      file("user", "[cli]\ncodex-speed=1"),
+      file("project", '[cli]\ncodex-speed="fast"\ncolor-theme="light"'),
+    ),
+    { interactive: { "codex-speed": "standard" } },
   );
-  expect(leaf.sections["rename.batch"].status).toBe("invalid");
-  expect(canRun(leaf, "rename file")).toBe(true);
-  for (const name of ["batch-rename", "interactive", ""]) expect(canRun(leaf, name)).toBe(false);
+  expect(snapshot.sections.cli).toMatchObject({
+    status: "invalid",
+    effective: { "color-theme": { value: "light" } },
+  });
+  expect(snapshot.sections.interactive.status).toBe("blocked");
+  expect(blockingIssue(snapshot, "interactive")?.scope).toBe("helper");
+  expect(blockingIssue(snapshot, "cli")?.scope).toBe("helper");
+  expect(blockingIssue(snapshot)).toBeUndefined();
+  expect(blockingIssue(snapshot, "codex-bench")).toBeUndefined();
+  const menu = resolveConfiguration(load(file("user", "[interactive]\ncodex-speed=1")));
+  expect(blockingIssue(menu, "cli")).toBeUndefined();
+  expect(blockingIssue(menu, "interactive")?.scope).toBe("command");
 });
 
 test("an invalid global option suppresses all settings even with a CLI override", () => {
@@ -153,8 +157,8 @@ test("conflicts are diagnosed once per source and cannot be overridden", () => {
     },
     { code: "conflict", source: "cli", keys: ["codex-speed", "case"] },
   ]);
-  expect(canRun(snapshot, "codex-bench")).toBe(false);
-  expect(canRun(snapshot, "interactive")).toBe(true);
+  expect(blockingIssue(snapshot, "codex-bench")).toBeDefined();
+  expect(blockingIssue(snapshot, "interactive")).toBeUndefined();
 });
 
 test("a new comparison replaces both axes while unrelated settings and duplicate pairs survive", () => {
@@ -215,7 +219,7 @@ test("only a combined overflow can be repaired by reducing the effective workloa
   ]);
   expect(overflow.sections["codex-bench"]).not.toHaveProperty("workload");
   expect(overflow.files.every((f) => f.status === "valid")).toBe(true);
-  expect(canRun(overflow, "interactive")).toBe(true);
+  expect(blockingIssue(overflow, "interactive")).toBeUndefined();
   const cli = { "codex-bench": { runs: 1 } };
   expect(resolveConfiguration(input, cli).sections["codex-bench"]).toMatchObject({
     status: "valid",
@@ -226,6 +230,6 @@ test("only a combined overflow can be repaired by reducing the effective workloa
     expect(invalid.issues).toMatchObject([
       { code: "invalid", scope: "command", section: "codex-bench" },
     ]);
-    expect(canRun(invalid, "interactive")).toBe(true);
+    expect(blockingIssue(invalid, "interactive")).toBeUndefined();
   }
 });

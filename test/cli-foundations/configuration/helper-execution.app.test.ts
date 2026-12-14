@@ -13,7 +13,7 @@ import {
   withSdkRecorder,
 } from "../../codex-adapters/direct/fixtures/sdk-recorder";
 
-test("helper commands deliver their own settings and explicit overrides to the SDK", async () => {
+test("the SDK receives shared defaults, menu overrides and explicit flags", async () => {
   await withSdkRecorder(
     async ({ cwd, env, readArgs, readTimeouts }) => {
       await writeFile(
@@ -23,7 +23,7 @@ codex-model = "Menu"
 codex-speed = "standard"
 codex-timeout = "57s"
 session-retention = "archive"
-[data.query.codex]
+[cli]
 codex-model = "Direct"
 codex-reasoning-effort = "HIGH"
 codex-provider = "Company"
@@ -52,7 +52,7 @@ session-retention = "delete"
       }
       const report = JSON.parse(run(cli, "doctor", "config", "--json").stdout).configuration
         .sections;
-      const direct = report["data.query.codex"].effective;
+      const direct = report.cli.effective;
       const query = ["data", "query", "codex", "rows.csv", "--intent", "Count rows", "--print-sql"];
       expect(run(cli, ...query).stderr).toContain("fixture RPC thread/delete fixture-thread");
       expect(
@@ -90,8 +90,8 @@ session-retention = "delete"
       }
       for (const args of calls.slice(2)) {
         expect(args).toContain('service_tier="default"');
-        expect(args).toContain('model_reasoning_effort="low"');
-        expect(args.join(" ")).not.toContain("model_provider");
+        expect(args).toContain('model_reasoning_effort="high"');
+        expect(args).toContain('model_provider="Company"');
       }
     },
     JSON.stringify({
@@ -105,15 +105,14 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
   withTempFixtureDir("helper-alias", async (cwd) => {
     await writeFile(
       join(cwd, "test.toml"),
-      '[rename.batch]\ncodex-timeout="2m"\nsession-retention="archive"\ncodex-model="Photo"',
+      '[cli]\ncodex-timeout="2m"\nsession-retention="archive"\ncodex-model="Photo"',
     );
     const doctor = createCapturedRuntime({ cwd });
     await runCli(
       ["node", "cdx-chores", "--config", "test.toml", "doctor", "config", "--json"],
       doctor.runtime,
     );
-    const reported = JSON.parse(doctor.stdout.text).configuration.sections["rename.batch"]
-      .effective;
+    const reported = JSON.parse(doctor.stdout.text).configuration.sections.cli.effective;
     expect(reported["codex-timeout"].value).toBe("2m");
     for (const path of [["rename", "batch"], ["batch-rename"]]) {
       const program = new Command().exitOverride();
@@ -138,9 +137,9 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
               sessionRetention: reported["session-retention"].value,
             },
           });
-          expect(
-            runtime.configuration?.sections["rename.batch"].effective?.["codex-timeout"]?.value,
-          ).toBe(options.codexTimeoutMs);
+          expect(runtime.configuration?.sections.cli.effective?.["codex-timeout"]?.value).toBe(
+            options.codexTimeoutMs,
+          );
           return { changedCount: 0, totalCount: 0, directoryPath: cwd };
         },
       });

@@ -2,7 +2,7 @@ import { DEFAULT_CODEX_REQUEST_TIMEOUT_MS } from "../../utils/codex-timeout";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { resolveCodexExecution } from "../../utils/codex-execution";
 import type { ConfigurationLoad } from "./loader";
-import { isSection, sections, type Preference, type PreferenceValue, type Section } from "./schema";
+import { sections, type Preference, type PreferenceValue, type Section } from "./schema";
 import {
   comparisonConflict,
   comparisonKeys,
@@ -29,9 +29,11 @@ export type CliOverrides = {
 };
 
 type Layer = { source: Source; values: Settings };
-type Effective = Partial<Record<Preference, { value: PreferenceValue | null; source: Source }>>;
+type Setting = { value: PreferenceValue | null; source: Source; sourceSection?: Section };
+type Effective = Partial<Record<Preference, Setting>>;
 type SectionResult = { visible: boolean } & (
-  | { status: "invalid" | "blocked"; effective: null }
+  | { status: "blocked"; effective: null }
+  | { status: "invalid"; effective: Effective | null }
   | {
       status: "valid";
       effective: Effective;
@@ -59,6 +61,22 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
   }
 }
 
+function resolveSetting(section: Section, key: Preference, layers: Layer[]): Setting {
+  for (const { source, values } of layers) {
+    const value = values[section]?.[key];
+    if (value !== undefined) {
+      return source === "cli" ? { source, value } : { source, value, sourceSection: section };
+    }
+    // Check both sections of one file before falling through to the next file.
+    if (section === "interactive" && source !== "cli") {
+      const shared = values.cli?.[key];
+      if (shared !== undefined) return { source, value: shared, sourceSection: "cli" };
+    }
+  }
+  const value = fallback(section, key);
+  return { source: value === null ? "inherited" : "default", value };
+}
+
 function resolveSettings(section: Section, layers: Layer[]) {
   const effective: Effective = {};
   const benchmark = section === "codex-bench";
@@ -74,16 +92,7 @@ function resolveSettings(section: Section, layers: Layer[]) {
       if (cases && key !== "case") continue;
       if (!cases && key === "case") continue;
     }
-    const winner = comparison
-      ? selection
-      : layers.find(({ values }) => values[section]?.[key] !== undefined);
-    const value = winner?.values[section]?.[key];
-    if (winner && value !== undefined) {
-      effective[key] = { source: winner.source, value };
-    } else {
-      const value = fallback(section, key);
-      effective[key] = { source: value === null ? "inherited" : "default", value };
-    }
+    effective[key] = resolveSetting(section, key, comparison && selection ? [selection] : layers);
   }
   return effective;
 }
@@ -121,19 +130,19 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
   }
 
   const blocked = issues.some((issue) => issue.scope === "file" || issue.scope === "global");
+  const helperError = issues.some((issue) => issue.scope === "helper");
   const results = {} as Record<Section, SectionResult>;
   for (const section of sectionNames) {
-    const parent = issues.some(
-      (issue) => issue.scope === "namespace" && section.startsWith(issue.section + "."),
-    );
     const visible =
-      section === "cli" ||
-      section === "interactive" ||
-      parent ||
-      layers.some(({ values }) => values[section] !== undefined);
+      section !== "codex-bench" || layers.some(({ values }) => values[section] !== undefined);
     if (issues.some((issue) => issue.section === section)) {
-      results[section] = { visible, status: "invalid", effective: null };
-    } else if (blocked || parent) {
+      // A bad helper preference must not disable the palette for unrelated commands.
+      const effective =
+        section === "cli" && !blocked
+          ? { "color-theme": resolveSetting("cli", "color-theme", layers) }
+          : null;
+      results[section] = { visible, status: "invalid", effective };
+    } else if (blocked || (helperError && section === "interactive")) {
       results[section] = { visible, status: "blocked", effective: null };
     } else {
       const effective = resolveSettings(section, layers);
@@ -179,25 +188,13 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
 
 export type ConfigurationSnapshot = ReturnType<typeof resolveConfiguration>;
 
-// Commands without a configurable section still depend on the global configuration.
-export function commandSection(command: string) {
-  const name =
-    command === "batch-rename" ? "rename.batch" : command.replaceAll(" ", ".") || "interactive";
-  return isSection(name) ? name : "cli";
-}
-
-export function blockingIssue(snapshot: ConfigurationSnapshot, command: string) {
-  const section = commandSection(command);
+// Commands without helper or benchmark options still depend on global settings.
+export function blockingIssue(snapshot: ConfigurationSnapshot, section?: Section) {
   return snapshot.issues.find(
     (issue) =>
       issue.scope === "file" ||
       issue.scope === "global" ||
-      (issue.scope === "namespace"
-        ? section.startsWith(issue.section + ".")
-        : section === issue.section),
+      (issue.scope === "helper" && (section === "cli" || section === "interactive")) ||
+      (issue.scope === "command" && section === issue.section),
   );
-}
-
-export function canRun(snapshot: ConfigurationSnapshot, command: string) {
-  return !blockingIssue(snapshot, command);
 }

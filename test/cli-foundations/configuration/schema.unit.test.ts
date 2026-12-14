@@ -13,20 +13,8 @@ function preference(format: Format, section: Section, key: string, token: string
   return parsePreference(section, key, doc.origin(["v"])!.kind, (doc.value as { v: unknown }).v);
 }
 
-test("all direct helpers share Interactive's scalar options under their canonical paths", () => {
-  const helpers = [
-    "rename.file",
-    "rename.batch",
-    "data.query.codex",
-    "data.stack",
-    "md.pdf-profile.codex",
-    "md.pdf-template.codex",
-    "md.pdf-project.codex",
-  ] as const;
-  expect(Object.keys(sections).sort()).toEqual(
-    ["cli", "interactive", "codex-bench", ...helpers].sort(),
-  );
-  expect(Object.keys(sections.cli)).toEqual(["color-theme"]);
+test("shared helper defaults and Interactive overrides use the same six scalar keys", () => {
+  expect(Object.keys(sections).sort()).toEqual(["cli", "codex-bench", "interactive"]);
   const keys = [
     "codex-model",
     "codex-provider",
@@ -35,9 +23,8 @@ test("all direct helpers share Interactive's scalar options under their canonica
     "codex-timeout",
     "session-retention",
   ];
-  for (const section of ["interactive", ...helpers] as const) {
-    expect(Object.keys(sections[section]).sort()).toEqual(keys);
-  }
+  expect(Object.keys(sections.interactive).sort()).toEqual(keys);
+  expect(Object.keys(sections.cli).sort()).toEqual([...keys, "color-theme"].sort());
 });
 
 test("only supported own keys are configurable", () => {
@@ -48,7 +35,7 @@ test("only supported own keys are configurable", () => {
   for (const key of ["codex-timeout", "prompt-file", "show-prompt", "json", "no-compact"]) {
     expect(parsePreference("codex-bench", key, "string", "x")).toEqual({ error: "unknown" });
   }
-  expect(parsePreference("rename.batch", "codex-images-timeout", "string", "1m")).toEqual({
+  expect(parsePreference("cli", "codex-images-timeout", "string", "1m")).toEqual({
     error: "unknown",
   });
 });
@@ -58,10 +45,10 @@ test("the same preferences preserve case and normalize choices across formats", 
     value: "auto",
   });
   expect(preference("toml", "interactive", "codex-timeout", '"2M"')).toEqual({ value: 120000 });
-  expect(preference("json", "data.stack", "codex-provider", '" Provider-A "')).toEqual({
+  expect(preference("json", "cli", "codex-provider", '" Provider-A "')).toEqual({
     value: "Provider-A",
   });
-  expect(preference("toml", "rename.file", "session-retention", '"DELETE"')).toEqual({
+  expect(preference("toml", "cli", "session-retention", '"DELETE"')).toEqual({
     value: "delete",
   });
   expect(preference("json", "codex-bench", "compact", "false")).toEqual({ value: false });

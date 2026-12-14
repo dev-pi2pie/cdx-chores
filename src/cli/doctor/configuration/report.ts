@@ -22,7 +22,8 @@ const actions: Record<Issue["code"], string> = {
   "definition-conflict": "Reconcile the definitions at both locations.",
   limit: "Reduce the reported resource usage to the indicated limit.",
   root: "Use an object or table containing configuration sections.",
-  "unknown-section": "Remove the unknown section or use its canonical command path.",
+  "unknown-section":
+    "Use only [cli], [interactive] or [codex-bench]. Move only shared helper settings to [cli] and keep command-specific choices on the command line.",
   shape: "Use an object or table at this path.",
   unknown: "Remove this option or move it to a section that supports it.",
   invalid: "Correct the option value or remove it to use the lower-priority setting.",
@@ -74,7 +75,7 @@ export function configurationHealth(snapshot: ConfigurationSnapshot, format: "te
 }
 
 function projectSection(section: ConfigurationSnapshot["sections"]["cli"]) {
-  if (section.status !== "valid") return { status: section.status, effective: null };
+  if (!section.effective) return { status: section.status, effective: null };
   const effective = { ...section.effective };
   const timeout = effective["codex-timeout"];
   if (typeof timeout?.value === "number") {
@@ -83,10 +84,11 @@ function projectSection(section: ConfigurationSnapshot["sections"]["cli"]) {
   return {
     status: section.status,
     effective,
-    ...(section.workload && {
-      selection: effective.case ? "cases" : "matrix",
-      workload: section.workload,
-    }),
+    ...(section.status === "valid" &&
+      section.workload && {
+        selection: effective.case ? "cases" : "matrix",
+        workload: section.workload,
+      }),
   };
 }
 

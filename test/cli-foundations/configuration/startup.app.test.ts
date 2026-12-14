@@ -114,7 +114,7 @@ test("the blocking diagnostic selects the relevant issue for an alias and masks 
     const env = { HOME: cwd, USERPROFILE: cwd, APPDATA: cwd, XDG_CONFIG_HOME: cwd };
     await writeFile(
       join(root, "private.toml"),
-      '[interactive]\nwrong="hidden"\n[rename.batch]\nwrong="hidden"',
+      '[interactive]\nwrong="hidden"\n[cli]\ncodex-speed="hidden"',
     );
     const result = runCli(
       ["--absolute", "--config", "../private.toml", "batch-rename", ".", "--dry-run"],
@@ -124,7 +124,7 @@ test("the blocking diagnostic selects the relevant issue for an alias and masks 
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("<external>");
-    expect(result.stderr).toContain("rename.batch");
+    expect(result.stderr).toContain("codex-speed");
     expect(result.stderr).not.toMatch(/private\.toml|hidden|interactive/);
     expect(result.stderr).not.toContain(root);
   }));

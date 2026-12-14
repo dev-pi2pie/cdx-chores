@@ -33,15 +33,8 @@ const benchmark = {
 } as const;
 
 export const sections = {
-  cli: { "color-theme": parseCliColorTheme },
+  cli: { "color-theme": parseCliColorTheme, ...helper },
   interactive: helper,
-  "rename.file": helper,
-  "rename.batch": helper,
-  "data.query.codex": helper,
-  "data.stack": helper,
-  "md.pdf-profile.codex": helper,
-  "md.pdf-template.codex": helper,
-  "md.pdf-project.codex": helper,
   "codex-bench": benchmark,
 };
 

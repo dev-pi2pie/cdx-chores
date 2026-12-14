@@ -26,7 +26,7 @@ function validate(text: string, format: Format = "json") {
   });
 }
 
-test("validation uses nested paths and own keys, including quoted names", () => {
+test("former command sections and inherited names are rejected as unknown keys", () => {
   for (const text of [
     '{"rename.batch":{}}',
     '{"data":{"query.codex":{}}}',
@@ -37,8 +37,12 @@ test("validation uses nested paths and own keys, including quoted names", () => 
     expect(validate(text).issues).toMatchObject([{ code: "unknown-section", scope: "file" }]);
   }
   expect(validate('"rename.batch" = {}', "toml").issues[0]?.scope).toBe("file");
-  expect(validate('{"data":{"query":{"codex":{"constructor":"invalid"}}}}').issues).toMatchObject([
-    { code: "unknown", scope: "command", section: "data.query.codex", keys: ["constructor"] },
+  expect(validate('[rename.batch]\nsession-retention="delete"', "toml").issues).toMatchObject([
+    { code: "unknown-section", scope: "file", keys: ["rename"] },
+  ]);
+  expect(validate('{"md":{"pdf-project":{"codex":{}}},}', "jsonc").issues[0]?.scope).toBe("file");
+  expect(validate('{"cli":{"constructor":"invalid"}}').issues).toMatchObject([
+    { code: "unknown", scope: "global", section: "cli", keys: ["constructor"] },
   ]);
   expect(validate("null").issues).toMatchObject([{ code: "root", scope: "file" }]);
 });

@@ -35,7 +35,7 @@ export interface Issue {
     | "workload";
   source: FileSource | "cli" | "effective";
   path?: string;
-  scope: "file" | "global" | "namespace" | "command";
+  scope: "file" | "global" | "helper" | "command";
   section?: string;
   keys?: string[];
   locations?: Position[];
@@ -106,23 +106,24 @@ export function validateFile(file: LoadedFile) {
     issues.push({ ...site, ...issue, ...(locations.length && { locations }) });
   }
 
-  function visitSection(section: Section, path: string[], input: unknown) {
+  function visitSection(section: Section, input: unknown) {
     const scope = section === "cli" ? "global" : "command";
     const preferences: Preferences = {};
     values[section] = preferences;
-    const node = origin(path)!;
+    const node = origin([section])!;
     if (node.kind !== "object") {
       report({ code: "shape", scope, section }, node.value ?? node.key);
       return;
     }
     const options = input as Record<string, unknown>;
     for (const [key, raw] of Object.entries(options)) {
-      const option = origin([...path, key])!;
+      const option = origin([section, key])!;
       const parsed = parsePreference(section, key, option.kind, raw);
       if ("error" in parsed) {
-        const span = parsed.index === undefined ? option : origin([...path, key, parsed.index])!;
+        const span = parsed.index === undefined ? option : origin([section, key, parsed.index])!;
+        const shared = section === "cli" && supports("interactive", key);
         report(
-          { code: parsed.error, scope, section, keys: [key] },
+          { code: parsed.error, scope: shared ? "helper" : scope, section, keys: [key] },
           parsed.error === "unknown" ? option.key : (span.value ?? span.key),
         );
       } else if (supports(section, key)) {
@@ -133,30 +134,21 @@ export function validateFile(file: LoadedFile) {
     if (keys)
       report(
         { code: "conflict", scope, section, keys },
-        ...keys.map((key) => origin([...path, key])?.key),
+        ...keys.map((key) => origin([section, key])?.key),
       );
   }
 
-  function visitNamespace(parent: string[], input: unknown) {
-    for (const [key, child] of Object.entries(input as Record<string, unknown>)) {
-      const path = [...parent, key];
-      const name = path.join(".");
-      const node = origin(path)!;
-      // Literal dots in a JSON member or a quoted TOML key do not introduce namespaces.
-      if (!key.includes(".") && isSection(name)) {
-        visitSection(name, path, child);
-      } else if (key.includes(".") || !sectionNames.some((s) => s.startsWith(name + "."))) {
-        report({ code: "unknown-section", scope: "file", keys: path }, node.key ?? node.value);
-      } else if (node.kind !== "object") {
-        report({ code: "shape", scope: "namespace", section: name }, node.value ?? node.key);
-      } else {
-        visitNamespace(path, child);
+  const root = origin([])!;
+  if (root.kind !== "object") {
+    report({ code: "root", scope: "file" }, root.value);
+  } else {
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (isSection(key)) visitSection(key, child);
+      else {
+        const node = origin([key])!;
+        report({ code: "unknown-section", scope: "file", keys: [key] }, node.key ?? node.value);
       }
     }
   }
-
-  const root = origin([])!;
-  if (root.kind !== "object") report({ code: "root", scope: "file" }, root.value);
-  else visitNamespace([], value);
   return validated;
 }

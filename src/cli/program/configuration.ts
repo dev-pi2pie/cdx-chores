@@ -3,7 +3,6 @@ import { loadConfiguration } from "../configuration/loader";
 import type { FileMode } from "../configuration/paths";
 import {
   blockingIssue,
-  commandSection,
   resolveConfiguration,
   type CliOverrides,
 } from "../configuration/resolution";
@@ -30,11 +29,16 @@ function* preferenceOptions(command: Command, section: Section) {
   }
 }
 
-function explicitPreferences(command: Command, path: string, theme?: CliColorTheme) {
+function commandSection(command: Command, path: string): Section | undefined {
+  if (path === "interactive" || path === "codex-bench") return path;
+  // Use local option registration so aliases follow their helper and parent commands stay out.
+  return command.options.some((option) => option.long === "--codex-model") ? "cli" : undefined;
+}
+
+function explicitPreferences(command: Command, section?: Section, theme?: CliColorTheme) {
   const overrides: CliOverrides = theme ? { cli: { "color-theme": theme } } : {};
-  const section = commandSection(path);
-  if (section !== "cli") {
-    const values = Object.create(null);
+  if (section) {
+    const values = Object.assign(Object.create(null), overrides[section]);
     for (const { key, name } of preferenceOptions(command, section)) {
       if (command.getOptionValueSource(name) === "cli") values[key] = command.getOptionValue(name);
     }
@@ -61,17 +65,17 @@ export async function prepareConfiguration(
     { ...files, cwd: runtime.cwd, platform: runtime.platform },
     { inspectShadowed: doctor || path === "interactive" },
   );
-  const snapshot = resolveConfiguration(load, explicitPreferences(command, path, theme));
+  const section = commandSection(command, path);
+  const snapshot = resolveConfiguration(load, explicitPreferences(command, section, theme));
   runtime.configuration = snapshot;
   const choice = snapshot.sections.cli.effective?.["color-theme"]?.value;
   if (choice === "auto" || choice === "light" || choice === "dark")
     setPalette(runtime, choice, detected);
   if (doctor) return;
-  const issue = blockingIssue(snapshot, path);
+  const issue = blockingIssue(snapshot, section);
   if (!issue) {
     // Only supply file winners after parsing. Leave CLI-only consent and activation flags alone.
-    const section = commandSection(path);
-    if (section !== "cli") {
+    if (section) {
       const effective = snapshot.sections[section].effective;
       for (const { key, name } of preferenceOptions(command, section)) {
         const entry = effective?.[key];
