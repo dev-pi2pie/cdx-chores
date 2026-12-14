@@ -89,7 +89,7 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 | `data extract` reviewed suggestions, `data query codex`                 | Codex-assisted source shaping, semantic header review, and natural-language SQL drafting | Codex support must be configured and an auth/session signal must be available                                                 | Run `cdx-chores doctor`                                                                                            |
 | `md pdf-profile codex`, `md pdf-template codex`, `md pdf-project codex` | Codex-assisted Markdown PDF profile, template, and coordinated project drafting          | Codex support must be configured for Codex-assisted decisions; deterministic fallback paths remain available where documented | Run `cdx-chores doctor`                                                                                            |
 
-The Codex SDK baseline for `v0.2.3-canary.4` is `@openai/codex-sdk` `0.177.4`.
+The Codex SDK baseline for `v0.2.3-canary.5` is `@openai/codex-sdk` `0.177.4`.
 
 Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides them for the menu. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
 
