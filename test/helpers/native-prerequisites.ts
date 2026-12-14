@@ -5,7 +5,10 @@ import { type OwnedProcessOptions } from "../../scripts/testing/execution/proces
 import { startFixtureProcess } from "../../scripts/testing/fixtures/fixture-process.ts";
 
 export type NativeRequirement = "duckdb" | "excel" | "sqlite";
-export type NativeReadiness = Record<NativeRequirement, boolean>;
+export type NativeReadiness = Record<NativeRequirement, boolean> & {
+  version?: unknown;
+  platform?: unknown;
+};
 
 /** Test seam permits bounded synthetic child programs without loading native code. */
 export async function probeNativePrerequisites(
@@ -56,7 +59,7 @@ export async function probeNativePrerequisites(
 
 export function createNativePrerequisiteCheck(probe = probeNativePrerequisites) {
   let readiness: Promise<NativeReadiness> | undefined;
-  return async (requirement: NativeRequirement): Promise<void> => {
+  return async (requirement: NativeRequirement): Promise<NativeReadiness> => {
     readiness ??= probe();
     const available = await readiness;
     if (!available.duckdb || !available[requirement]) {
@@ -65,6 +68,7 @@ export function createNativePrerequisiteCheck(probe = probeNativePrerequisites) 
           "Integration coverage requires the installed runtime and existing extension cache; no installation was attempted.",
       );
     }
+    return available;
   };
 }
 

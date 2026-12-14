@@ -1,31 +1,13 @@
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
-import {
-  chmod,
-  readFile,
-  writeFile,
-  join,
-  describe,
-  expect,
-  test,
-  seedDataExtractFixtures,
-  seedDuckDbWorkspaceFixture,
-  runCli,
-  withTempFixtureDir,
-  createCodexStub,
-} from "./codex-support";
+import { describe, expect, test, runCodexCli, withTempFixtureDir } from "./codex-support";
 
 describe("CLI data query codex command validation", () => {
   test("rejects duplicate workspace aliases on the codex lane", async () => {
     await requireNativePrerequisites("sqlite");
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
-      const stubPath = await createCodexStub({
-        sql: "select 1",
-        summary: "unused",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -38,8 +20,13 @@ describe("CLI data query codex command validation", () => {
           "--intent",
           "list users",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          extension: "sqlite",
+          response: {
+            sql: "select 1",
+            reasoning_summary: "unused",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(2);
@@ -51,13 +38,8 @@ describe("CLI data query codex command validation", () => {
     await requireNativePrerequisites("sqlite");
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
-      const stubPath = await createCodexStub({
-        sql: "select 1",
-        summary: "unused",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -68,8 +50,13 @@ describe("CLI data query codex command validation", () => {
           "--intent",
           "list users",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          extension: "sqlite",
+          response: {
+            sql: "select 1",
+            reasoning_summary: "unused",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(1);
@@ -84,13 +71,8 @@ describe("CLI data query codex command validation", () => {
     await requireNativePrerequisites("sqlite");
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
-      const stubPath = await createCodexStub({
-        sql: "select 1",
-        summary: "unused",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -101,8 +83,13 @@ describe("CLI data query codex command validation", () => {
           "--intent",
           "list users",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          extension: "sqlite",
+          response: {
+            sql: "select 1",
+            reasoning_summary: "unused",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(1);

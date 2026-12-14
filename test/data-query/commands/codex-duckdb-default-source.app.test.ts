@@ -1,13 +1,11 @@
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
 import {
-  join,
   describe,
   expect,
   test,
   seedDuckDbWorkspaceFixture,
-  runCli,
+  runCodexCli,
   withTempFixtureDir,
-  createCodexStub,
 } from "./codex-support";
 
 describe("CLI data query codex command single-source", () => {
@@ -16,16 +14,15 @@ describe("CLI data query codex command single-source", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const inputPath = await seedDuckDbWorkspaceFixture(fixtureDir);
-      const stubPath = await createCodexStub({
-        sql: "select * from file",
-        summary: "unused",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         ["data", "query", "codex", inputPath, "--intent", "list rows"],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          response: {
+            sql: "select * from file",
+            reasoning_summary: "unused",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(2);

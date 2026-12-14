@@ -1,31 +1,22 @@
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
 import {
-  chmod,
   readFile,
-  writeFile,
   join,
   describe,
   expect,
   test,
   seedDataExtractFixtures,
   seedDuckDbWorkspaceFixture,
-  runCli,
+  runCodexCli,
   withTempFixtureDir,
-  createCodexStub,
 } from "./codex-support";
 
 describe("CLI data query codex command single-source", () => {
   test("drafts SQL end to end with default assistant output", async () => {
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select id, name from file order by id",
-        summary: "Projects id and name with stable ordering.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -34,8 +25,13 @@ describe("CLI data query codex command single-source", () => {
           "--intent",
           "show id and name ordered by id",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          response: {
+            sql: "select id, name from file order by id",
+            reasoning_summary: "Projects id and name with stable ordering.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -56,13 +52,8 @@ describe("CLI data query codex command single-source", () => {
 
   test("prints SQL only end to end with --print-sql", async () => {
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
-      const stubPath = await createCodexStub({
-        sql: "select\n  count(*) as total\nfrom file",
-        summary: "Counts every row in the file.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -72,8 +63,12 @@ describe("CLI data query codex command single-source", () => {
           "count rows",
           "--print-sql",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          response: {
+            sql: "select\n  count(*) as total\nfrom file",
+            reasoning_summary: "Counts every row in the file.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -87,14 +82,8 @@ describe("CLI data query codex command single-source", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "sqlite-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select id, name from file order by id",
-        summary: "Uses the selected SQLite source.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -105,8 +94,14 @@ describe("CLI data query codex command single-source", () => {
           "--intent",
           "list users ordered by id",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "sqlite",
+          response: {
+            sql: "select id, name from file order by id",
+            reasoning_summary: "Uses the selected SQLite source.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -124,14 +119,8 @@ describe("CLI data query codex command single-source", () => {
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const inputPath = await seedDuckDbWorkspaceFixture(fixtureDir);
       const promptPath = join(fixtureDir, "duckdb-source-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select id, event_type from file order by id",
-        summary: "Uses the selected schema-qualified DuckDB source.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -142,8 +131,13 @@ describe("CLI data query codex command single-source", () => {
           "--intent",
           "list analytics events ordered by id",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          response: {
+            sql: "select id, event_type from file order by id",
+            reasoning_summary: "Uses the selected schema-qualified DuckDB source.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -163,14 +157,8 @@ describe("CLI data query codex command single-source", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "excel-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select id, name from file order by id",
-        summary: "Uses the selected Excel range.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -183,8 +171,14 @@ describe("CLI data query codex command single-source", () => {
           "--intent",
           "show ids and names ordered by id",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "excel",
+          response: {
+            sql: "select id, name from file order by id",
+            reasoning_summary: "Uses the selected Excel range.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -205,14 +199,8 @@ describe("CLI data query codex command single-source", () => {
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       seedDataExtractFixtures(fixtureDir);
       const promptPath = join(fixtureDir, "header-row-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: 'select "ID", status from file order by "ID"',
-        summary: "Uses the selected header row within the reviewed Excel shape.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -227,8 +215,14 @@ describe("CLI data query codex command single-source", () => {
           "--intent",
           "show ids and status ordered by id",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "excel",
+          response: {
+            sql: 'select "ID", status from file order by "ID"',
+            reasoning_summary: "Uses the selected header row within the reviewed Excel shape.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);

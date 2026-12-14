@@ -1,3 +1,4 @@
+import { runCodexCli } from "../../helpers/codex-fixture-environment";
 import {
   readFile,
   writeFile,
@@ -5,13 +6,9 @@ import {
   describe,
   expect,
   test,
-  createHeaderSuggestionStub,
-  seedStackedMergedBandFixture,
-  REPO_ROOT,
   runCli,
   toRepoRelativePath,
   withTempFixtureDir,
-  fixturePath,
 } from "./support";
 
 describe("CLI data extract command review artifacts", () => {
@@ -21,16 +18,8 @@ describe("CLI data extract command review artifacts", () => {
       const artifactPath = join(fixtureDir, "header-map.json");
       const promptPath = join(fixtureDir, "header-suggest-prompt.txt");
       await writeFile(inputPath, "column_1,column_2\n1001,active\n1002,paused\n", "utf8");
-      const stubPath = await createHeaderSuggestionStub({
-        promptPath,
-        suggestions: [
-          { from: "column_1", to: "id" },
-          { from: "column_2", to: "status" },
-        ],
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "extract",
@@ -39,8 +28,15 @@ describe("CLI data extract command review artifacts", () => {
           "--write-header-mapping",
           toRepoRelativePath(artifactPath),
         ],
-        REPO_ROOT,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          response: {
+            suggestions: [
+              { from: "column_1", to: "id" },
+              { from: "column_2", to: "status" },
+            ],
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
