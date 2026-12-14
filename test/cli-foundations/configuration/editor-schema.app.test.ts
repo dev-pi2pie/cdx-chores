@@ -21,6 +21,7 @@ test("the standalone generator writes a stable, closed configuration schema", ()
     const schema = JSON.parse(text);
     expect(schema.$schema).toBe("http://json-schema.org/draft-04/schema#");
     expect(schema).toMatchObject({ type: "object", additionalProperties: false });
+    expect(schema).not.toHaveProperty("required");
     expect(Object.keys(schema.properties).sort()).toEqual([
       "$schema",
       "cli",
@@ -43,6 +44,7 @@ test("the standalone generator writes a stable, closed configuration schema", ()
     })) {
       const section = schema.properties[name];
       expect(section).toMatchObject({ type: "object", additionalProperties: false });
+      expect(section).not.toHaveProperty("required");
       expect(Object.keys(section.properties).sort()).toEqual(keys.sort());
     }
     const cli = schema.properties.cli.properties;
