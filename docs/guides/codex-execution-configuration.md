@@ -47,6 +47,36 @@ Former command sections such as `[rename.batch]` are rejected. Move only prefere
 
 **Inspect unfamiliar projects before sending a request.** Project `[cli]` settings apply to supported direct helpers and Interactive. They can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
 
+### Editor schema
+
+The package includes a Draft 4 JSON Schema at `dist/schemas/cdx-chores.schema.json`. For offline use, associate that file with `cdx-chores.json`, `cdx-chores.jsonc` or `cdx-chores.toml` in your editor. You can also point to it from the configuration file. Adjust the relative path if the file is outside the project root.
+
+For JSON and JSONC, use a root `$schema` string.
+
+```json
+{
+  "$schema": "./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json",
+  "cli": { "codex-speed": "standard" },
+  "interactive": { "codex-speed": "fast" }
+}
+```
+
+For TOML with Taplo, put the directive on the first line.
+
+```toml
+#:schema ./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json
+
+[cli]
+codex-speed = "standard"
+
+[interactive]
+codex-speed = "fast"
+```
+
+For a public npm release that includes the schema, you can use `https://cdn.jsdelivr.net/npm/cdx-chores@<version>/dist/schemas/cdx-chores.schema.json` in place of the local path. Replace `<version>` with the exact installed release. The editor may fetch that URL. The CLI never opens or downloads the reference.
+
+The CLI requires a nonblank string when JSON or JSONC includes `$schema`. It treats the TOML directive as a comment and rejects a quoted TOML `"$schema"` key. The schema checks one parsed file. Run `cdx-chores doctor config` to check duplicate keys, integer tokens for `runs`, the ten-minute timeout limit, precedence and the combined benchmark workload.
+
 ## Command Scope
 
 | Command                                       | Requests controlled                                             |
