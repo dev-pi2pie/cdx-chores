@@ -15,8 +15,8 @@ import {
 import type { DataQueryInputFormat, DataQuerySourceIntrospection } from "../duckdb/query";
 import { CliError } from "../errors";
 import { createInteractiveAnalyzerStatus } from "../interactive/analyzer-status";
-import { resolveFromCwd } from "../path-utils";
-import { shellArgument } from "../terminal-text";
+import { pathForCommand, resolveFromCwd } from "../path-utils";
+import { shellCommandHint } from "../terminal-text";
 import type { CliRuntime } from "../types";
 
 export interface DataWorkflowHeaderMappingShape {
@@ -89,11 +89,11 @@ export function buildHeaderSuggestionFollowUpCommand(options: {
   const parts = [
     "cdx-chores",
     ...options.commandPath,
-    shellArgument(displayPath(options.runtime, options.inputPath)),
+    pathForCommand(options.runtime, options.inputPath),
     "--input-format",
     options.format,
-    ...(options.shape.source ? ["--source", shellArgument(options.shape.source)] : []),
-    ...(options.shape.range ? ["--range", shellArgument(options.shape.range)] : []),
+    ...(options.shape.source ? ["--source", options.shape.source] : []),
+    ...(options.shape.range ? ["--range", options.shape.range] : []),
     ...(options.shape.noHeader ? ["--no-header"] : []),
     ...(options.shape.bodyStartRow !== undefined
       ? ["--body-start-row", String(options.shape.bodyStartRow)]
@@ -102,10 +102,10 @@ export function buildHeaderSuggestionFollowUpCommand(options: {
       ? ["--header-row", String(options.shape.headerRow)]
       : []),
     "--header-mapping",
-    shellArgument(displayPath(options.runtime, options.artifactPath)),
+    pathForCommand(options.runtime, options.artifactPath),
     ...options.tailArgs,
   ];
-  return parts.join(" ");
+  return shellCommandHint(options.runtime.platform, parts);
 }
 
 export async function resolveReusableHeaderMappingsForDataFlow(options: {

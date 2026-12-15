@@ -9,11 +9,13 @@ export function resolveFromCwd(runtime: CliRuntime, filePath: string): string {
   return resolve(runtime.cwd, filePath);
 }
 
-export function formatPathForDisplay(runtime: CliRuntime, filePath: string): string {
-  if (runtime.displayPathStyle === "absolute") {
-    return safeTerminalText(filePath);
-  }
+// Shell hints need the original characters to decide whether an argument is printable.
+export function pathForCommand(runtime: CliRuntime, filePath: string): string {
+  return runtime.displayPathStyle === "absolute"
+    ? filePath
+    : relative(runtime.cwd, filePath) || ".";
+}
 
-  const relativePath = relative(runtime.cwd, filePath);
-  return safeTerminalText(relativePath || ".");
+export function formatPathForDisplay(runtime: CliRuntime, filePath: string): string {
+  return safeTerminalText(pathForCommand(runtime, filePath));
 }

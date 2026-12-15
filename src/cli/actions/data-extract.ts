@@ -113,7 +113,7 @@ export async function actionDataExtract(
         reviewMessage:
           "Review the mapping, then rerun with --header-mapping and --output to materialize the shaped table.",
         followUpCommandPath: ["data", "extract"],
-        followUpTailArgs: ["--output", JSON.stringify("<output.csv|.tsv|.json>")],
+        followUpTailArgs: ["--output", "<output.csv|.tsv|.json>"],
       });
     } finally {
       connection.closeSync();

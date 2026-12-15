@@ -67,6 +67,18 @@ test("follow-up commands quote absolute paths as literal shell arguments", () =>
     tailArgs: [],
   });
   expect(header).toContain("--source '$sheet'");
+  const windows = buildSourceShapeFollowUpCommand({
+    ...options,
+    runtime: { ...runtime, platform: "win32" },
+    inputPath: "C:\\Work Folder\\book.xlsx",
+  });
+  expect(windows).toStartWith("POSIX shell: cdx-chores data extract 'C:\\Work Folder\\book.xlsx'");
+  const manual = buildSourceShapeFollowUpCommand({
+    ...options,
+    artifactPath: cwd + "/saved\tplan.json",
+  });
+  expect(manual).toContain("Enter the command manually");
+  expect(manual).not.toContain("cdx-chores");
   for (const command of [
     buildSourceShapeFollowUpCommand(options),
     buildSourceShapeHeaderSuggestionFollowUpCommand(options),
