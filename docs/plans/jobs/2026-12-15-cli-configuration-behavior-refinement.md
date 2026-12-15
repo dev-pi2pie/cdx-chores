@@ -288,3 +288,21 @@ The 24 [research scenarios](../../researches/research-2026-12-14-cli-configurati
 Review through `d1a5c3ec` found that the guide overstated the one-file limit for User settings. The correction distinguishes automatic selection from Explicit User and clarifies directory overlap. On both platforms, a three-file check attributed retention to User, timeout to Project and theme to Explicit User. Only documentation changed after `d4ee2a0b`. At `4fed2a05`, the tracked macOS checks passed again, the rebuilt distribution was byte-identical and the package listed the same 69 files.
 
 Implementation and independent reviews found no remaining actionable issues in Phase 6 (`ffe6df25..4fed2a05`) or the full implementation (`060cb22f..4fed2a05`). Both ranges passed `git diff --check`. The subsequent documentation commit records these results and completes the plan and research.
+
+## 2026-12-15 follow-up. CLI help and test refinement
+
+### Changes
+
+Root, Doctor configuration, benchmark and helper help now focus on invocation. The [benchmark guide](../../guides/codex-benchmark.md#configure-a-comparison) explains how files and flags affect the workload. No parsing or configuration behavior changed.
+
+Removed wording checks and a redundant sample command test. [Registration checks](../../references/test-suite-case-matrices.md#cli-registration) inspect Commander directly. [Benchmark help](../../../test/codex-benchmark/help.app.test.ts) now checks output with missing configuration and prompt files and verifies that Codex never starts.
+
+### Verification
+
+At `f61393f3`, `bun run test:integration:app` passed 2,933 cases and 19,936 assertions on Linux ARM64 with no failures, errors or skips. Cleanup retained no new results. After review fixes at `62e382c6`, focused `bun test` runs across 11 files passed 138 cases and 1,113 assertions on both Linux ARM64 and macOS ARM64. The same macOS selection at `4e252f04` had 139 cases and 1,201 assertions.
+
+At `62e382c6`, lint, formatting, type checking and the build passed on tracked files on both platforms. The full macOS checkout still reported the five [baseline errors](#baseline). With Node.js 26.15.0, the built CLI produced matching help for 13 commands at 80, 100 and 120 columns. ESM and CommonJS help checks passed. The three Doctor examples launched no Codex process. The two benchmark examples ran eight and four guarded synthetic trials respectively. No live model requests ran.
+
+### Review
+
+Review through `e96cb1e5` found an ambiguous speed default and a gap in root option coverage. Help now states the default explicitly. The [root test](../../../test/cli-foundations/commands/root-ux.app.test.ts) checks visible selectors, display options and the shared path aliases. Hiding `--color-theme` made the check fail. Implementation and independent reviews found no outstanding issues in `4e252f04..62e382c6`.
