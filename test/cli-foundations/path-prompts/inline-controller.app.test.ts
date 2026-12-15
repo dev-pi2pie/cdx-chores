@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { promptPathInlineGhost } from "../../../src/cli/prompts/path-inline";
 import { createTempFixtureDir } from "../../helpers/cli-test-utils";
+import { stripAnsi } from "../../helpers/ansi";
 import { VirtualTerminal, wrapAscii } from "../inline-rendering/virtual-terminal";
 
 class FakePromptReadStream extends EventEmitter {
@@ -47,6 +48,8 @@ async function nextRenderTick(): Promise<void> {
 
 async function createPromptHarness(options?: {
   fixtureName?: string;
+  colorEnabled?: boolean;
+  defaultHint?: string;
   columns?: number;
   setup?: (fixtureDir: string) => Promise<void>;
   signal?: AbortSignal;
@@ -68,6 +71,8 @@ async function createPromptHarness(options?: {
   stdout.columns = options?.columns ?? 80;
   const prompt = promptPathInlineGhost({
     message: "Path",
+    colorEnabled: options?.colorEnabled,
+    defaultHint: options?.defaultHint,
     cwd: fixtureDir,
     runtimeConfig: {
       mode: "auto",
@@ -158,6 +163,7 @@ describe("path inline prompt controller", () => {
 
   test("promptPathInlineGhost renders a dimmed ghost suffix for the best completion", async () => {
     const { fixtureDir, stdin, stdout, prompt } = await createPromptHarness({
+      colorEnabled: true,
       setup: async (dir) => {
         await mkdir(join(dir, "docs"), { recursive: true });
       },
@@ -214,6 +220,8 @@ describe("path inline prompt controller", () => {
 
   test("promptPathInlineGhost accepts ghost text from a direct right-arrow key event", async () => {
     const { fixtureDir, stdin, stdout, prompt } = await createPromptHarness({
+      colorEnabled: false,
+      defaultHint: "./docs/",
       setup: async (dir) => {
         const docsDir = join(dir, "docs");
         await mkdir(docsDir, { recursive: true });
@@ -226,6 +234,9 @@ describe("path inline prompt controller", () => {
       stdin.emit("keypress", "d", { name: "d" });
       await nextRenderTick();
       await nextRenderTick();
+      expect(stdout.text).toContain("Default path: ./docs/");
+      expect(stdout.text).toContain("\x1b7ocs/\x1b8");
+      expect(stripAnsi(stdout.text)).toBe(stdout.text);
       stdin.emit("keypress", "", { name: "right" });
       stdin.emit("keypress", "\r", { name: "return" });
 

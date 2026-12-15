@@ -1,7 +1,6 @@
 import {
   beep,
   createInlinePromptRenderer,
-  dim,
   supportsRawSessionIO,
   type RawSessionKeypressInfo,
 } from "../tui";
@@ -115,7 +114,7 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
   let needsRefreshAgain = false;
   let activeRefreshSeq = 0;
   let closed = false;
-  const inlineRenderer = createInlinePromptRenderer(stdout);
+  const inlineRenderer = createInlinePromptRenderer(stdout, options.colorEnabled);
 
   const render = (): void => {
     if (closed) {
@@ -338,7 +337,7 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
     beforeStart() {
       if (options.defaultHint && options.defaultHint.trim().length > 0) {
         const label = options.defaultHintLabel?.trim() || "Default path";
-        stdout.write(`${dim(`${label}: ${options.defaultHint}`)}\n`);
+        inlineRenderer.writeHint(label, options.defaultHint);
       }
     },
     onClose(rejected) {

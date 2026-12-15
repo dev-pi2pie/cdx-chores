@@ -1,5 +1,6 @@
 // Data only. Both the CLI and the standalone Node schema generator import this file.
 export const CLI_COLOR_THEMES = /** @type {const} */ (["auto", "light", "dark"]);
+export const CLI_PATH_STYLES = /** @type {const} */ (["relative", "absolute"]);
 export const CODEX_SPEEDS = /** @type {const} */ (["standard", "fast", "ultrafast"]);
 export const SESSION_RETENTION_MODES = /** @type {const} */ (["keep", "archive", "delete"]);
 export const CODEX_REASONING_EFFORTS = /** @type {const} */ ([
@@ -26,7 +27,7 @@ const helper = /** @type {const} */ ({
 });
 
 export const sections = /** @type {const} */ ({
-  cli: { "color-theme": "theme", ...helper },
+  cli: { "color-theme": "theme", "no-color": "boolean", "path-style": "pathStyle", ...helper },
   interactive: helper,
   "codex-bench": {
     ...common,

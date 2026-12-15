@@ -1,6 +1,7 @@
 import type { Preference, PreferenceValue } from "../../configuration/schema";
+import { getDisplayWidth } from "../../text-display-width";
 import type { CliRuntime } from "../../types";
-import { describeDiscovery } from "./discovery";
+import { describeDiscovery, discoveryNotes, sourceLabel, sourceRole } from "./discovery";
 import { configurationOutput, type ConfigurationOutput } from "./output";
 import type { ConfigurationHealth, ConfigurationReport } from "./report";
 
@@ -14,21 +15,23 @@ function displayValue(value: PreferenceValue | null) {
     .join(", ");
 }
 
-function renderDetails({ line, heading }: ConfigurationOutput, report: ConfigurationHealth) {
-  heading("Configuration", report.status + " · " + report.mode);
+function renderDetails({ line, heading, field }: ConfigurationOutput, report: ConfigurationHealth) {
+  heading("Configuration", report.status + " · " + report.mode, discoveryNotes[report.mode]);
   line("  cdx-chores " + report.packageVersion);
   for (const root of report.roots) {
     line("  " + root.variable + "  " + root.state + (root.origin ? " (" + root.origin + ")" : ""));
   }
   for (const source of report.sources) {
-    const parts = [
-      source.source,
-      source.selected?.alias,
+    const label = sourceLabel(report, source.source);
+    const details = [
       source.selected?.format,
-      source.state,
+      source.sharedWith ? "shared with " + sourceLabel(report, source.sharedWith) : source.state,
       source.validation,
-    ];
-    line("  " + parts.filter(Boolean).join(" · "));
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (source.selected) field(label + " ·", source.selected.alias, "· " + details, 0);
+    else line("  " + label + " · " + details);
     if (source.candidates.length > 1) {
       line("    Search order");
       for (const candidate of source.candidates) line("      " + candidate.alias);
@@ -48,13 +51,14 @@ export function renderConfigurationHealth(
   else {
     const { loaded, failed, unavailable, showEmptyProject, empty } = describeDiscovery(report);
     const context =
-      report.mode === "disabled" ? " · discovery disabled" : empty ? " · no config files" : "";
-    heading("Configuration:", report.status + context);
+      report.mode === "disabled" ? "· discovery disabled" : empty ? "· no config files" : "";
+    heading("Configuration:", report.status, context);
     for (const label of unavailable) line("  " + label + " discovery unavailable");
     if (showEmptyProject) line("  Project: no config file");
     for (const { label, path, note } of loaded)
-      line("  " + label + ": " + path + (note ? " · " + note : ""));
-    for (const { label, path } of failed) line("  " + label + ": " + path + " · failed");
+      output.field(label + ":", path, note ? "· " + note : "", 0);
+    for (const { label, path, note } of failed)
+      output.field(label + ":", path, "· failed" + (note ? " · " + note : ""), 0);
   }
   for (const issue of report.issues) {
     output.diagnostic(issue.code, issue.scope + " · " + issue.message);
@@ -71,7 +75,7 @@ function renderDiscovery(
   heading("Configuration");
   field("Version", report.packageVersion);
   field("Platform", report.platform);
-  field("Discovery", report.mode);
+  field("Discovery", report.mode, discoveryNotes[report.mode]);
   if (xdg) field("User root", xdg);
   if (empty) field("Files", "none");
   if (report.mode === "disabled") field("Files", "skipped");
@@ -85,7 +89,8 @@ function renderDiscovery(
     if (!rows.length) continue;
     line();
     heading(title);
-    for (const { label, path, note } of rows) field(label, path, note ? "· " + note : "");
+    const width = Math.max(12, ...rows.map(({ label }) => getDisplayWidth(label) + 2));
+    for (const { label, path, note } of rows) field(label, path, note ? "· " + note : "", width);
   }
 }
 
@@ -97,18 +102,19 @@ function renderIssues(
   line();
   heading("Issues");
   for (const issue of report.issues) {
+    const origin = sourceRole(report, issue.source) ?? issue.source;
     if (
       issue.code === "CONFIG_OPTION_CONFLICT" &&
       issue.keys &&
       issue.locations?.length === issue.keys.length
     ) {
       diagnostic(issue.code, issue.scope + " · [" + issue.section + "]");
-      line("  " + issue.source + "    " + issue.path);
+      line("  " + origin + "    " + issue.path);
       for (const [i, location] of issue.locations.entries()) {
         line("    " + location.line + ":" + location.column + "    " + issue.keys[i]);
       }
     } else {
-      diagnostic(issue.code, issue.scope + " · " + issue.source + " · " + issue.message);
+      diagnostic(issue.code, issue.scope + " · " + origin + " · " + issue.message);
     }
   }
   line();
@@ -118,6 +124,8 @@ function renderIssues(
 
 const settingOrder = [
   "color-theme",
+  "no-color",
+  "path-style",
   "case",
   "codex-model",
   "codex-provider",
@@ -172,7 +180,7 @@ export function renderConfigurationReport(runtime: CliRuntime, report: Configura
       ([a], [b]) => settingOrder.indexOf(a) - settingOrder.indexOf(b),
     );
     for (const [key, { value, source, sourceSection }] of entries) {
-      const label = source === "cli" ? "CLI flag" : source;
+      const label = source === "cli" ? "CLI flag" : (sourceRole(report, source) ?? source);
       const origin = sourceSection ? label + " [" + sourceSection + "]" : label;
       field(key, displayValue(value), source === "inherited" ? "" : "(" + origin + ")", 24);
     }

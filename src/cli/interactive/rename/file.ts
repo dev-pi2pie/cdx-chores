@@ -1,4 +1,4 @@
-import { confirm, input } from "@inquirer/prompts";
+import { confirm, input } from "../../prompts/inquirer";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 
 import { actionRenameApply, actionRenameFile } from "../../actions";

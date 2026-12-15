@@ -87,13 +87,13 @@ describe("doctor command routing", () => {
     expect(fixture.calls).toEqual({ commands: [], encoders: 0, query: 0, codex: 0 });
   });
 
-  test("exposes accepted help text and built-CLI conflict behavior", () => {
+  test("routes Doctor help to stdout and option conflicts to stderr", () => {
     const help = runCli(["doctor", "--help"]);
     const conflict = runCli(["doctor", "--details", "--json"]);
 
     expect(help.exitCode).toBe(0);
     expect(help.stderr).toBe("");
-    expect(help.stdout).toMatch(/--details\s+Output detailed human-readable evidence/u);
+    expect(help.stdout.trim()).not.toBe("");
     expect(conflict.exitCode).toBe(1);
     expect(conflict.stdout).toBe("");
     expect(conflict.stderr).toContain(

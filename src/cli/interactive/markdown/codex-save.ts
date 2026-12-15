@@ -1,4 +1,4 @@
-import { confirm, select } from "@inquirer/prompts";
+import { confirm, select } from "../../prompts/inquirer";
 
 import { displayPath, printLine } from "../../actions/shared";
 import { CliError } from "../../errors";

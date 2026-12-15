@@ -1,5 +1,5 @@
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 
 import { maybeRenderDuckDbExtensionRemediationCommand } from "../../data-workflows/duckdb-remediation";
 import {

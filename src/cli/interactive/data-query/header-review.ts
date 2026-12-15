@@ -1,7 +1,7 @@
 import type { CodexExecutionOptions } from "../../../utils/codex-execution";
 import { showInteractiveRetention } from "../session-retention";
 import type { DuckDBConnection } from "@duckdb/node-api";
-import { confirm, input, select } from "@inquirer/prompts";
+import { confirm, input, select } from "../../prompts/inquirer";
 
 import { printLine } from "../../actions/shared";
 import {

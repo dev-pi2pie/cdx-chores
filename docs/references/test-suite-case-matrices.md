@@ -1,7 +1,7 @@
 ---
 title: "Test Suite Contract Ownership Catalog"
 created-date: 2026-08-23
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -44,7 +44,7 @@ Use the [Testing Guide](../guides/testing.md) for suite selection, prerequisites
 
 ### CLI Configuration
 
-The [configuration scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) span these checks and the [benchmark fixtures](#codex-benchmark). Packaged startup time and peak memory belong to the [manual configuration spike](../guides/testing.md#configuration-loader-resource-checks). Keep performance measurements out of the managed suites.
+The [configuration scenarios](../researches/research-2026-12-13-unified-cli-configuration.md#verification-scenarios) span these checks and the [benchmark fixtures](#codex-benchmark). The [refinement scenarios](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#verification-scenarios) also cover [global argument boundaries](../../test/cli-foundations/configuration/argv.unit.test.ts), [display preferences](../../test/cli-foundations/configuration/display.app.test.ts) and [startup validation](../../test/cli-foundations/configuration/startup.app.test.ts). Packaged startup time and peak memory belong to the [manual configuration spike](../guides/testing.md#configuration-loader-resource-checks). Keep performance measurements out of the managed suites.
 
 [Configuration tests](../../test/cli-foundations/configuration/) cover shared helper defaults, per-file Interactive overrides, removed command sections, shared validators, simulated platform paths, native file loading with POSIX symlink traversal, issue scope, preference precedence and startup routing. [Helper execution tests](../../test/cli-foundations/configuration/helper-execution.app.test.ts) compare both Interactive entry points, direct SQL drafting and `batch-rename` with Doctor using a synthetic SDK recorder. Direct header suggestions ignore shared defaults and helper errors. Rename checks cover aliases, consent and scoped timeouts. Simulated benchmarks verify independent defaults and case selection. Routine byte checks use small injected limits. Full-size files belong to the [manual loader spike](../guides/testing.md#configuration-loader-resource-checks). [Structured data tests](../../test/structured-data/) own format grammar and token classification.
 
@@ -54,11 +54,13 @@ The [configuration scenarios](../researches/research-2026-12-13-unified-cli-conf
 
 ### CLI Registration
 
-`test/cli-foundations/options/codex-execution-scope.app.test.ts` owns Codex execution-option registration scope. Its complete scenario matrix parses arguments through fresh Commander programs and real command registration, with captured output and a guard against action entry. Representative subprocess checks retain source-CLI startup, output routing, exit behavior, and rejection before input processing or file creation. They use Bun's source entrypoint and do not establish packaged Node compatibility. Execution-option parsing and Codex information routing retain their separate test owners.
+[Codex execution scope tests](../../test/cli-foundations/options/codex-execution-scope.app.test.ts) inspect the options registered on each Commander command. Parsing checks guard against entering excluded actions. Source CLI checks cover help with a missing configuration file, output routing, exit status and rejection before input processing or file creation. Review [help wording and wrapping](../guides/testing.md#source-checks-and-built-package-verification) in the built Node.js CLI. Execution-option parsing and Codex information routing retain their separate test owners.
 
 ### Codex Benchmark
 
-[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation, both servers used by the concurrent driver and the loopback provider configuration before dispatch. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
+[Benchmark help](../../test/codex-benchmark/help.app.test.ts) checks successful output with missing configuration and prompt files and verifies that no Codex process starts.
+
+[Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation, both servers used by the concurrent driver and the loopback provider configuration before dispatch. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Composition tests](../../test/codex-benchmark/benchmark-composition.app.test.ts) cover all nine keys across file roles, ordered Preset entries, isolated and combined Doctor estimates, and guarded synthetic trial order. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
 
 Application tests cover [rejection before launch](../../test/codex-benchmark/benchmark-validation.app.test.ts), [multi-model trial rotation](../../test/codex-benchmark/benchmark-runner.app.test.ts) and [synthetic SDK failures, cancellation and worker cleanup](../../test/codex-benchmark/sdk-retention.app.test.ts). Unit tests cover tier rejection and malformed replies.
 
@@ -77,6 +79,10 @@ The Codex suite checks [CLI requests and persisted rollouts](../../test/codex-be
 Representative adapter suites are [docx-baseline.app.test.ts](../../test/document-rename/adapters/docx-baseline.app.test.ts) for frozen compatibility, [docx-product.app.test.ts](../../test/document-rename/adapters/docx-product.app.test.ts) for product integration, and [docx-review.app.test.ts](../../test/document-rename/adapters/docx-review.app.test.ts) for regressions.
 
 DOCX adapter regressions use a compiled Node product fixture with fixed runtime assets. The complete review corpus runs in bounded direct compiled-reader batches, while the named [supervised matrix](../../test/document-rename/fixtures/docx-review-matrix.ts) retains production-supervisor coverage and complete observation parity. Both paths preserve reader, evidence, and prompt assertions; a controlled timeout regression verifies owned settlement before fixture removal. Independent frozen expectations and fixture definitions stay under `test/document-rename/fixtures/`; content and drawing unit tests retain additional semantic assertions. Built-format comparisons, resource measurements, and installed-package checks remain explicit manual verification.
+
+### Markdown PDF Pandoc Fixtures
+
+The [fixture helper regression](../../test/markdown-pdf/direct/pandoc-support.app.test.ts) uses a synthetic executable in the Application suite to verify probe failure, successful version reuse, executable replacement and conversion isolation. The `.pandoc.test.ts` files under [rendering](../../test/markdown-pdf/actions/rendering/) and [direct checks](../../test/markdown-pdf/direct/) exercise the installed reader and writer.
 
 ### Video Frames
 
@@ -101,6 +107,8 @@ Frame command/action and progress coverage stays under `test/video/frames/`; CLI
 The streaming cancellation fixture retains production-default grace coverage with cooperative and resistant children. Its separate input-cancellation case uses a shorter fixture-only grace and proves cancellation during an outstanding write, input abortion, and producer settlement. A local real-spawn observer distinguishes signal attempts, child-handler acknowledgements, and actual close; successful disposal and observation-pipe drainage precede the application receipt. Ownership unit tests retain unconfirmed-closure and unsettled-consumer/input failures.
 
 ### Managed Runner Output
+
+[Report storage unit tests](../../test/test-runner/report-storage.unit.test.ts) cover the external freshness cutoff, exclusive writer snapshots and file identity during reads. [Report storage application tests](../../test/test-runner/report-storage.app.test.ts) exercise the reader with real files, including immediate writes, deliberately changed timestamps, oversized reports and replaced or linked paths.
 
 `test/test-runner/runner-entry-output.app.test.ts` owns real entrypoint shutdown with blocked stderr in retained-results mode, using production output deadlines, plus real SIGINT cancellation. The blocked-output case keeps reading paused until child exit, requires an ordinary failed exit with confirmed settlement, verifies persisted failure evidence and scratch removal, and retains its fixture when settlement cannot be confirmed.
 

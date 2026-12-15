@@ -3,7 +3,12 @@ import { describe, expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { runCli, toRepoRelativePath, withTempFixtureDir } from "../../helpers/cli-test-utils";
+import {
+  EXPECTED_SHELL_LABEL,
+  runCli,
+  toRepoRelativePath,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
 import { templateCodexResponse, minimalPng } from "./fixtures";
 import { pathExists } from "../support/path-fixtures";
 
@@ -139,7 +144,9 @@ describe("cli command: md pdf-template codex", () => {
       expect(result.stdout).toContain("Stylesheet: style.css");
       expect(result.stdout).toContain("Managed assets: 0");
       expect(result.stdout).toContain(`Codex report: ${toRepoRelativePath(reportPath)}`);
-      expect(result.stdout).toContain("Follow-up render: cdx-chores md to-pdf");
+      expect(result.stdout).toContain(
+        `Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores md to-pdf`,
+      );
       expect(result.stdout).toContain(`--bundle '${toRepoRelativePath(outputPath)}'`);
       expect(result.stdout).toContain(`--profile '${toRepoRelativePath(baseProfilePath)}'`);
       expect(result.stdout).not.toContain("--template");

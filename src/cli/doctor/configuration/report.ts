@@ -55,8 +55,7 @@ function projectIssue(issue: Issue) {
 export function configurationHealth(snapshot: ConfigurationSnapshot, format: "text" | "json") {
   const { discovery, files, status, issues } = snapshot;
   const sources = discovery.sources.map((info) => {
-    // Both selections share the project result, including a conflict before parsing.
-    const owner = info.state === "shared" ? "project" : info.source;
+    const owner = info.sharedWith ?? info.source;
     const file = files.find((file) => file.source === owner);
     return {
       ...info,

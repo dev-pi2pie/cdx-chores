@@ -9,6 +9,44 @@ import { resolveConfiguration } from "../../../src/cli/configuration/resolution"
 import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
 import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
 
+test("combined inspection distinguishes absent roots, inaccessible paths and failed named files", async () => {
+  const { evidence } = await discover(
+    {
+      mode: "combined",
+      path: "absent.toml",
+      cwd: "/work",
+      platform: "linux",
+      env: {},
+      systemHome: () => undefined,
+    },
+    async () => "inaccessible",
+  );
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      { source: "project", alias: "./cdx-chores.toml", failure: { code: "inspection" } },
+      { source: "explicit", alias: "./absent.toml", failure: { code: "unavailable" } },
+    ],
+  });
+  const report = configurationHealth(snapshot, "json");
+  expect(report.mode).toBe("combined");
+  expect(report.sources).toMatchObject([
+    { source: "user", state: "unavailable" },
+    { source: "project", state: "inaccessible", role: "project", validation: "invalid" },
+    { source: "explicit", state: "selected", role: "preset", validation: "invalid" },
+  ]);
+  expect(report.sources[0]).not.toHaveProperty("role");
+  expect(report.issueCount).toBe(2);
+  const { runtime, stdout } = createActionTestRuntime({ colorEnabled: false });
+  runtime.configuration = snapshot;
+  expect(showDoctorConfiguration(runtime)).toBe(2);
+  expect(stdout.text).toContain("combined (automatic + explicit)");
+  expect(stdout.text).toContain("User discovery unavailable");
+  expect(stdout.text).toMatch(
+    /Failed selections\s+Project\s+\.\/cdx-chores.toml\s+Preset\s+\.\/absent.toml/,
+  );
+});
+
 test("Doctor reports platform-specific aliases and visible preferences without expanding a matrix", async () => {
   for (const platform of ["win32", "linux"] as const) {
     const windows = platform === "win32";
@@ -94,7 +132,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
     files: [
       {
         source: "explicit",
-        alias: evidence.sources[0]!.selected!.alias,
+        alias: evidence.sources.find((s) => s.source === "explicit")!.selected!.alias,
         text,
         format: "toml",
         result: parseStructuredData(text, "toml"),
@@ -110,7 +148,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
   };
   const wide = render();
   expect(wide).toContain("./sub/測試-\\u001bname.toml");
-  expect(wide).toContain("模型模型-1234567890 (explicit [interactive])");
+  expect(wide).toContain("模型模型-1234567890 (preset [interactive])");
   const keyLine = wide.split("\n").find((line) => line.includes("模型模型"))!;
   const fit = getDisplayWidth(keyLine);
   expect(render(fit)).toContain(keyLine);
@@ -118,6 +156,101 @@ test("configuration wraps escaped paths, wide values and sources without droppin
     const narrow = render(columns);
     expect(narrow.split("\n").every((line) => getDisplayWidth(line) <= columns)).toBe(true);
     expect(narrow.replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
+  }
+});
+
+test("discovery keeps fields intact before moving notes and stacking long roles", async () => {
+  const { evidence } = await discover(
+    {
+      mode: "combined",
+      path: "cdx-chores.toml",
+      cwd: "/work",
+      platform: "linux",
+      env: { HOME: "/home/test" },
+      directoryId: async () => undefined,
+    },
+    async (path) => (path === "/work/cdx-chores.toml" ? "present" : "missing"),
+  );
+  const alias = "./cdx-chores.toml";
+  Object.assign(evidence.sources[1]!, { state: "shared", sharedWith: "explicit" });
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      {
+        source: "explicit",
+        alias,
+        format: "toml",
+        text: "",
+        result: parseStructuredData("", "toml"),
+      },
+    ],
+  });
+  function render(columns: number, isTTY = true, json = false) {
+    const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+    Object.assign(stdout, { isTTY, columns });
+    runtime.configuration = snapshot;
+    expect(showDoctorConfiguration(runtime, json)).toBe(0);
+    return stripVTControlCharacters(stdout.text);
+  }
+  const wide = render(120);
+  expect(render(8, false)).toBe(wide);
+  expect(render(8, true, true)).toBe(render(120, false, true));
+  for (const [key, value, note] of [
+    ["Discovery", "combined", "(automatic + explicit)"],
+    ["Project", alias, "· shared with Explicit Project"],
+    ["Explicit Project", alias, ""],
+  ] as const) {
+    const row = wide.split("\n").find((line) => line.startsWith("  " + key + " "))!;
+    const base = row.slice(0, row.indexOf(value) + value.length);
+    expect(row).toBe(base + (note ? " " + note : ""));
+    expect(render(getDisplayWidth(row))).toContain(row + "\n");
+    const compact = "  " + key + " " + value;
+    if (note) {
+      const full = compact + " " + note;
+      expect(render(getDisplayWidth(full))).toContain(full + "\n");
+      expect(render(getDisplayWidth(full) - 1)).toContain(base + "\n    " + note);
+    }
+    expect(render(getDisplayWidth(compact))).toContain(compact + "\n");
+    expect(render(getDisplayWidth(compact) - 1)).toContain("  " + key + "\n    " + value);
+  }
+  for (const width of [34, 21, 8]) {
+    const lines = render(width).split("\n");
+    expect(lines.every((line) => getDisplayWidth(line) <= width)).toBe(true);
+    expect(lines.join("").replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
+  }
+
+  // Stress the renderer separately from the reserved filenames used by discovery.
+  const health = configurationHealth(snapshot, "text");
+  health.sources[1]!.selected = { alias: "./測試-\u001b.toml", format: "toml" };
+  for (const view of ["summary", "details"] as const) {
+    const display = (columns: number) => {
+      const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+      Object.assign(stdout, { isTTY: true, columns });
+      renderConfigurationHealth(runtime, health, view);
+      const output = stripVTControlCharacters(stdout.text);
+      expect(output.split("\n").every((line) => getDisplayWidth(line) <= columns)).toBe(true);
+      return output;
+    };
+    const path = "./測試-\\u001b.toml";
+    const label = view === "summary" ? "Project:" : "Project ·";
+    const base = "  " + label + " " + path;
+    const note =
+      view === "summary"
+        ? "· shared with Explicit Project"
+        : "· toml · shared with Explicit Project · valid";
+    const row = base + " " + note;
+    expect(display(getDisplayWidth(row))).toContain(row + "\n");
+    expect(display(getDisplayWidth(row) - 1)).toContain(base + "\n    " + note);
+    expect(display(getDisplayWidth(base))).toContain(base + "\n");
+    expect(display(getDisplayWidth(base) - 1)).toContain("  " + label + "\n    " + path);
+    if (view === "details") {
+      const heading = "Configuration  healthy · combined";
+      const explanation = "(automatic + explicit)";
+      const full = heading + " " + explanation;
+      expect(display(getDisplayWidth(full))).toContain(full + "\n");
+      expect(display(getDisplayWidth(full) - 1)).toContain(full.replace("  ", " ") + "\n");
+      expect(display(getDisplayWidth(full) - 2)).toContain(heading + "\n    " + explanation);
+    }
   }
 });
 
@@ -162,6 +295,10 @@ test("compact discovery distinguishes empty searches, unavailable roots and disa
     } else if (mode === "disabled") {
       expect(text).toMatch(/Files\s+skipped/);
       expect(summary).toContain("discovery disabled");
+      const { runtime, stdout } = capture();
+      Object.assign(stdout, { isTTY: true, columns: 26 });
+      renderConfigurationHealth(runtime, configurationHealth(snapshot, "text"), "summary");
+      expect(stdout.text).toContain("Configuration: healthy\n    · discovery disabled");
     } else {
       expect(text).toMatch(/Files\s+none/);
       expect(summary).toContain("healthy · no config files");

@@ -207,36 +207,31 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
 
 export function registerCodexBenchCommand(program: Command, runtime: CliRuntime): void {
   applyCodexExecutionOptions(
-    program.command("codex-bench").description("Run fresh Codex trials to compare model speeds"),
+    program
+      .command("codex-bench")
+      .description("Compare Codex models and speeds using fresh trials"),
     true,
   )
     .addOption(
-      new Option("--case <MODEL=SPEED>", "Model/speed pair (repeatable, speed may be inherit)")
+      new Option("--case <MODEL=SPEED>", "Pair (repeatable, SPEED may be inherit)")
         .argParser(parseCase)
         .conflicts(["codexModel", "codexSpeed"]),
     )
-    .option(
-      "--runs <count>",
-      "Measured trials per combination or case occurrence (default: 3)",
-      parseRuns,
-    )
-    .option("--prompt-file <path>", "UTF-8 prompt file (default: built-in sample)")
+    .option("--runs <count>", "Measured trials per pair (default: 3)", parseRuns)
+    .option("--prompt-file <path>", "UTF-8 prompt file (default: built-in)")
     .addOption(toggle("--compact", "Show medians and optional token totals"))
-    .addOption(toggle("--no-compact", "Override compact output with the detailed report"))
-    .option("--json", "Write one JSON report to stdout")
+    .addOption(toggle("--no-compact", "Show detailed results"))
+    .option("--json", "Output JSON")
     .option("--show-prompt", "Include the submitted prompt")
     .addOption(toggle("--show-token-usage", "Include token usage and warm-up totals"))
-    .addOption(toggle("--no-show-token-usage", "Omit configured token usage and warm-up totals"))
+    .addOption(toggle("--no-show-token-usage", "Omit token usage"))
     .addHelpText(
       "after",
-      "\nChoose either a model/speed matrix or explicit --case pairs. Omitted Codex settings are inherited.\n" +
-        "Any CLI model, speed or case replaces the full [codex-bench] comparison.\n" +
-        "Other flags override only their matching file settings. Inspect with doctor config.\n" +
-        "Each combination or case occurrence gets one warm-up before its measured trials.\n" +
-        "Cases run in input order each round. Repeated pairs share a summary row.\n\n" +
+      "\nUse either --case or a model/speed matrix.\n" +
+        "Each pair occurrence gets one warm-up before measured trials.\n\n" +
         "Examples\n" +
-        "  cdx-chores codex-bench --codex-model MODEL --codex-speed standard --codex-speed fast\n" +
-        "  cdx-chores codex-bench --case MODEL=fast --case OTHER_MODEL=ultrafast --runs 1\n",
+        "  cdx-chores codex-bench --codex-speed standard --codex-speed fast\n" +
+        "  cdx-chores codex-bench --case A=fast --case B=standard --runs 1",
     )
     .action(async (options: BenchmarkCommandOptions) => actionCodexBenchmark(runtime, options));
 }

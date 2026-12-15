@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -48,7 +48,7 @@ For a real-pane check, open a disposable Ghostty or iTerm2 pane with a fixed the
 
 All suites require Bun, compatible `ps` output, and POSIX process-group access. The runner checks these capabilities before creating a run directory. Process observation uses `ps -e` with PID, parent PID, group ID, state, and accounting-name fields. It uses `/bin/ps`, or `/usr/bin/ps` if the first path is absent, independently of the caller's `PATH`.
 
-Execution has been verified on macOS. Other platforms are unverified. The required capabilities must be available to attempt a run; passing the prerequisite checks does not establish full platform compatibility. The test runner's requirements are separate from the package's Node.js runtime requirements.
+Execution has been verified on macOS. [Linux ARM64 verification](../plans/jobs/2026-12-15-cli-configuration-behavior-refinement.md#54-pandoc-managed-suite-execution-reliability) also covers the managed Pandoc suite. Passing prerequisite checks alone does not establish full platform compatibility. The test runner's requirements are separate from the package's Node.js runtime requirements.
 
 Additional prerequisites depend on the selected suite:
 
@@ -57,7 +57,9 @@ Additional prerequisites depend on the selected suite:
 | Unit | None |
 | Application | Node.js with `node:sqlite`; bash, git, zip, unzip, jq and shell utilities; DuckDB under Bun and Node.js; the matching existing DuckDB `excel` and `sqlite_scanner` extension cache; PDF.js |
 | Codex | Node.js and the repository-installed Codex CLI at `node_modules/.bin/codex` |
-| Pandoc | Pandoc available on `PATH` |
+| Pandoc | Pandoc on `PATH` with a readable version from `pandoc --version` |
+
+For PDF rendering, follow `cdx-chores doctor` and use [Pandoc 2.0 or newer](markdown-pdf-usage.md#requirements). The [suite preflight](../../scripts/testing/execution/prerequisite-probe.ts) records the installed version without imposing a separate minimum or maximum. Some reader assertions depend on the installed version because [list parsing differs across releases](markdown-pdf-usage.md#codex-helper-choice).
 
 Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.24.0 || ^24.24.0 || >=26.15.0`. These minimums follow the [December 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). Node.js 23 and 25 remain unsupported.
 
@@ -172,6 +174,8 @@ bun run build
 ```
 
 The formatting command covers the configured source, test, script, and configuration paths. Review Markdown formatting and links separately.
+
+For CLI help changes, review wording, examples and wrapping manually in the built CLI at narrow and wide terminal widths. Check [option registration](../references/test-suite-case-matrices.md#cli-registration) directly. Automated tests can verify exit status, output streams and whether help skips file loading and workflow startup without matching sentences or examples.
 
 Source tests execute TypeScript with Bun, including the source CLI helper. Verify the built package under Node.js separately: after a build, exercise a representative CLI operation through `bun run cli` and check exported behavior through both `dist/esm/index.mjs` and `dist/cjs/index.cjs`. Choose operations that exercise the behavior affected by the change.
 

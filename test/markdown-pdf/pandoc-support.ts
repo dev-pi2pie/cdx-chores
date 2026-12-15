@@ -3,13 +3,25 @@ import {
   flushFixtureExports,
   removeFixtureDir,
 } from "../../scripts/testing/fixtures/fixture-exports.ts";
+import { statSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type OwnedProcessResult } from "../../scripts/testing/execution/process";
 import { createTempFixtureDir } from "../helpers/cli-test-utils";
 
-export type PandocRunner = (args: readonly string[]) => Promise<OwnedProcessResult>;
+type PandocOutput = Pick<OwnedProcessResult, "ok" | "exitCode" | "stdout" | "stderr">;
+export type PandocRunner = (args: readonly string[]) => Promise<PandocOutput>;
+
+// Share only version output in this test process. Each conversion still owns a fresh process.
+let version: { key: string; output: PandocOutput } | undefined;
+
+function versionKey(path: string, cwd: string): string | undefined {
+  const executable = Bun.which("pandoc", { PATH: path, cwd });
+  if (!executable) return;
+  const file = statSync(executable, { bigint: true, throwIfNoEntry: false });
+  if (file) return `${executable}:${file.dev}:${file.ino}:${file.ctimeNs}:${file.size}`;
+}
 
 // Once cleanup is unresolved, further launches could hide still-owned work.
 let unresolvedOwnership = false;
@@ -32,12 +44,16 @@ export async function withPandocFixtureDir<T>(
         `Pandoc process ownership remains unresolved: ${JSON.stringify(ownership())}`,
       );
     }
+    const path = process.env.PATH ?? "";
+    const key =
+      args.length === 1 && args[0] === "--version" ? versionKey(path, fixtureDir) : undefined;
+    if (key && version?.key === key) return version.output;
     const owned = startFixtureProcess({
       executable: "pandoc",
       args,
       cwd: fixtureDir,
       env: {
-        PATH: process.env.PATH ?? "",
+        PATH: path,
         HOME: home,
         TMPDIR: temporary,
         LANG: "C.UTF-8",
@@ -63,7 +79,10 @@ export async function withPandocFixtureDir<T>(
         })}`,
       );
     }
-    return result;
+    const { ok, exitCode, stdout, stderr } = result;
+    const output = { ok, exitCode, stdout, stderr };
+    if (key) version = { key, output: Object.freeze(output) };
+    return output;
   };
   const errors: unknown[] = [];
   let value: T | undefined;

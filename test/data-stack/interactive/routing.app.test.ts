@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { runInteractiveHarness } from "../../cli-foundations/interactive-harness";
 import { stripAnsi } from "../../helpers/ansi";
+import { EXPECTED_SHELL_LABEL } from "../../helpers/cli-test-utils";
 import { dataStackDefaultOutputMatcher } from "./support";
 
 describe("interactive mode routing: data stack", () => {
@@ -94,12 +95,14 @@ describe("interactive mode routing: data stack", () => {
       result.selectChoicesByMessage["Stack plan action"]?.map((choice) => choice.value),
     ).toEqual(["write", "dry-run", "review", "destination", "cancel"]);
     expect(plainStderr).toMatch(
-      /Replay later: cdx-chores data stack replay data-stack-plan-20260330T000000Z-[a-f0-9]{8}\.json/,
+      new RegExp(
+        String.raw`Replay later: ${EXPECTED_SHELL_LABEL}cdx-chores data stack replay data-stack-plan-20260330T000000Z-[a-f0-9]{8}\.json`,
+      ),
     );
     expect(result.stderr).toContain("\u001b[33mReplay later:\u001b[39m");
     const escape = String.fromCharCode(27);
     expect(result.stderr).toContain(
-      `${escape}[36mcdx-chores data stack replay data-stack-plan-20260330T000000Z-`,
+      `${escape}[36m${EXPECTED_SHELL_LABEL}cdx-chores data stack replay data-stack-plan-20260330T000000Z-`,
     );
     expect(result.stderr).toContain(`.json${escape}[39m`);
   });

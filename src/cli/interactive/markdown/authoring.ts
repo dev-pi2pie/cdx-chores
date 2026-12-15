@@ -1,5 +1,5 @@
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 
 import { printLine } from "../../actions/shared";
 import type { CliRuntime } from "../../types";

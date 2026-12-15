@@ -1,7 +1,7 @@
 ---
 title: "CLI Output And Color"
 created-date: 2026-08-22
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -43,16 +43,16 @@ The warning body and follow-up instruction retain their normal style. The termin
 
 ## Choose a Palette
 
-`--color-theme=auto|light|dark` and `--no-color` are global options. Put them before the command name to use them with any command, the interactive menu, or `--version`. `--color-theme` selects the CLI palette for that invocation. Theme values are case-insensitive. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
+`--color-theme=auto|light|dark` and `--no-color` are global options. Use each once before or after command names and complete options. They can also be used with the interactive menu or `--version`. `--color-theme` selects the CLI palette for that invocation. Theme values are case-insensitive. The default `auto` uses available terminal evidence and falls back to Dark when no usable source is available. Explicit `light` or `dark` overrides the palette without changing the terminal appearance or the source Doctor reports. `--no-color` suppresses color styling on eligible streams.
 
-For commands and Interactive startup, `--color-theme` wins over `color-theme` in the `cli` section of a configuration file. A project preference overrides the user preference. An explicit `auto` restores detection even when a lower-priority file selects a fixed theme. For example, a project can restore automatic detection with this `cdx-chores.toml`.
+For commands and Interactive startup, `--color-theme` wins over `color-theme` in the `cli` section of a configuration file. The named file takes priority over Project, then User. An explicit `auto` restores detection even when a lower-priority file selects a fixed theme. For example, a project can restore automatic detection with this `cdx-chores.toml`.
 
 ```toml
 [cli]
 color-theme = "auto"
 ```
 
-Use `--config ./alternative.toml` before the command to select only that file or `--no-config` to bypass file preferences. Help and version work without loading these files.
+Use `--config ./alternative.toml` to supplement automatic files, `--no-auto-config --config ./alternative.toml` to isolate it or `--no-config` to bypass file preferences. Help and version work without loading these files.
 
 ```bash
 cdx-chores --color-theme=light
@@ -130,13 +130,25 @@ The JSON view is unstyled, including on a TTY. Top-level `theme` and `source` de
 
 `--terminal-theme` exits before dependency discovery. Use `doctor --details` separately for dependency diagnostics. `--details` conflicts with both `--terminal-theme` and `--json`. `doctor --json` on its own produces the machine-readable dependency report.
 
+## Save color and path preferences
+
+```toml
+[cli]
+no-color = true
+path-style = "absolute"
+```
+
+Use a boolean for `no-color` and either `relative` (default) or `absolute` for `path-style`. A higher-priority file can restore normal terminal detection with `no-color = false`. Selecting a palette alone never forces styling.
+
+Use `--absolute` or `--abs` once to request absolute display for this invocation. Supplying both is a duplicate. Absolute output can reveal local paths. Display choices leave file resolution, output destinations and Doctor’s configuration path masking unchanged. To reverse a saved setting, change the winning preference or bypass files.
+
 ## When Color Appears
 
 Color appears on a target stream only when all of these conditions are true:
 
 - runtime color is enabled
 - `NO_COLOR` is absent from the environment
-- the global `--no-color` option was not supplied
+- the global `--no-color` option was not supplied and the effective `no-color` preference is false
 - the target stream is a TTY
 
 Stdout and stderr are evaluated independently. Redirecting stderr makes diagnostics written to stderr plain even if stdout remains attached to a TTY:
@@ -165,7 +177,7 @@ The presence of `NO_COLOR` disables color; its value is not interpreted.
 
 An empty `NO_COLOR` value also disables styling. The shared picocolors wrapper sets color eligibility explicitly, so `FORCE_COLOR` does not override this policy. See [Environment Variables](environment-variables.md) for environment controls used elsewhere in the CLI.
 
-An eligible TTY can still draw progress with `--no-color` or `NO_COLOR`. Cursor movement and line clearing remain active for that view without ANSI color styling.
+When color is disabled, Interactive shows text suggestions and default paths without dimming them. On a TTY, prompts and progress indicators still move the cursor and clear lines.
 
 ## Waiting and Progress
 

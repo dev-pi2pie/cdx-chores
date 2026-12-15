@@ -1,14 +1,14 @@
 ---
 title: "Codex Execution Configuration"
 created-date: 2026-09-05
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Interactive and [supported direct helpers](#command-scope) share `[cli]` defaults. Benchmarks use `[codex-bench]`. Explicit flags take priority. For benchmarks, any model, speed or case flag replaces the [entire configured comparison](codex-benchmark.md#configure-a-comparison).
+Interactive and [supported direct helpers](#command-scope) share `[cli]` defaults. Benchmarks use `[codex-bench]`. Scalar flags take priority. Benchmark model, speed and case flags [combine with Preset entries](codex-benchmark.md#combine-a-preset-with-flags) and replace the inherited comparison.
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
@@ -29,9 +29,9 @@ Speed selects the requested service tier. Use `standard` to override an inherite
 
 See [CLI configuration](cli-configuration.md) for file locations, supported keys and recovery.
 
-Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` before the command to load only that file, or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
+Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` to supplement User and Project preferences, `--no-auto-config --config ./alternative.toml` to isolate that file or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
 
-Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. For each key, Interactive checks project `[interactive]`, project `[cli]`, user `[interactive]`, then user `[cli]`. A named file uses the same section order on its own. Settings never activate assistance or grant consent.
+Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. For each key, Interactive checks `[interactive]` and then `[cli]` in each file, starting with the named file and continuing through Project and User when enabled. Settings never activate assistance or grant consent.
 
 ```toml
 [cli]
@@ -43,7 +43,7 @@ codex-timeout = "2m"
 session-retention = "keep"
 ```
 
-Here direct helpers use 60 seconds and archive sessions. Interactive uses two minutes and keeps sessions. Only `[cli]` accepts `color-theme`. Benchmarks take their execution settings from `[codex-bench]` independently.
+Here direct helpers use 60 seconds and archive sessions. Interactive uses two minutes and keeps sessions. Only `[cli]` accepts `color-theme`, `no-color` and `path-style`. Benchmarks take their execution settings from `[codex-bench]` independently.
 
 Former command sections such as `[rename.batch]` are rejected. Move only preferences you want to share into `[cli]`. For a choice specific to one command, pass its flag after the command name.
 
@@ -58,7 +58,7 @@ For JSON and JSONC, use a root `$schema` string.
 ```json
 {
   "$schema": "./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json",
-  "cli": { "codex-speed": "standard" },
+  "cli": { "codex-speed": "standard", "no-color": false, "path-style": "relative" },
   "interactive": { "codex-speed": "fast" }
 }
 ```
@@ -69,6 +69,8 @@ For TOML with Taplo, put the directive on the first line.
 #:schema ./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json
 
 [cli]
+no-color = false
+path-style = "relative"
 codex-speed = "standard"
 
 [interactive]
@@ -179,7 +181,7 @@ Put output options after the invoked command: use `codex-info models --json`, no
 | `codex-info models`    | Provider context, model IDs, reasoning efforts, advertised speed tiers, configured/recommended markers | Available descriptions, input modalities, catalog reasoning and tier defaults, and invocation context |
 | `codex-info providers` | Configured provider, definition IDs, selection markers, coverage/scope notes                      | Available display names and invocation context                                               |
 
-Invocation context includes the working directory, Codex home, home source, and Codex CLI version. Human output uses restrained headings and ID/selection emphasis on eligible terminals. `NO_COLOR` (including an empty value), global `--no-color`, disabled runtime color, and redirected stdout disable styling. JSON remains unstyled. See [CLI Output And Color](./cli-output-and-color.md) for the shared policy.
+Invocation context includes the working directory, Codex home, home source, and Codex CLI version. Human output uses restrained headings and ID/selection emphasis on eligible terminals. `NO_COLOR` (including an empty value), `--no-color`, a saved `no-color = true`, disabled runtime color, and redirected stdout disable styling. JSON remains unstyled. See [CLI Output And Color](./cli-output-and-color.md) for the shared policy.
 
 Discovery inherits `CODEX_HOME` dynamically for each invocation, as does helper execution. The CLI executable can be selected independently through `CDX_CHORES_CODEX_PATH`. See [Environment Variables](./environment-variables.md) for defaults, edge cases, authentication ownership, and examples. Configuration is resolved for the invocation's working directory; reports from different directories or environments can differ.
 

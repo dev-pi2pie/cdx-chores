@@ -1,7 +1,3 @@
-export function dim(text: string): string {
-  return text.length > 0 ? `\x1b[2m${text}\x1b[22m` : "";
-}
-
 export function beep(stdout: NodeJS.WritableStream): void {
   stdout.write("\x07");
 }

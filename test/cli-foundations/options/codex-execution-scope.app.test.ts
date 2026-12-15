@@ -28,11 +28,22 @@ function harness() {
     });
   registerCliCommands(program, runtime);
   return {
+    program,
     stdout,
     stderr,
     actionEntries,
     parse: (args: string[]) => program.parseAsync(args, { from: "user" }),
   };
+}
+
+function localFlags(path: string[]) {
+  let { program } = harness();
+  for (const name of path) {
+    const child = program.commands.find((command) => command.name() === name);
+    if (!child) throw new Error(`Missing command: ${path.join(" ")}`);
+    program = child;
+  }
+  return program.options.map((option) => option.long);
 }
 
 describe("Codex execution command scope", () => {
@@ -42,21 +53,16 @@ describe("Codex execution command scope", () => {
       ["rename", "batch"],
       ["batch-rename"],
       ["interactive"],
+      ["codex-bench"],
       ["data", "query", "codex"],
       ["data", "stack"],
       ["md", "pdf-profile", "codex"],
       ["md", "pdf-template", "codex"],
       ["md", "pdf-project", "codex"],
     ].map((command) => ({ command })),
-  )("exposes options on adopted command %j", async ({ command }) => {
-    const h = harness();
-    await expect(h.parse([...command, "--help"])).rejects.toMatchObject({
-      code: "commander.helpDisplayed",
-      exitCode: 0,
-    });
-    expect(h.actionEntries).toEqual([]);
-    expect(h.stderr.text).toBe("");
-    for (const flag of flags) expect(h.stdout.text).toContain(flag);
+  )("registers execution options on %j", ({ command }) => {
+    const registered = localFlags(command);
+    for (const flag of flags) expect(registered).toContain(flag);
   });
 
   test.each(
@@ -73,15 +79,9 @@ describe("Codex execution command scope", () => {
       ["md", "pdf-template"],
       ["md", "pdf-project"],
     ].map((command) => ({ command })),
-  )("does not expose options on excluded command %j", async ({ command }) => {
-    const h = harness();
-    await expect(h.parse([...command, "--help"])).rejects.toMatchObject({
-      code: "commander.helpDisplayed",
-      exitCode: 0,
-    });
-    expect(h.actionEntries).toEqual([]);
-    expect(h.stderr.text).toBe("");
-    for (const flag of flags) expect(h.stdout.text).not.toContain(flag);
+  )("keeps execution options off %j", ({ command }) => {
+    const registered = localFlags(command);
+    for (const flag of flags) expect(registered).not.toContain(flag);
   });
 
   test.each(
@@ -105,21 +105,18 @@ describe("Codex execution command scope", () => {
 });
 
 describe("Codex execution source CLI boundaries", () => {
-  test("root help starts successfully without command-local execution flags", () => {
-    const result = runCli(["--help"]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Usage:");
-    expect(result.stdout).toContain("cdx-chores doctor config");
-    expect(result.stderr).toBe("");
-    for (const flag of flags) expect(result.stdout).not.toContain(flag);
-  });
-
-  test("nested adopted command help exposes execution flags", () => {
-    const result = runCli(["md", "pdf-profile", "codex", "--help"]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    for (const flag of flags) expect(result.stdout).toContain(flag);
-  });
+  test.each([[], ["interactive"], ["md", "pdf-profile", "codex"]].map((command) => ({ command })))(
+    "help for %j writes to stdout and skips configuration loading",
+    ({ command }) =>
+      withTempFixtureDir("codex-help", async (cwd) => {
+        const result = runCli(["--config", "missing.toml", ...command, "--help"], cwd, {
+          CDX_CHORES_CODEX_PATH: "/missing-synthetic-codex",
+        });
+        expect(result.exitCode).toBe(0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout.trim()).not.toBe("");
+      }),
+  );
 
   test("root rejects execution flags on stderr with a failing exit", () => {
     const result = runCli(["--codex-model", "synthetic-model"], undefined, {

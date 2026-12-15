@@ -1,7 +1,7 @@
 ---
 title: "Environment Variables"
 created-date: 2026-09-05
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -12,7 +12,9 @@ Set environment variables in the calling shell or process. `cdx-chores` does not
 
 ## Configuration discovery
 
-Set `XDG_CONFIG_HOME` to an absolute Unix path or a fully qualified Windows drive or UNC path to replace the default user search under `HOME` on Unix or `USERPROFILE` and `APPDATA` on Windows. Project discovery stays unchanged. See [directory priority](cli-configuration.md#where-files-are-found) and inspect the active roots with `cdx-chores doctor config --json`.
+Set `XDG_CONFIG_HOME` to an absolute Unix path or a fully qualified Windows drive or UNC path to replace the default user search under `HOME` on Unix or `USERPROFILE` and `APPDATA` on Windows. The CLI checks the override’s `cdx-chores` subdirectory first, then the override directory itself. It ignores empty or relative overrides. Project discovery stays in the working directory. See [directory priority](cli-configuration.md#where-files-are-found) and inspect the active roots with `cdx-chores doctor config --json`.
+
+With automatic discovery enabled, `--config FILE` treats a reserved filename in any active User directory as Explicit User. If that directory is also the working directory, Explicit Project takes priority. A custom filename acts as a Preset. Use `--no-auto-config --config FILE` to skip both automatic searches and load only the named file as a Preset. See [named files and shared selections](cli-configuration.md#named-files-and-shared-selections).
 
 ## Codex Home And Executable
 
@@ -72,7 +74,7 @@ Other inherited Codex variables, including additional authentication and network
 | `FORCE_COLOR` | Not interpreted by the shared color policy | Does not override `NO_COLOR`, global `--no-color`, disabled runtime color, or a redirected target stream.                            |
 | `CDX_CHORES_GHOSTTY_LAUNCH_HINT` | `light` or `dark` | Optional Ghostty palette fallback for `--color-theme=auto`. See [setup and limitations](./cli-output-and-color.md#ghostty-launch-hint). |
 
-The global `--no-color` option also disables styling. Stdout and stderr are evaluated independently; JSON and saved artifacts stay unstyled. For example, both commands below produce plain human output:
+The global `--no-color` option and `no-color = true` in `[cli]` also disable styling. The CLI evaluates stdout and stderr independently. JSON and saved artifacts stay unstyled. For example, both commands below produce plain human output:
 
 ```sh
 env NO_COLOR= cdx-chores codex-info models

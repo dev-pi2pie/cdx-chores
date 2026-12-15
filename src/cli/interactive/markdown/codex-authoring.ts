@@ -3,7 +3,7 @@ import {
   type CodexExecutionOptions,
   type ResolvedCodexExecution,
 } from "../../../utils/codex-execution";
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 import { isDeepStrictEqual } from "node:util";
 
 import { printLine } from "../../actions/shared";

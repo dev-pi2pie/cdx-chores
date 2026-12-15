@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EXPECTED_SHELL_LABEL } from "../../helpers/cli-test-utils";
 
 import {
   DEFAULT_DATA_STACK_TIMESTAMP,
@@ -65,9 +66,44 @@ describe("interactive data stack dry run write", () => {
       "confirm:Keep stack plan?",
     );
     expect(stripAnsi(result.stderr)).toMatch(
-      /Replay later: cdx-chores data stack replay data-stack-plan-20260225T000000Z-[a-f0-9]{8}\.json/,
+      new RegExp(
+        String.raw`Replay later: ${EXPECTED_SHELL_LABEL}cdx-chores data stack replay data-stack-plan-20260225T000000Z-[a-f0-9]{8}\.json`,
+      ),
     );
     expect(result.stderr).not.toContain("\u001b[");
+  });
+
+  test("quotes the displayed stack plan as a single replay argument", () => {
+    const result = runDataStackInteractiveHarness({
+      selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
+      optionalPathQueue: [undefined, "Team's $space.json"],
+      confirmQueue: [false, true, true],
+    });
+    expect(result.stackPlanWrites[0]?.path).toEndWith("Team's $space.json");
+    expect(stripAnsi(result.stderr)).toContain(
+      "cdx-chores data stack replay 'Team'\\''s $space.json'",
+    );
+  });
+
+  test("keeps a leading dash in the plan filename out of replay option parsing", () => {
+    const result = runDataStackInteractiveHarness({
+      selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
+      optionalPathQueue: [undefined, "-plan.json"],
+      confirmQueue: [false, true, true],
+    });
+    expect(result.stackPlanWrites[0]?.path).toEndWith("-plan.json");
+    expect(stripAnsi(result.stderr)).toContain("cdx-chores data stack replay ./-plan.json");
+  });
+
+  test("omits the copyable replay command for a nonprinting path", () => {
+    const result = runDataStackInteractiveHarness({
+      selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
+      optionalPathQueue: [undefined, "stack\u200bplan.json"],
+      confirmQueue: [false, true, true],
+    });
+    expect(result.stackPlanWrites[0]?.path).toEndWith("stack\u200bplan.json");
+    expect(result.stderr).toContain("Enter the command manually");
+    expect(result.stderr).not.toContain("cdx-chores data stack replay");
   });
 
   test("rejects an interactive dry-run plan at the stack output path", () => {

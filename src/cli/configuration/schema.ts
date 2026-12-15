@@ -1,5 +1,5 @@
 import type { BenchmarkCase } from "../../adapters/codex/benchmark/types";
-import { sections } from "../../configuration-schema.mjs";
+import { CLI_PATH_STYLES, type comparisonKeys, sections } from "../../configuration-schema.mjs";
 import type { ValueKind } from "../../structured-data";
 import type { CodexExecutionOptions } from "../../utils/codex-execution";
 import { parseTimeoutMilliseconds } from "../../utils/codex-timeout";
@@ -13,11 +13,13 @@ function execution<K extends keyof CodexExecutionOptions>(field: K) {
 export { sections };
 type Sections = typeof sections;
 export type Section = keyof Sections;
+export type ComparisonOffsets = Partial<Record<(typeof comparisonKeys)[number], number>>;
 export type Preference = { [S in Section]: keyof Sections[S] }[Section];
 type RuleName = { [S in Section]: Sections[S][keyof Sections[S]] }[Section];
 
 const rules = {
   theme: parseCliColorTheme,
+  pathStyle: (value: string) => CLI_PATH_STYLES.find((style) => style === value.toLowerCase()),
   model: execution("model"),
   provider: execution("provider"),
   effort: execution("reasoningEffort"),

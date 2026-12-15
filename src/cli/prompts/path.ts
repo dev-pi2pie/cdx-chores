@@ -1,4 +1,4 @@
-import { input, select } from "@inquirer/prompts";
+import { input, select } from "./inquirer";
 
 import { defaultOutputPath, formatPathForDisplay, resolveFromCwd } from "../path-utils";
 import type { CliRuntime } from "../types";

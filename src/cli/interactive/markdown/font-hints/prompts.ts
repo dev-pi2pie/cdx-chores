@@ -1,4 +1,4 @@
-import { input, select } from "@inquirer/prompts";
+import { input, select } from "../../../prompts/inquirer";
 
 import { printLine } from "../../../actions/shared";
 import type { CliRuntime } from "../../../types";

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { actionDoctor } from "../../../src/cli/actions/doctor";
+import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
+import { discover } from "../../../src/cli/configuration/discovery";
 import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
 import { parseStructuredData } from "../../../src/structured-data";
 import { CliError } from "../../../src/cli/errors";
@@ -26,21 +28,19 @@ function stripAnsi(value: string): string {
 describe("doctor evidence report and legacy JSON projection", () => {
   test("general Doctor retains dependency evidence and counts each configuration issue once", async () => {
     const text = '[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
-    const snapshot = resolveConfiguration({
-      discovery: {
-        mode: "explicit",
+    const { evidence } = await discover(
+      {
+        mode: "combined",
+        path: "named.toml",
         platform: "darwin",
-        roots: [],
-        sources: [
-          {
-            source: "explicit",
-            state: "selected",
-            selected: { alias: "./named.toml", format: "toml" },
-            candidates: [{ alias: "./named.toml", format: "toml" }],
-            shadowed: [],
-          },
-        ],
+        cwd: "/work",
+        env: { HOME: "/home/test" },
       },
+      async (path) => (path === "/work/cdx-chores.toml" ? "present" : "missing"),
+    );
+    Object.assign(evidence.sources[1]!, { state: "shared", sharedWith: "explicit" });
+    const snapshot = resolveConfiguration({
+      discovery: evidence,
       files: [
         {
           source: "explicit",
@@ -51,6 +51,48 @@ describe("doctor evidence report and legacy JSON projection", () => {
         },
       ],
     });
+    const dedicated = (json: boolean) => {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({ colorEnabled: false });
+      runtime.configuration = snapshot;
+      expect(showDoctorConfiguration(runtime, json)).toBe(2);
+      expectNoStderr();
+      return stdout.text;
+    };
+    const { sections, ...health } = JSON.parse(dedicated(true)).configuration;
+    expect(sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
+    expect(health).toMatchObject({
+      status: "invalid",
+      mode: "combined",
+      issueCount: 1,
+      sources: [
+        { source: "user", state: "missing" },
+        {
+          source: "project",
+          role: "project",
+          state: "shared",
+          sharedWith: "explicit",
+          validation: "invalid",
+        },
+        {
+          source: "explicit",
+          role: "preset",
+          state: "selected",
+          validation: "invalid",
+          selected: { alias: "./named.toml", format: "toml" },
+        },
+      ],
+    });
+    const checkText = (output: string) => {
+      expect(output.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
+      expect(output).toContain("Remove case or remove codex-model.");
+      expect(output).toContain("shared with Preset");
+      expect(output).toContain("./named.toml");
+      expect(output).not.toMatch(/\/home\/test|\/work\//);
+    };
+    const config = dedicated(false);
+    checkText(config);
+    expect(config).toContain("[codex-bench]  invalid");
+    expect(config).toContain("combined (automatic + explicit)");
     for (const view of [{}, { details: true }, { json: true }]) {
       const { runtime, stdout, expectNoStderr } = createActionTestRuntime({ colorEnabled: false });
       const fixture = createDoctorFixture();
@@ -61,29 +103,20 @@ describe("doctor evidence report and legacy JSON projection", () => {
       expect(stdout.text.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
       if ("json" in view) {
         const payload = JSON.parse(stdout.text);
-        expect(payload.configuration.sources[0]).not.toHaveProperty("parsed");
-        expect(payload).toMatchObject({
-          nodeVersion: process.version,
-          capabilities: expect.any(Object),
-          configuration: {
-            status: "invalid",
-            packageVersion: expect.any(String),
-            issueCount: 1,
-            sources: [
-              {
-                state: "selected",
-                validation: "invalid",
-                selected: { alias: "./named.toml", format: "toml" },
-              },
-            ],
-          },
-        });
+        expect(payload.configuration).toEqual(health);
+        expect(payload.configuration.sources[2]).not.toHaveProperty("parsed");
+        expect(payload.configuration.packageVersion).toEqual(expect.any(String));
+        expect(payload.nodeVersion).toBe(process.version);
+        expect(payload.capabilities).toEqual(expect.any(Object));
       } else {
-        expect(stdout.text).toContain("Remove case or remove codex-model.");
-        if ("details" in view) expect(stdout.text).toContain("cdx-chores ");
-        else {
+        checkText(stdout.text);
+        if ("details" in view) {
+          expect(stdout.text).toContain("cdx-chores ");
+          expect(stdout.text).toContain("invalid · combined (automatic + explicit)");
+        } else {
+          expect(stdout.text).toContain("Configuration: invalid");
           expect(stdout.text).toContain("1 issue · 1 action");
-          expect(stdout.text).toContain("Explicit: ./named.toml · validation errors");
+          expect(stdout.text).toContain("Preset: ./named.toml · validation errors");
         }
       }
     }

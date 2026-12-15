@@ -1,17 +1,40 @@
 import type { Command } from "commander";
-import { resolveCliColorEnabled } from "../colors";
+import { comparisonKeys } from "../../configuration-schema.mjs";
 import type { FileMode } from "../configuration/paths";
+import type { ComparisonOffsets } from "../configuration/schema";
 import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
-import type { CliRuntime } from "../types";
 
-interface NormalizedCliArgv {
-  argv: string[];
-  colorEnabled: boolean;
-  colorTheme?: CliColorTheme;
+export interface ConfigurationFlags {
   files: FileMode;
+  noColor?: true;
+  colorTheme?: CliColorTheme;
+  displayPathStyle?: "absolute";
+  comparisonOffsets?: ComparisonOffsets;
+}
+
+interface NormalizedCliArgv extends ConfigurationFlags {
+  argv: string[];
+  // Insertion point in the normalized argv, including the two process arguments.
+  configArgvIndex?: number;
   themeError?: string;
-  displayPathStyle: CliRuntime["displayPathStyle"];
+}
+
+// Commander parses the values. Count only complete options before the insertion point,
+// skipping required arguments even when they look like another comparison flag.
+function comparisonOffsets(argv: string[], end: number, command: Command) {
+  const offsets: ComparisonOffsets = {};
+  for (let i = 3; i < end; i++) {
+    const token = argv[i]!;
+    const equals = token.indexOf("=");
+    const flag = equals === -1 ? token : token.slice(0, equals);
+    const option = command.options.find((entry) => entry.long === flag || entry.short === flag);
+    if (!option?.required) continue;
+    if (equals === -1) i++;
+    const key = comparisonKeys.find((k) => option.long === "--" + k);
+    if (key) offsets[key] = (offsets[key] ?? 0) + 1;
+  }
+  return offsets;
 }
 
 function usage(message: string): never {
@@ -20,16 +43,37 @@ function usage(message: string): never {
 
 const doctorUsage = "Usage: cdx-chores [global options] doctor config [--json] [--help]";
 
+function validateDoctorConfig(program: Command, argv: string[]) {
+  // Only local options remain. In particular, --json must follow the config subcommand.
+  if (argv[2] !== "doctor" || !argv.includes("config", 3)) return;
+  if (argv[3] !== "config" || argv.slice(4).some((arg) => arg !== "--json" && arg !== "--help"))
+    usage(doctorUsage);
+  // Both root and parent must stop parsing at their child for --json to reach config.
+  program.enablePositionalOptions();
+}
+
 function isConfigPath(arg: string) {
   return arg === "--config" || arg.startsWith("--config=");
 }
 
+function resolveFiles(seen: ReadonlySet<string>, path?: string): FileMode {
+  const disabled = seen.has("--no-config");
+  const skip = seen.has("--no-auto-config");
+  if (path === undefined) return { mode: disabled || skip ? "disabled" : "automatic" };
+  if (disabled) usage("--config and --no-config cannot be used together.");
+  return { mode: skip ? "explicit" : "combined", path };
+}
+
 export function normalizeCliArgv(argv: string[], program: Command): NormalizedCliArgv {
   const normalized = argv.slice(0, 2);
-  let displayPathStyle: CliRuntime["displayPathStyle"] = "relative";
-  let noColorFlag = false;
+  const seen = new Set<string>();
+  function record(flag: string) {
+    if (seen.has(flag)) usage(`${flag} may only be specified once.`);
+    seen.add(flag);
+  }
   let colorTheme: CliColorTheme | undefined;
-  let files: FileMode = { mode: "automatic" };
+  let configPath: string | undefined;
+  let configArgvIndex: number | undefined;
   let themeError: string | undefined;
   let command = program;
   // Commander consumes ancestor options before dispatching to the leaf.
@@ -46,38 +90,20 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       normalized.push(...args.slice(index));
       break;
     }
-    if (command === program && arg === "doctor") {
-      // Check placement before global normalization can remove a misplaced flag.
-      const tail = args.slice(index + 1);
-      const target = tail.indexOf("config");
-      if (target >= 0) {
-        if (
-          target !== 0 ||
-          tail.slice(1).some((token) => token !== "--json" && token !== "--help")
-        ) {
-          usage(doctorUsage);
-        }
-        // Both root and parent must stop parsing at their child for --json to reach config.
-        program.enablePositionalOptions();
-        normalized.push(arg, ...tail);
-        break;
-      }
+    if (arg === "--no-config" || arg === "--no-auto-config") {
+      record(arg);
+      continue;
     }
-    if (isConfigPath(arg) || arg === "--no-config") {
-      // Commander maps both flags to the same attribute, so check occurrences here.
-      if (arg === "--no-config") {
-        if (files.mode === "explicit") usage("--config and --no-config cannot be used together.");
-        files = { mode: "disabled" };
-        continue;
-      }
-      if (files.mode === "disabled") usage("--config and --no-config cannot be used together.");
-      if (files.mode === "explicit") usage("--config may only be specified once.");
-      const path = arg === "--config" ? args[++index] : arg.slice("--config=".length);
-      if (!path || (arg === "--config" && path.startsWith("-"))) usage("--config requires a path.");
-      files = { mode: "explicit", path };
+    if (isConfigPath(arg)) {
+      record("--config");
+      configArgvIndex = normalized.length;
+      configPath = arg === "--config" ? args[++index] : arg.slice("--config=".length);
+      if (!configPath || (arg === "--config" && configPath.startsWith("-")))
+        usage("--config requires a path.");
       continue;
     }
     if (arg === "--color-theme" || arg.startsWith("--color-theme=")) {
+      record("--color-theme");
       const value = arg === "--color-theme" ? args[index + 1] : arg.slice("--color-theme=".length);
       if (value === undefined || (arg === "--color-theme" && value.startsWith("-"))) {
         themeError ??= "option '--color-theme <theme>' argument missing";
@@ -93,12 +119,12 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       continue;
     }
     if (arg === "--absolute" || arg === "--abs") {
-      displayPathStyle = "absolute";
+      record("--absolute");
       continue;
     }
 
     if (arg === "--no-color") {
-      noColorFlag = true;
+      record(arg);
       continue;
     }
 
@@ -115,6 +141,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
         option.long &&
         (isConfigPath(value) ||
           value === "--no-config" ||
+          value === "--no-auto-config" ||
           value === "--color-theme" ||
           value.startsWith("--color-theme="))
       ) {
@@ -138,12 +165,18 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     normalized.push(arg);
   }
 
+  validateDoctorConfig(program, normalized);
   return {
     argv: normalized,
-    colorEnabled: resolveCliColorEnabled({ noColorFlag }),
+    noColor: seen.has("--no-color") ? true : undefined,
     colorTheme,
-    files,
+    files: resolveFiles(seen, configPath),
+    configArgvIndex,
+    comparisonOffsets:
+      command.name() === "codex-bench" && configArgvIndex !== undefined
+        ? comparisonOffsets(normalized, configArgvIndex, command)
+        : undefined,
     themeError,
-    displayPathStyle,
+    displayPathStyle: seen.has("--absolute") ? "absolute" : undefined,
   };
 }

@@ -2,8 +2,10 @@ import { DEFAULT_CODEX_REQUEST_TIMEOUT_MS } from "../../utils/codex-timeout";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { resolveCodexExecution } from "../../utils/codex-execution";
 import type { ConfigurationLoad } from "./loader";
+import { resolveComparison, type Layer } from "./comparison";
 import {
   sections,
+  type ComparisonOffsets,
   type Preference,
   type PreferenceRule,
   type PreferenceValue,
@@ -14,7 +16,6 @@ import {
   comparisonKeys,
   sectionNames,
   validateFile,
-  type Settings,
   type Source,
 } from "./validation";
 import { countWorkload } from "./workload";
@@ -34,7 +35,6 @@ export type CliOverrides = {
   [S in Section]?: { [K in keyof (typeof sections)[S]]?: Normalized<PreferenceRule<S, K>> };
 };
 
-type Layer = { source: Source; values: Settings };
 type Setting = { value: PreferenceValue | null; source: Source; sourceSection?: Section };
 type Effective = Partial<Record<Preference, Setting>>;
 type SectionResult = { visible: boolean } & (
@@ -51,6 +51,8 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
   switch (key) {
     case "color-theme":
       return "auto";
+    case "path-style":
+      return "relative";
     case "codex-timeout":
       return DEFAULT_CODEX_REQUEST_TIMEOUT_MS;
     case "codex-reasoning-effort":
@@ -59,6 +61,7 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
       return resolveCodexSessionRetention(undefined);
     case "runs":
       return 3;
+    case "no-color":
     case "compact":
     case "show-token-usage":
       return false;
@@ -83,22 +86,20 @@ function resolveSetting(section: Section, key: Preference, layers: Layer[]): Set
   return { source: value === null ? "inherited" : "default", value };
 }
 
-function resolveSettings(section: Section, layers: Layer[]) {
+function resolveSettings(
+  section: Section,
+  layers: Layer[],
+  comparison: ReturnType<typeof resolveComparison>,
+) {
   const effective: Effective = {};
-  const benchmark = section === "codex-bench";
-  const selection = benchmark
-    ? layers.find(({ values }) =>
-        comparisonKeys.some((key) => values[section]?.[key] !== undefined),
-      )
-    : undefined;
-  const cases = selection?.values[section]?.case;
   for (const key of Object.keys(sections[section]) as Preference[]) {
-    const comparison = benchmark && comparisonKeys.some((k) => k === key);
-    if (comparison) {
-      if (cases && key !== "case") continue;
-      if (!cases && key === "case") continue;
+    const axis = section === "codex-bench" && comparisonKeys.find((k) => k === key);
+    if (axis) {
+      if (comparison.case ? axis !== "case" : axis === "case") continue;
+      effective[key] = comparison[axis] ?? { source: "inherited", value: null };
+    } else {
+      effective[key] = resolveSetting(section, key, layers);
     }
-    effective[key] = resolveSetting(section, key, comparison && selection ? [selection] : layers);
   }
   return effective;
 }
@@ -114,7 +115,11 @@ function workloadFor(effective: Effective) {
   return countWorkload(selection, effective.runs!.value as number);
 }
 
-export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides = {}) {
+export function resolveConfiguration(
+  load: ConfigurationLoad,
+  cli: CliOverrides = {},
+  offsets: ComparisonOffsets = {},
+) {
   const files = load.files.map(validateFile);
   const issues = files.flatMap((file) => file.issues);
   const conflict = cli["codex-bench"] && comparisonConflict(cli["codex-bench"]);
@@ -127,12 +132,40 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
       keys: conflict,
     });
 
-  // Explicit and automatic files are mutually exclusive. Never depend on read completion order.
+  // Named files take precedence over automatic files regardless of read order.
   // The caller may reuse the CLI arrays. Their contents must stay in sync with the counts.
   const layers: Layer[] = [{ source: "cli", values: structuredClone(cli) }];
   for (const source of ["explicit", "project", "user"] as const) {
     const file = files.find((f) => f.source === source);
     if (file) layers.push(file);
+  }
+
+  const preset = load.discovery.sources.find((info) => info.role === "preset");
+  const comparison = resolveComparison(layers, !!preset, offsets);
+  function contributors(effective: Effective) {
+    return (["runs", ...comparisonKeys] as const).flatMap((key) => {
+      const origin = effective[key]?.source;
+      if (!origin || origin === "inherited") return [];
+      const sources: Source[] = origin === "combined" ? ["cli", "explicit"] : [origin];
+      return sources.map((source) => {
+        const location = files
+          .find((file) => file.source === source)
+          ?.keyPosition(["codex-bench", key]);
+        return { key, source, ...(location && { location }) };
+      });
+    });
+  }
+  const mixed = comparisonConflict(comparison);
+  if (mixed && !issues.some((issue) => issue.section === "codex-bench")) {
+    issues.push({
+      code: "conflict",
+      source: "effective",
+      scope: "command",
+      section: "codex-bench",
+      path: preset?.selected?.alias,
+      keys: mixed,
+      contributors: contributors(comparison),
+    });
   }
 
   const blocked = issues.some((issue) => issue.scope === "file" || issue.scope === "global");
@@ -142,16 +175,20 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
     const visible =
       section !== "codex-bench" || layers.some(({ values }) => values[section] !== undefined);
     if (issues.some((issue) => issue.section === section)) {
-      // A bad helper preference must not disable the palette for unrelated commands.
+      // Helper errors leave display preferences available to unrelated commands.
       const effective =
         section === "cli" && !blocked
-          ? { "color-theme": resolveSetting("cli", "color-theme", layers) }
+          ? {
+              "color-theme": resolveSetting("cli", "color-theme", layers),
+              "no-color": resolveSetting("cli", "no-color", layers),
+              "path-style": resolveSetting("cli", "path-style", layers),
+            }
           : null;
       results[section] = { visible, status: "invalid", effective };
     } else if (blocked || (helperError && section === "interactive")) {
       results[section] = { visible, status: "blocked", effective: null };
     } else {
-      const effective = resolveSettings(section, layers);
+      const effective = resolveSettings(section, layers, comparison);
       // A default benchmark still needs checked counts even when omitted from Doctor.
       if (section !== "codex-bench") {
         results[section] = { visible, status: "valid", effective };
@@ -162,18 +199,12 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
         results[section] = { visible, status: "valid", effective, workload };
         continue;
       }
-      const contributors = (["runs", ...comparisonKeys] as const).flatMap((key) => {
-        const source = effective[key]?.source;
-        if (!source || source === "inherited") return [];
-        const location = files.find((file) => file.source === source)?.keyPosition([section, key]);
-        return [{ key, source, ...(location && { location }) }];
-      });
       issues.push({
         code: "workload",
         source: "effective",
         scope: "command",
         section,
-        contributors,
+        contributors: contributors(effective),
       });
       results[section] = { visible, status: "invalid", effective: null };
     }

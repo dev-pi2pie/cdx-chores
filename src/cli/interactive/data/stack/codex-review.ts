@@ -1,6 +1,6 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
 import { showInteractiveRetention } from "../../session-retention";
-import { editor, select } from "@inquirer/prompts";
+import { editor, select } from "../../../prompts/inquirer";
 
 import {
   applyDataStackCodexRecommendationDecisions,

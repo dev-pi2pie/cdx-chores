@@ -1,5 +1,6 @@
 import { relative, resolve } from "node:path";
 
+import { commandPathArgument, safeTerminalText } from "./terminal-text";
 import type { CliRuntime } from "./types";
 
 export { defaultOutputPath } from "../utils/paths";
@@ -8,11 +9,17 @@ export function resolveFromCwd(runtime: CliRuntime, filePath: string): string {
   return resolve(runtime.cwd, filePath);
 }
 
-export function formatPathForDisplay(runtime: CliRuntime, filePath: string): string {
-  if (runtime.displayPathStyle === "absolute") {
-    return filePath;
-  }
+function displayPath(runtime: CliRuntime, filePath: string): string {
+  return runtime.displayPathStyle === "absolute"
+    ? filePath
+    : relative(runtime.cwd, filePath) || ".";
+}
 
-  const relativePath = relative(runtime.cwd, filePath);
-  return relativePath.length > 0 ? relativePath : ".";
+// Keep original characters for the shell hint's printability check.
+export function pathForCommand(runtime: CliRuntime, filePath: string): string {
+  return commandPathArgument(displayPath(runtime, filePath));
+}
+
+export function formatPathForDisplay(runtime: CliRuntime, filePath: string): string {
+  return safeTerminalText(displayPath(runtime, filePath));
 }

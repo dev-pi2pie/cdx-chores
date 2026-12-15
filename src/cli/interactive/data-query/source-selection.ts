@@ -1,4 +1,4 @@
-import { checkbox, confirm, input, select } from "@inquirer/prompts";
+import { checkbox, confirm, input, select } from "../../prompts/inquirer";
 
 import { printLine } from "../../actions/shared";
 import {

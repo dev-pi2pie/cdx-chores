@@ -3,7 +3,7 @@ import { access, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readFixtureContext } from "../../scripts/testing/ownership/run-context.ts";
 import { SUITES } from "../../scripts/testing/suites/selection.ts";
-import { completed, reportPath, withRunner, writeReport } from "./runner-support.ts";
+import { completed, withRunner, writeReport } from "./runner-support.ts";
 
 describe("managed runner scheduling", () => {
   test("rejects missing process capabilities before allocation or test launch", async () => {
@@ -125,8 +125,7 @@ describe("managed runner scheduling", () => {
         const result = await invoke(["unit"], {
           dependencies: {
             execute: async (options) => {
-              if (kind === "malformed")
-                await writeFile(reportPath(options), "<invalid>", { flag: "wx" });
+              if (kind === "malformed") await options.writeReport("<invalid>");
               if (kind === "skipped")
                 await writeReport(options, '<testcase name="one"><skipped/></testcase>');
               if (kind === "mismatch")
@@ -137,7 +136,9 @@ describe("managed runner scheduling", () => {
         });
         expect(result.exitCode).toBe(1);
         expect(result.summary.leaves[0]!.state).toBe("failed");
-        expect(result.summary.leaves[0]!.errors.join(" ")).toContain("JUnit:");
+        expect(result.summary.leaves[0]!.errors.join(" ")).toContain(
+          kind === "malformed" ? "JUnit: Malformed test report XML." : "JUnit:",
+        );
       });
     },
   );

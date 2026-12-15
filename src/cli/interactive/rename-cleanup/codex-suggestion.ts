@@ -1,4 +1,4 @@
-import { confirm } from "@inquirer/prompts";
+import { confirm } from "../../prompts/inquirer";
 import { showInteractiveRetention } from "../session-retention";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 

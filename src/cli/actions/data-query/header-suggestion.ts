@@ -107,7 +107,7 @@ export async function runDataQueryHeaderSuggestion(options: {
       failurePrefix: "Codex header suggestions failed",
       reviewMessage: "Review the mapping, then rerun with --header-mapping before SQL execution.",
       followUpCommandPath: ["data", "query"],
-      followUpTailArgs: ["--sql", JSON.stringify("<query>")],
+      followUpTailArgs: ["--sql", "<query>"],
     });
   } finally {
     connection.closeSync();

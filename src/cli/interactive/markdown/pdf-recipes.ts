@@ -1,4 +1,4 @@
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 
 import type { CliRuntime } from "../../types";
 import { createInteractiveSession, type InteractiveSession } from "../session";

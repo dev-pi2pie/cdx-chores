@@ -1,6 +1,6 @@
 import { Command, CommanderError, Option } from "commander";
 
-import { getCliColors, getCliPalette } from "./cli/colors";
+import { getCliColors, getCliPalette, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
 import { collectTerminalTheme } from "./cli/terminal-theme/collect";
 import { toCliError } from "./cli/errors";
@@ -58,13 +58,15 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .description("CLI chores toolkit for file/media/document workflow helpers")
     .addHelpText(
       "after",
-      "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.",
+      "\nUse each configuration or display option once, before or after command names.\n" +
+        "Inspect settings with 'cdx-chores doctor config'.",
     )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
     .option("--no-color", "Disable ANSI colors", false)
-    .option("--config <path>", "Load only this TOML, JSONC or JSON configuration file")
-    .option("--no-config", "Skip automatic configuration files")
+    .option("--config <path>", "Add a TOML, JSONC or JSON file")
+    .option("--no-auto-config", "Skip automatic User and Project discovery")
+    .option("--no-config", "Disable all configuration files")
     .addOption(
       new Option("--color-theme <theme>", "Select the terminal color palette")
         .choices(CLI_COLOR_THEMES)
@@ -79,8 +81,9 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     const normalized = normalizeCliArgv(argv, program);
     // Parser diagnostics and version output are available without loading files.
     setPalette(cliRuntime, normalized.colorTheme ?? "auto", runtime.terminalTheme);
-    cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
-    cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
+    cliRuntime.colorEnabled &&= resolveCliColorEnabled({ noColorFlag: normalized.noColor });
+    if (normalized.displayPathStyle && runtime.displayPathStyle === undefined)
+      cliRuntime.displayPathStyle = normalized.displayPathStyle;
     if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
 
     const opensMenu = normalized.argv.length <= 2;
@@ -93,13 +96,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     }
 
     program.hook("preAction", (_root, command) =>
-      prepareConfiguration(
-        cliRuntime,
-        command,
-        normalized.files,
-        normalized.colorTheme,
-        runtime.terminalTheme,
-      ),
+      prepareConfiguration(cliRuntime, command, normalized, runtime),
     );
     if (opensMenu) await program.parseAsync(["interactive"], { from: "user" });
     else await program.parseAsync(normalized.argv);

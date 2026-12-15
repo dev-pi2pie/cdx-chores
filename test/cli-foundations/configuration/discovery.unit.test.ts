@@ -107,6 +107,28 @@ test("a higher priority inspection error stops only that search", async () => {
   expect(evidence.sources.map((s) => s.state)).toEqual(["inaccessible", "selected"]);
 });
 
+test("combined discovery keeps independent winners even when a shadowed file is named", async () => {
+  const input = {
+    ...unix,
+    mode: "combined",
+    path: "cdx-chores.json",
+    directoryId: async (dir: string) => dir,
+  } as const;
+  const { evidence } = await discover(input, async () => "present", true);
+  expect(evidence.mode).toBe("combined");
+  expect(evidence.sources.map((s) => s.selected?.alias)).toEqual([
+    "~/.config/cdx-chores/cdx-chores.toml",
+    "./cdx-chores.toml",
+    "./cdx-chores.json",
+  ]);
+  expect(evidence.sources[1]!.shadowed).toContainEqual(evidence.sources[2]!.selected!);
+  for (const state of ["missing", "inaccessible"] as const) {
+    const result = await discover(input, async () => state);
+    expect(result.evidence.mode).toBe("combined");
+    expect(result.evidence.sources.map((s) => s.state)).toEqual([state, state, "selected"]);
+  }
+});
+
 test("disabled and explicit modes skip automatic probes and mask explicit paths", async () => {
   const check = async (input: DiscoveryInput) =>
     (
@@ -128,8 +150,8 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
     ["../work-other/f.toml", "<external>"],
   ] as const) {
     const sources = await check({ ...unix, mode: "explicit", path });
-    expect(sources).toHaveLength(1);
-    expect(sources[0]?.selected?.alias).toBe(alias);
+    expect(sources.map((s) => s.state)).toEqual(["skipped", "skipped", "selected"]);
+    expect(sources[2]?.selected?.alias).toBe(alias);
   }
   const sources = await check({
     ...unix,
@@ -137,9 +159,9 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
     mode: "explicit",
     path: "./here.toml",
   });
-  expect(sources[0]?.selected?.alias).toBe("./here.toml");
+  expect(sources[2]?.selected?.alias).toBe("./here.toml");
   expect(
-    (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[0]?.selected?.alias,
+    (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[2]?.selected?.alias,
   ).toBe("<external>");
   const input = { ...windows, mode: "explicit", path: "C:other.json" } as const;
   expect((await loadConfiguration(input)).files).toEqual([
@@ -148,4 +170,89 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
   expect(configurationPaths({ ...input, path: "d:here.json" }).explicit[0]?.alias).toBe(
     ".\\here.json",
   );
+});
+
+test("classification uses every effective User directory even after an earlier winner", async () => {
+  const classify = async (input: DiscoveryInput, path: string) => {
+    const { evidence } = await discover(
+      {
+        ...input,
+        mode: "combined",
+        path,
+        directoryId: async (dir) =>
+          input.platform === "win32" ? dir.replaceAll("/", "\\").toLowerCase() : dir,
+      },
+      async () => "present",
+    );
+    return evidence.sources.map((s) => s.role);
+  };
+  const xdg = { ...unix, env: { ...unix.env, XDG_CONFIG_HOME: "/special" } };
+  for (const [input, path, role] of [
+    [unix, "/private/home/.config/cdx-chores.jsonc", "explicit-user"],
+    [xdg, "/private/home/.config/cdx-chores.json", "preset"],
+    [xdg, "/special/cdx-chores.jsonc", "explicit-user"],
+    [xdg, "/special/cdx-chores/cdx-chores.toml", "explicit-user"],
+    [xdg, "/special/CDX-CHORES.toml", "preset"],
+    [xdg, "/work/nested/cdx-chores.toml", "preset"],
+    [{ ...xdg, cwd: "/special" }, "/special/cdx-chores.json", "explicit-project"],
+    [
+      { ...unix, env: { XDG_CONFIG_HOME: "relative" }, systemHome: () => "/account" },
+      "/account/.config/cdx-chores.json",
+      "explicit-user",
+    ],
+    [windows, "C:/Users/name/.config/cdx-chores.toml", "explicit-user"],
+    [windows, "D:/Roaming/cdx-chores.json", "explicit-user"],
+    [windows, "d:/WORK/cdx-chores.toml", "explicit-project"],
+    [
+      { ...windows, env: { USERPROFILE: "C:/account", XDG_CONFIG_HOME: "C:relative" } },
+      "C:/account/AppData/Roaming/cdx-chores.jsonc",
+      "explicit-user",
+    ],
+    [
+      { ...windows, env: { ...windows.env, XDG_CONFIG_HOME: "//server/share" } },
+      "//server/share/cdx-chores/cdx-chores.toml",
+      "explicit-user",
+    ],
+    [
+      { ...windows, env: { ...windows.env, XDG_CONFIG_HOME: "C:/settings" } },
+      "D:/Roaming/cdx-chores.toml",
+      "preset",
+    ],
+  ] as const) {
+    expect(await classify(input, path)).toEqual(["user", "project", role]);
+  }
+});
+
+test("skipped scopes do not inspect roots or classify directory aliases", async () => {
+  const unexpected = (): never => {
+    throw Error("unexpected probe");
+  };
+  let homeCalls = 0;
+  for (const mode of ["disabled", "explicit"] as const) {
+    const { evidence } = await discover(
+      {
+        ...unix,
+        mode,
+        path: "cdx-chores.toml",
+        env: {},
+        systemHome: () => {
+          homeCalls++;
+          return "/account";
+        },
+        directoryId: unexpected,
+      },
+      unexpected,
+    );
+    expect(evidence.sources.slice(0, 2).map((s) => [s.state, s.role])).toEqual([
+      ["skipped", undefined],
+      ["skipped", undefined],
+    ]);
+    if (mode === "explicit") expect(evidence.sources[2]?.role).toBe("preset");
+  }
+  expect(homeCalls).toBe(0);
+  const { evidence } = await discover(
+    { ...unix, mode: "combined", path: "prefs.toml", directoryId: unexpected },
+    async () => "missing",
+  );
+  expect(evidence.sources.map((s) => s.role)).toEqual([undefined, undefined, "preset"]);
 });

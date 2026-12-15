@@ -51,14 +51,14 @@ In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` o
 
 ## CLI configuration
 
-Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. The [configuration guide](docs/guides/cli-configuration.md) covers file locations, precedence, editor setup and recovery.
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. See the [migration note](docs/guides/cli-configuration.md#migrating-to-023-canary5) before reusing benchmark commands.
 
 ## Command Overview
 
 | Command group | Important subcommands                                                                                                                                         | Purpose                                                                                                         | Capability notes                                                                                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `doctor`      | `doctor`, `doctor --details`, `doctor --json`, `doctor config`                                                                                                                 | Inspect configuration, tools and feature readiness                                                                      | Run this first on a new machine or after environment changes                                                                                                                                                                                                                                                    |
-| `codex-bench` | `codex-bench` | Compare Codex model and speed selections on the same prompt | Run `doctor` to check local app-server readiness |
+| `codex-bench` | `codex-bench` | Compare models and speeds on the same prompt | Check app-server readiness with `doctor` and [review the workload](docs/guides/codex-benchmark.md#configure-a-comparison) before running |
 | `data`        | `preview`, `extract`, `query`, `query codex`, `stack`, `stack replay`, `parquet preview`, `duckdb doctor`, `duckdb extension install`, `(conversion actions)` | Tabular conversion, preview, extraction, multi-source stacking, DuckDB-backed SQL query, and Codex SQL drafting | lightweight `csv` / `tsv` / `json` preview and conversion stay on the in-memory PapaParse-backed path; `extract` is best suited to shaping one clean table, `stack` assembles many matching local sources before later work, and `query` is the expressive lane for filtering, projection, and output selection |
 | `md`          | `to-docx`, `to-pdf`, `pdf-profile init`, `pdf-profile codex`, `pdf-template init`, `pdf-template codex`, `pdf-project codex`, `frontmatter-to-json`           | Markdown conversion, PDF profile/template/project generation, and metadata extraction                           | `to-docx` requires Pandoc. See [WeasyPrint compatibility](docs/guides/markdown-pdf-usage.md#weasyprint-compatibility) for PDF rendering requirements. |
 | `rename`      | `file`, `batch`, `cleanup`, `apply`                                                                                                                           | Safe rename previews, cleanup flows, and replayable apply runs                                                  | Codex analyzer routes are optional, not required for standard rename usage                                                                                                                                                                                                                                      |
@@ -89,9 +89,9 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 | `data extract` reviewed suggestions, `data query codex`                 | Codex-assisted source shaping, semantic header review, and natural-language SQL drafting | Codex support must be configured and an auth/session signal must be available                                                 | Run `cdx-chores doctor`                                                                                            |
 | `md pdf-profile codex`, `md pdf-template codex`, `md pdf-project codex` | Codex-assisted Markdown PDF profile, template, and coordinated project drafting          | Codex support must be configured for Codex-assisted decisions; deterministic fallback paths remain available where documented | Run `cdx-chores doctor`                                                                                            |
 
-The Codex SDK baseline for `v0.2.3-canary.4` is `@openai/codex-sdk` `0.177.4`.
+The Codex SDK baseline for `v0.2.3-canary.5` is `@openai/codex-sdk` `0.177.4`.
 
-Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides them for the menu. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
+Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides helper defaults for the menu. Scalar flags win. Repeatable benchmark selections combine with Preset entries in argument order. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
 
 Inspect the configuration and reported catalog without drafting a helper result:
 
@@ -143,14 +143,15 @@ Machine-readable evidence:
 cdx-chores doctor --json
 ```
 
-Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Put global options before `doctor`. The report covers all configured sections in one invocation.
+Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Each global selector or display option can appear once, before, between or after the command names. Put the local `--json` option after `config`.
 
 ```bash
 cdx-chores doctor config
 cdx-chores doctor config --json
 cdx-chores doctor config --help
-cdx-chores --config ./alternative.toml doctor config
-cdx-chores --no-config doctor config
+cdx-chores doctor config --config benchmark.toml
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores doctor config --no-config
 ```
 
 Standalone `doctor config` exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the original startup settings, including explicit Interactive flags, and leaves the session exit status unchanged.

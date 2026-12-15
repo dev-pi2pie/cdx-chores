@@ -1,7 +1,7 @@
+import { getCliColors, resolveCliColorEnabled } from "../colors";
 import { getDisplayWidth } from "../text-display-width";
 import {
   clearCurrentLine,
-  dim,
   moveCursorDown,
   moveCursorUp,
   restoreCursor,
@@ -14,6 +14,7 @@ interface InlinePromptRenderState {
 }
 
 export interface InlinePromptRenderer {
+  writeHint(label: string, text: string): void;
   clear(): void;
   render(options: { prefixText: string; ghostText: string }): void;
 }
@@ -80,18 +81,18 @@ function renderInlinePromptFrame(options: {
   stdout: NodeJS.WritableStream;
   prefixText: string;
   ghostText: string;
+  dim: (text: string) => string;
   previousState: InlinePromptRenderState | undefined;
 }): InlinePromptRenderState {
   clearInlinePromptFrame(options.stdout, options.previousState);
 
   const columns = getTerminalColumns(options.stdout);
   const displayText = `${options.prefixText}${options.ghostText}`;
-  const renderedGhost = options.ghostText.length > 0 ? dim(options.ghostText) : "";
 
   options.stdout.write(options.prefixText);
   saveCursor(options.stdout);
-  if (renderedGhost.length > 0) {
-    options.stdout.write(renderedGhost);
+  if (options.ghostText.length > 0) {
+    options.stdout.write(options.dim(options.ghostText));
   }
   restoreCursor(options.stdout);
 
@@ -104,10 +105,17 @@ function renderInlinePromptFrame(options: {
   };
 }
 
-export function createInlinePromptRenderer(stdout: NodeJS.WritableStream): InlinePromptRenderer {
+export function createInlinePromptRenderer(
+  stdout: NodeJS.WritableStream,
+  colorEnabled = resolveCliColorEnabled(),
+): InlinePromptRenderer {
+  const { dim } = getCliColors({ colorEnabled }, stdout);
   let renderState: InlinePromptRenderState | undefined;
 
   return {
+    writeHint(label, text) {
+      stdout.write(`${dim(`${label}: ${text}`)}\n`);
+    },
     clear(): void {
       clearInlinePromptFrame(stdout, renderState);
       renderState = undefined;
@@ -115,6 +123,7 @@ export function createInlinePromptRenderer(stdout: NodeJS.WritableStream): Inlin
     render(options): void {
       renderState = renderInlinePromptFrame({
         stdout,
+        dim,
         prefixText: options.prefixText,
         ghostText: options.ghostText,
         previousState: renderState,

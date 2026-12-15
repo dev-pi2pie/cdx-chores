@@ -17,8 +17,17 @@ function file(source: LoadedFile["source"], text: string, format: Format = "toml
   };
 }
 function load(...files: LoadedFile[]): ConfigurationLoad {
-  const mode = files.some((f) => f.source === "explicit") ? "explicit" : "automatic";
-  return { discovery: { mode, platform: "linux", roots: [], sources: [] }, files };
+  const named = files.some((f) => f.source === "explicit");
+  const mode = !named ? "automatic" : files.length === 1 ? "explicit" : "combined";
+  const sources: ConfigurationLoad["discovery"]["sources"] = files.map(({ source, alias }) => ({
+    source,
+    role: source === "explicit" ? "preset" : source,
+    state: "selected",
+    selected: { alias },
+    candidates: [],
+    shadowed: [],
+  }));
+  return { discovery: { mode, platform: "linux", roots: [], sources }, files };
 }
 
 test("defaults apply after precedence, including explicit false and equal normalized values", () => {
@@ -61,6 +70,30 @@ compact=true`,
   });
 });
 
+test("display defaults and explicit false retain their independent sources", () => {
+  expect(resolveConfiguration(load()).sections.cli.effective).toMatchObject({
+    "no-color": { source: "default", value: false },
+    "path-style": { source: "default", value: "relative" },
+  });
+  const user = file("user", '[cli]\nno-color=true\npath-style="absolute"');
+  const project = file("project", "[cli]\nno-color=false");
+  expect(resolveConfiguration(load(user, project)).sections.cli.effective).toMatchObject({
+    "no-color": { source: "project", sourceSection: "cli", value: false },
+    "path-style": { source: "user", sourceSection: "cli", value: "absolute" },
+  });
+  const named = file("explicit", '[cli]\npath-style="Relative"');
+  const input = load(user, project, named);
+  expect(resolveConfiguration(input).sections.cli.effective).toMatchObject({
+    "no-color": { source: "project", value: false },
+    "path-style": { source: "explicit", value: "relative" },
+  });
+  const flags = { cli: { "no-color": true, "path-style": "absolute" } } as const;
+  expect(resolveConfiguration(input, flags).sections.cli.effective).toMatchObject({
+    "no-color": { source: "cli", value: true },
+    "path-style": { source: "cli", value: "absolute" },
+  });
+});
+
 test("named files supply only the settings not overridden by the command line", () => {
   const input = load(
     file(
@@ -82,6 +115,58 @@ test("named files supply only the settings not overridden by the command line", 
   });
   expect(structuredClone(snapshot)).toEqual(snapshot);
   expect(JSON.stringify(snapshot)).not.toContain("1M");
+});
+
+test("resolve each key across three files before applying fallback values", () => {
+  const input = load(
+    file(
+      "explicit",
+      '[cli]\ncodex-model="named"\n[interactive]\ncodex-speed="fast"\n[codex-bench]\ncompact=false',
+    ),
+    file(
+      "user",
+      '[interactive]\ncodex-provider="personal"\n[codex-bench]\nsession-retention="archive"\nruns=2',
+    ),
+    file("project", '[interactive]\ncodex-model="project"\n[codex-bench]\nruns=4\ncompact=true'),
+  );
+  const snapshot = resolveConfiguration(input, { "codex-bench": { runs: 1 } });
+  expect(snapshot.status).toBe("healthy");
+  expect(snapshot.sections.interactive.effective).toMatchObject({
+    "codex-model": { source: "explicit", sourceSection: "cli", value: "named" },
+    "codex-speed": { source: "explicit", sourceSection: "interactive", value: "fast" },
+    "codex-provider": { source: "user", value: "personal" },
+  });
+  expect(snapshot.sections["codex-bench"].effective).toMatchObject({
+    "codex-model": { source: "inherited", value: null },
+    "codex-provider": { source: "inherited", value: null },
+    "session-retention": { source: "user", value: "archive" },
+    "show-token-usage": { source: "default", value: false },
+    compact: { source: "explicit", value: false },
+    runs: { source: "cli", value: 1 },
+  });
+  expect(resolveConfiguration(input).sections["codex-bench"].effective?.runs).toMatchObject({
+    source: "project",
+    value: 4,
+  });
+});
+
+test("higher-priority preferences cannot hide independent helper and benchmark errors", () => {
+  const snapshot = resolveConfiguration(
+    load(
+      file("user", '[cli]\ncodex-speed="inherit"'),
+      file("project", "[codex-bench]\nruns=-1"),
+      file("explicit", '[cli]\ncodex-speed="fast"\n[codex-bench]\nruns=2'),
+    ),
+    { "codex-bench": { runs: 1 } },
+  );
+  expect(snapshot.issues).toMatchObject([
+    { source: "user", code: "invalid", scope: "helper", keys: ["codex-speed"] },
+    { source: "project", code: "invalid", scope: "command", keys: ["runs"] },
+  ]);
+  expect(snapshot.sections.interactive.status).toBe("blocked");
+  expect(blockingIssue(snapshot, "cli")?.source).toBe("user");
+  expect(blockingIssue(snapshot, "codex-bench")?.source).toBe("project");
+  expect(blockingIssue(snapshot)).toBeUndefined();
 });
 
 test("a fatal parse keeps both definition sites and still reports the other file's errors", () => {
@@ -114,13 +199,15 @@ test("helper errors survive overrides without blocking unrelated commands", () =
   const snapshot = resolveConfiguration(
     load(
       file("user", "[cli]\ncodex-speed=1"),
-      file("project", '[cli]\ncodex-speed="fast"\ncolor-theme="light"'),
+      file("project", '[cli]\ncodex-speed="fast"\ncolor-theme="light"\nno-color=true'),
     ),
     { interactive: { "codex-speed": "standard" } },
   );
-  expect(snapshot.sections.cli).toMatchObject({
-    status: "invalid",
-    effective: { "color-theme": { value: "light" } },
+  expect(snapshot.sections.cli.status).toBe("invalid");
+  expect(snapshot.sections.cli.effective).toEqual({
+    "color-theme": { value: "light", source: "project", sourceSection: "cli" },
+    "no-color": { value: true, source: "project", sourceSection: "cli" },
+    "path-style": { value: "relative", source: "default" },
   });
   expect(snapshot.sections.interactive.status).toBe("blocked");
   expect(blockingIssue(snapshot, "interactive")?.scope).toBe("helper");
@@ -132,14 +219,18 @@ test("helper errors survive overrides without blocking unrelated commands", () =
   expect(blockingIssue(menu, "interactive")?.scope).toBe("command");
 });
 
-test("an invalid global option suppresses all settings even with a CLI override", () => {
-  const snapshot = resolveConfiguration(load(file("user", '[cli]\ncolor-theme="bad"')), {
-    cli: { "color-theme": "auto" },
-  });
-  expect(snapshot.sections.cli.status).toBe("invalid");
-  expect(snapshot.sections.interactive.status).toBe("blocked");
-  expect(Object.values(snapshot.sections).every((s) => s.effective === null)).toBe(true);
-});
+test.each(['color-theme="bad"', 'path-style="abs"', 'no-color="false"'])(
+  "invalid global %s suppresses all settings even with CLI overrides",
+  (invalid) => {
+    const snapshot = resolveConfiguration(load(file("user", "[cli]\n" + invalid)), {
+      cli: { "color-theme": "auto", "path-style": "absolute", "no-color": true },
+    });
+    expect(blockingIssue(snapshot)?.scope).toBe("global");
+    expect(snapshot.sections.cli.status).toBe("invalid");
+    expect(snapshot.sections.interactive.status).toBe("blocked");
+    expect(Object.values(snapshot.sections).every((s) => s.effective === null)).toBe(true);
+  },
+);
 
 test("conflicts are diagnosed once per source and cannot be overridden", () => {
   const snapshot = resolveConfiguration(
@@ -201,6 +292,107 @@ test("a new comparison replaces both axes while unrelated settings and duplicate
     workload: { pairs: 1, total: 3 },
     effective: { "codex-model": { source: "inherited" } },
   });
+});
+
+test("only a Preset inserts its cases among CLI occurrences, including duplicates", () => {
+  const preset = file(
+    "explicit",
+    '[codex-bench]\ncase=["A=fast","B=standard"]\nruns=3\nsession-retention="archive"',
+  );
+  const input = load(file("project", '[codex-bench]\ncodex-model=["Project"]'), preset);
+  const cli = {
+    "codex-bench": { case: ["C", "C"].map((model) => ({ model, requestedSpeed: null })), runs: 1 },
+  };
+  for (const [index, models] of [
+    [0, ["A", "B", "C", "C"]],
+    [1, ["C", "A", "B", "C"]],
+    [2, ["C", "C", "A", "B"]],
+  ] as const) {
+    const result = resolveConfiguration(input, cli, { case: index }).sections["codex-bench"];
+    expect(result).toMatchObject({
+      status: "valid",
+      effective: {
+        case: { source: "combined", value: models.map((model) => ({ model })) },
+        runs: { source: "cli", value: 1 },
+        "session-retention": { value: "archive" },
+      },
+      workload: { pairs: 4, warmups: 4, measured: 4, total: 8 },
+    });
+  }
+  expect(cli["codex-bench"].case).toHaveLength(2);
+  for (const role of ["explicit-project", "explicit-user"] as const) {
+    input.discovery.sources[1]!.role = role;
+    const result = resolveConfiguration(input, cli, { case: 1 }).sections["codex-bench"];
+    expect(result.effective?.case).toEqual({ source: "cli", value: cli["codex-bench"].case });
+    expect(resolveConfiguration(input).sections["codex-bench"].effective?.case?.source).toBe(
+      "explicit",
+    );
+  }
+});
+
+test("the invocation replaces the entire automatic matrix and retains independent scalars", () => {
+  const input = load(
+    file("project", '[codex-bench]\ncodex-model=["old"]\ncodex-speed=["ultrafast"]\nruns=5'),
+    file("explicit", '[codex-bench]\ncodex-speed=["fast","standard"]'),
+  );
+  expect(resolveConfiguration(input).sections["codex-bench"]).toMatchObject({
+    effective: {
+      "codex-model": { source: "inherited", value: null },
+      "codex-speed": { source: "explicit", value: ["fast", "standard"] },
+      runs: { source: "project", value: 5 },
+    },
+    workload: { pairs: 2, measured: 10, total: 12 },
+  });
+  const cli = {
+    "codex-bench": { "codex-model": ["A", "A"], "codex-speed": ["standard", "fast"] },
+  } satisfies CliOverrides;
+  const result = resolveConfiguration(input, cli, { "codex-speed": 1 });
+  expect(result.sections["codex-bench"]).toMatchObject({
+    effective: {
+      "codex-model": { source: "cli", value: ["A", "A"] },
+      "codex-speed": { source: "combined", value: ["standard", "fast", "standard", "fast"] },
+    },
+    workload: { pairs: 8, measured: 40, total: 48 },
+  });
+});
+
+test("Preset conflicts and combined overflows retain the contributing flags and file locations", () => {
+  const input = load(
+    file("user", "[codex-bench]\nruns=4503599627370495"),
+    file("explicit", '[codex-bench]\ncase=["A=fast"]'),
+  );
+  const matrix = resolveConfiguration(input, {
+    "codex-bench": { "codex-model": ["B"], "codex-speed": ["fast"] },
+  });
+  expect(matrix.issues).toMatchObject([
+    {
+      code: "conflict",
+      scope: "command",
+      source: "effective",
+      path: "./explicit.toml",
+      contributors: [
+        { key: "codex-model", source: "cli" },
+        { key: "codex-speed", source: "cli" },
+        { key: "case", source: "explicit", location: { line: 2 } },
+      ],
+    },
+  ]);
+  expect(blockingIssue(matrix, "interactive")).toBeUndefined();
+  const extra = { case: [{ model: "B", requestedSpeed: null }] };
+  const overflow = resolveConfiguration(input, { "codex-bench": extra });
+  expect(overflow.issues).toMatchObject([
+    {
+      code: "workload",
+      contributors: [
+        { key: "runs", source: "user", location: { line: 2 } },
+        { key: "case", source: "cli" },
+        { key: "case", source: "explicit", location: { line: 2 } },
+      ],
+    },
+  ]);
+  expect(
+    resolveConfiguration(input, { "codex-bench": { ...extra, runs: 1 } }).sections["codex-bench"],
+  ).toMatchObject({ status: "valid", workload: { total: 4 } });
 });
 
 test("only a combined overflow can be repaired by reducing the effective workload", () => {

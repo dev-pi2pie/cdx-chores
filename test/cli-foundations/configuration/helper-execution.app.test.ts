@@ -102,6 +102,52 @@ session-retention = "delete"
   );
 }, 25_000);
 
+test("named preferences retain automatic helper settings only in combined mode", async () => {
+  await withSdkRecorder(
+    async (recorder) => {
+      const { cwd } = recorder;
+      const user = join(recorder.env().HOME!, ".config");
+      await mkdir(user);
+      await writeFile(
+        join(user, "cdx-chores.json"),
+        '{"cli":{"codex-provider":"personal","session-retention":"delete"}}',
+      );
+      await writeFile(
+        join(cwd, "cdx-chores.toml"),
+        '[cli]\nsession-retention="archive"\n[interactive]\ncodex-provider="project-menu"',
+      );
+      await writeFile(
+        join(cwd, "named.toml"),
+        '[cli]\ncodex-model="direct"\n[interactive]\ncodex-model="menu"\n[codex-bench]\nsession-retention="delete"',
+      );
+      await writeFile(join(cwd, "rows.csv"), "value\n1\n");
+      const run = launcher(recorder);
+      const menu = join(import.meta.dir, "fixtures/interactive-query.ts");
+      const query = ["data", "query", "codex", "rows.csv", "--intent", "Count rows", "--print-sql"];
+      const named = ["--config", "named.toml"];
+      const isolated = ["--no-auto-config", ...named];
+      expect(run(cli, ...named, ...query).stderr).toContain("fixture RPC thread/archive");
+      expect(run(menu, ...named).stderr).toContain("fixture RPC thread/archive");
+      expect(run(cli, ...isolated, ...query).stderr).not.toContain("fixture RPC");
+      expect(run(menu, "interactive", ...isolated).stderr).not.toContain("fixture RPC");
+      const calls = recorder.readArgs();
+      expect(calls.map((args) => args[args.indexOf("--model") + 1])).toEqual([
+        "direct",
+        "menu",
+        "direct",
+        "menu",
+      ]);
+      expect(calls[0]).toContain('model_provider="personal"');
+      expect(calls[1]).toContain('model_provider="project-menu"');
+      for (const args of calls.slice(2)) expect(args.join(" ")).not.toContain("model_provider");
+    },
+    JSON.stringify({
+      sql: "select count(*) as total from file",
+      reasoning_summary: "Counts rows.",
+    }),
+  );
+}, 25000);
+
 test("direct header suggestions ignore shared helper settings and errors", async () => {
   await withSdkRecorder(
     async (recorder) => {
@@ -169,7 +215,16 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
     );
     const doctor = createCapturedRuntime({ cwd });
     await runCli(
-      ["node", "cdx-chores", "--config", "test.toml", "doctor", "config", "--json"],
+      [
+        "node",
+        "cdx-chores",
+        "--no-auto-config",
+        "--config",
+        "test.toml",
+        "doctor",
+        "config",
+        "--json",
+      ],
       doctor.runtime,
     );
     const reported = JSON.parse(doctor.stdout.text).configuration.sections.cli.effective;
@@ -178,7 +233,7 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
       const program = new Command().exitOverride();
       const { runtime } = createCapturedRuntime({ cwd });
       program.hook("preAction", (_, command) =>
-        prepareConfiguration(runtime, command, { mode: "explicit", path: "test.toml" }),
+        prepareConfiguration(runtime, command, { files: { mode: "explicit", path: "test.toml" } }),
       );
       let called = false;
       registerRenameCommands(program, runtime, {

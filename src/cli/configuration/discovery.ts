@@ -1,5 +1,12 @@
 import { lstat } from "node:fs/promises";
-import { configurationPaths, type Candidate, type DiscoveryInput, type FileSource } from "./paths";
+import {
+  configurationPaths,
+  explicitRole,
+  type Candidate,
+  type DiscoveryInput,
+  type FileRole,
+  type FileSource,
+} from "./paths";
 
 type Availability = "missing" | "present" | "inaccessible";
 export type Probe = (filename: string) => Promise<Availability>;
@@ -17,6 +24,8 @@ const probe: Probe = async (filename) => {
 export type CandidateInfo = Omit<Candidate, "filename">;
 export interface SourceInfo {
   source: FileSource;
+  role?: FileRole;
+  sharedWith?: FileSource;
   state: "skipped" | "unavailable" | "missing" | "inaccessible" | "selected" | "shared";
   selected?: CandidateInfo;
   candidates: CandidateInfo[];
@@ -62,14 +71,16 @@ async function search(
 export async function discover(input: DiscoveryInput, inspect = probe, shadowed = false) {
   const paths = configurationPaths(input);
   const searches = [];
-  if (input.mode === "explicit") {
-    searches.push(await search("explicit", paths.explicit, inspect, false));
-  } else {
-    for (const source of ["user", "project"] as const) {
-      const result = await search(source, paths[source], inspect, shadowed);
-      if (input.mode === "disabled") result.info.state = "skipped";
-      searches.push(result);
-    }
+  for (const source of ["user", "project"] as const) {
+    const result = await search(source, paths[source], inspect, shadowed);
+    if (input.mode === "disabled" || input.mode === "explicit") result.info.state = "skipped";
+    if (result.info.selected) result.info.role = source;
+    searches.push(result);
+  }
+  if (paths.explicit.length) {
+    const result = await search("explicit", paths.explicit, inspect, false);
+    if (result.selected) result.info.role = await explicitRole(input, result.selected, paths.user);
+    searches.push(result);
   }
   const evidence = {
     mode: input.mode,

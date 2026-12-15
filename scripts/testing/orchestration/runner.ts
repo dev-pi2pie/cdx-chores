@@ -50,7 +50,9 @@ export interface RunnerDependencies {
   allocate: typeof allocateRun;
   environment: typeof createSuiteEnvironment;
   preflight: typeof runSuitePreflight;
-  execute(options: OwnedProcessOptions): Promise<OwnedProcessResult>;
+  execute(
+    options: OwnedProcessOptions & { writeReport(xml: string): Promise<void> },
+  ): Promise<OwnedProcessResult>;
   inspectProcesses: typeof inspectFixtureProcesses;
   inspectExports: typeof inspectFixtureExports;
   finalize: typeof finalizeRun;
@@ -175,6 +177,7 @@ export async function runManagedTests(
         if (signal.aborted) throw new Error("Invocation stopped before test launch.");
         safeToClean = false;
         const result = await deps.execute({
+          writeReport: ticket.write,
           executable: options.bunExecutable ?? process.execPath,
           args: [
             ...exactTestArguments(files),

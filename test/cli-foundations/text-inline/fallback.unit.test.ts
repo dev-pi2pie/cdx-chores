@@ -12,9 +12,12 @@ describe("text inline fallback", () => {
     const signal = new AbortController().signal;
     const stdin = { isTTY: false } as NodeJS.ReadStream;
     const stdout = new FakePromptWriteStream();
+    stdout.isTTY = false;
     await promptTextWithGhost({
       message: "Template",
-      ghostText: "",
+      ghostText: "{stem}",
+      ghostHintLabel: "Hint",
+      colorEnabled: true,
       stdin,
       stdout: stdout as unknown as NodeJS.WritableStream,
       signal,
@@ -28,6 +31,7 @@ describe("text inline fallback", () => {
         },
       },
     });
+    expect(stdout.text).toBe("Hint: {stem}\n");
   });
 
   test("promptTextWithGhost falls back to simple input when advanced prompt fails", async () => {
@@ -35,6 +39,7 @@ describe("text inline fallback", () => {
     const stdout = new FakePromptWriteStream();
     const result = await promptTextWithGhost({
       message: "Template",
+      colorEnabled: false,
       helpLines: ["Custom filename template"],
       ghostHintLabel: "Template suggestion (Right arrow to accept)",
       ghostText: "{timestamp}-{stem}",
@@ -63,6 +68,7 @@ describe("text inline fallback", () => {
 
     expect(result).toBe("{date}-{stem}");
     expect(calls).toEqual(["Template"]);
+    expect(stdout.text).not.toContain("\x1b[");
     expect(stdout.text).toContain("Custom filename template\n");
     expect(stdout.text).toContain(
       "Template suggestion (Right arrow to accept): {timestamp}-{stem}",

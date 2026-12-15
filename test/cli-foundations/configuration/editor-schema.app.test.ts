@@ -38,7 +38,7 @@ test("the standalone generator writes a stable, closed configuration schema", ()
     ];
     const helpers = [...common, "codex-timeout"];
     for (const [name, keys] of Object.entries({
-      cli: [...helpers, "color-theme"],
+      cli: [...helpers, "color-theme", "no-color", "path-style"],
       interactive: helpers,
       "codex-bench": [...common, "case", "runs", "compact", "show-token-usage"],
     })) {
@@ -48,8 +48,16 @@ test("the standalone generator writes a stable, closed configuration schema", ()
       expect(Object.keys(section.properties).sort()).toEqual(keys.sort());
     }
     const cli = schema.properties.cli.properties;
+    expect(cli["no-color"].type).toBe("boolean");
+    const styles = cli["path-style"].anyOf;
+    expect(styles[0].enum).toEqual(["relative", "absolute"]);
+    const style = new RegExp(styles[1].pattern);
+    expect(style.test("RELATIVE")).toBe(true);
+    expect(style.test("abs")).toBe(false);
+    expect(style.test("rel")).toBe(false);
     for (const [key, sample] of Object.entries({
       "color-theme": "Light",
+      "path-style": "Absolute",
       "codex-speed": "FAST",
       "codex-reasoning-effort": "xHigh",
       "session-retention": "Archive",

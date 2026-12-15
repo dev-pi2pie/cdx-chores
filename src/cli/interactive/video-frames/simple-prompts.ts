@@ -1,4 +1,4 @@
-import { input, select } from "@inquirer/prompts";
+import { input, select } from "../../prompts/inquirer";
 import { getMenuTheme, selectInteractiveMenuChoice, type MenuPresentation } from "../menu-prompt";
 import { resolveCliColorEnabled } from "../../colors";
 import { getDisplayWidth, truncateToDisplayWidth } from "../../text-display-width";

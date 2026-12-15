@@ -1,4 +1,4 @@
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 
 import { displayPath } from "../../actions/shared";
 import type { CliRuntime } from "../../types";
