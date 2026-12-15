@@ -77,6 +77,11 @@ export function renderHeaderSuggestionSummary(
   }
 }
 
+function sourceArguments(source?: string): string[] {
+  if (!source) return [];
+  return source.startsWith("-") ? [`--source=${source}`] : ["--source", source];
+}
+
 export function buildHeaderSuggestionFollowUpCommand(options: {
   artifactPath: string;
   commandPath: readonly string[];
@@ -92,7 +97,7 @@ export function buildHeaderSuggestionFollowUpCommand(options: {
     pathForCommand(options.runtime, options.inputPath),
     "--input-format",
     options.format,
-    ...(options.shape.source ? ["--source", options.shape.source] : []),
+    ...sourceArguments(options.shape.source),
     ...(options.shape.range ? ["--range", options.shape.range] : []),
     ...(options.shape.noHeader ? ["--no-header"] : []),
     ...(options.shape.bodyStartRow !== undefined

@@ -67,6 +67,13 @@ test("follow-up commands quote absolute paths as literal shell arguments", () =>
     tailArgs: [],
   });
   expect(header).toContain("--source '$sheet'");
+  const optionLikeSheet = buildHeaderSuggestionFollowUpCommand({
+    ...options,
+    commandPath: ["data", "extract"],
+    shape: { source: "--no-color" },
+    tailArgs: [],
+  });
+  expect(optionLikeSheet).toContain("--source=--no-color");
   const relative = {
     ...options,
     runtime: { ...runtime, displayPathStyle: "relative" as const },

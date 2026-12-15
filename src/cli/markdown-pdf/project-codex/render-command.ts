@@ -1,3 +1,4 @@
+import { commandPathArgument } from "../../terminal-text";
 import type { CliRuntime } from "../../types";
 import { publicPathFromCwd, shellQuote } from "../codex-path-display";
 import type {
@@ -31,22 +32,22 @@ export function createMdPdfProjectCodexRenderCommand(input: {
   runtime: CliRuntime;
   state: NormalizedMdPdfProjectCodexCommandState;
 }): MarkdownPdfProjectCodexRenderCommand {
-  const args = [
+  const source = publicInputPath(input.runtime, input.state.inputPath);
+  const bundle = publicProjectBundlePath(input);
+  const args = (inputPath: string, bundlePath: string) => [
     "md",
     "to-pdf",
     "--input",
-    publicInputPath(input.runtime, input.state.inputPath),
+    inputPath,
     "--bundle",
-    publicProjectBundlePath({
-      outputPlan: input.outputPlan,
-      runtime: input.runtime,
-    }),
+    bundlePath,
     "--output",
     "<output.pdf>",
   ];
+  const displayArgs = args(commandPathArgument(source), commandPathArgument(bundle));
   return {
     executable: "cdx-chores",
-    args,
-    display: ["cdx-chores", ...args.map(shellQuote)].join(" "),
+    args: args(source, bundle),
+    display: ["cdx-chores", ...displayArgs.map(shellQuote)].join(" "),
   };
 }

@@ -6,6 +6,11 @@ export function safeTerminalText(value: string): string {
   );
 }
 
+/** A relative filename starting with a dash must survive option parsing. */
+export function commandPathArgument(path: string): string {
+  return path.startsWith("-") ? `./${path}` : path;
+}
+
 /** Keep shell expansion out of arguments in copyable POSIX command examples. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;

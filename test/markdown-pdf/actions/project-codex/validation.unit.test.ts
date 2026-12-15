@@ -51,6 +51,24 @@ describe("cli action modules: md pdf-project codex validation", () => {
     expect(command.display).not.toContain("/external");
   });
 
+  test("disambiguates flag-shaped public paths in the shell hint only", () => {
+    const { runtime } = createActionTestRuntime({ cwd: "/repo" });
+    const command = createMdPdfProjectCodexRenderCommand({
+      outputPlan: plannedOutputForRenderCommand("/repo/--abs"),
+      runtime,
+      state: {
+        inputPath: "/repo/--no-color",
+        fontHints: [],
+        dryRun: true,
+        keepCodexReport: false,
+        overwrite: false,
+      },
+    });
+    expect(command.display).toContain("'--input' './--no-color' '--bundle' './--abs'");
+    expect(command.args).toContain("--no-color");
+    expect(command.args).toContain("--abs");
+  });
+
   test("quotes render command paths with spaces and single quotes", () => {
     const { runtime } = createActionTestRuntime({ cwd: "/repo" });
     const command = createMdPdfProjectCodexRenderCommand({
