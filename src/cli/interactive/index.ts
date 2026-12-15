@@ -55,6 +55,7 @@ export async function runInteractiveMode(
       const output = await selectInteractiveDoctorOutputImpl({
         input: runtime.stdin,
         output: runtime.stdout,
+        presentation: runtime,
       });
       if (output === "configuration") {
         showDoctorConfiguration(runtime);
