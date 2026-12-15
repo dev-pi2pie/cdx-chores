@@ -1,19 +1,19 @@
 import type { Command } from "commander";
 import { loadConfiguration } from "../configuration/loader";
-import type { FileMode } from "../configuration/paths";
 import {
   blockingIssue,
   resolveConfiguration,
   type CliOverrides,
 } from "../configuration/resolution";
-import { supports, type ComparisonOffsets, type Section } from "../configuration/schema";
+import { supports, type Section } from "../configuration/schema";
 import { describeIssue } from "../configuration/diagnostic";
 import { CliError } from "../errors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { resolveCliPalette, type CliColorTheme } from "../palette";
 import { ghosttyLaunchHint } from "../terminal-theme/ghostty/hint";
 import type { TerminalTheme } from "../terminal-theme/reading";
-import type { CliRuntime } from "../types";
+import type { CliRuntime, RunCliOptions } from "../types";
+import type { ConfigurationFlags } from "./argv";
 
 function commandPath(command: Command) {
   const parts = [];
@@ -35,8 +35,18 @@ function commandSection(command: Command, path: string): Section | undefined {
   return command.options.some((option) => option.long === "--codex-model") ? "cli" : undefined;
 }
 
-function explicitPreferences(command: Command, section?: Section, theme?: CliColorTheme) {
-  const overrides: CliOverrides = theme ? { cli: { "color-theme": theme } } : {};
+function explicitPreferences(
+  command: Command,
+  section: Section | undefined,
+  flags: ConfigurationFlags,
+) {
+  const overrides: CliOverrides = {
+    cli: {
+      ...(flags.colorTheme && { "color-theme": flags.colorTheme }),
+      ...(flags.noColor && { "no-color": true }),
+      ...(flags.displayPathStyle && { "path-style": flags.displayPathStyle }),
+    },
+  };
   if (section) {
     const values = Object.assign(Object.create(null), overrides[section]);
     for (const { key, name } of preferenceOptions(command, section)) {
@@ -55,11 +65,10 @@ export function setPalette(runtime: CliRuntime, choice: CliColorTheme, detected?
 export async function prepareConfiguration(
   runtime: CliRuntime,
   command: Command,
-  files: FileMode,
-  theme?: CliColorTheme,
-  detected?: TerminalTheme,
-  comparisonOffsets?: ComparisonOffsets,
+  flags: ConfigurationFlags,
+  options: Pick<RunCliOptions, "terminalTheme" | "displayPathStyle"> = {},
 ) {
+  const { files, comparisonOffsets } = flags;
   const path = commandPath(command);
   const doctor = path === "doctor" || path === "doctor config";
   const load = await loadConfiguration(
@@ -69,13 +78,19 @@ export async function prepareConfiguration(
   const section = commandSection(command, path);
   const snapshot = resolveConfiguration(
     load,
-    explicitPreferences(command, section, theme),
+    explicitPreferences(command, section, flags),
     comparisonOffsets,
   );
   runtime.configuration = snapshot;
-  const choice = snapshot.sections.cli.effective?.["color-theme"]?.value;
+  const display = snapshot.sections.cli.effective;
+  const choice = display?.["color-theme"]?.value;
   if (choice === "auto" || choice === "light" || choice === "dark")
-    setPalette(runtime, choice, detected);
+    setPalette(runtime, choice, options.terminalTheme);
+  // A preference may suppress styling, but cannot enable a disabled runtime or stream.
+  if (display?.["no-color"]?.value === true) runtime.colorEnabled = false;
+  const style = display?.["path-style"]?.value;
+  if (options.displayPathStyle === undefined && (style === "absolute" || style === "relative"))
+    runtime.displayPathStyle = style;
   if (doctor) return;
   const issue = blockingIssue(snapshot, section);
   if (!issue) {

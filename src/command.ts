@@ -98,14 +98,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     }
 
     program.hook("preAction", (_root, command) =>
-      prepareConfiguration(
-        cliRuntime,
-        command,
-        normalized.files,
-        normalized.colorTheme,
-        runtime.terminalTheme,
-        normalized.comparisonOffsets,
-      ),
+      prepareConfiguration(cliRuntime, command, normalized, runtime),
     );
     if (opensMenu) await program.parseAsync(["interactive"], { from: "user" });
     else await program.parseAsync(normalized.argv);

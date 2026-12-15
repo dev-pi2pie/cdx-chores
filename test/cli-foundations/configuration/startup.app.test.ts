@@ -16,7 +16,7 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
     const path = join(cwd, "named.toml");
     await writeFile(
       path,
-      '[cli]\ncolor-theme="light"\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
+      '[cli]\ncolor-theme="light"\nno-color=true\npath-style="absolute"\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
     );
     const calls: CliRuntime[] = [];
     const hint = spyOn(hints, "ghosttyLaunchHint").mockReturnValue(undefined);
@@ -28,13 +28,14 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       for (const args of [
         [],
         ["interactive"],
-        ["--color-theme", "AUTO", "interactive", "--codex-model", "CLI"],
+        ["--color-theme", "AUTO", "interactive", "--codex-model", "CLI", "--no-color", "--abs"],
       ]) {
         const { runtime, stderr } = createCapturedRuntime({ cwd });
         await invoke(
           ["node", "cdx-chores", "--no-auto-config", "--config", "named.toml", ...args],
           {
             ...runtime,
+            displayPathStyle: undefined,
             stdin: { isTTY: true } as NodeJS.ReadStream,
           },
         );
@@ -42,6 +43,8 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       }
       expect(calls).toHaveLength(3);
       for (const [runtime, , options] of menu.mock.calls) {
+        expect(runtime.colorEnabled).toBe(false);
+        expect(runtime.displayPathStyle).toBe("absolute");
         const settings = runtime.configuration!.sections.interactive.effective!;
         expect(options?.codexExecution).toMatchObject({
           model: settings["codex-model"]!.value,
@@ -51,11 +54,16 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
         expect(options).toMatchObject({ codexTimeoutMs: settings["codex-timeout"]!.value });
       }
       expect(calls[0]!.configuration).toEqual(calls[1]!.configuration);
+      expect(calls[0]!.configuration?.sections.cli.effective).toMatchObject({
+        "no-color": { source: "explicit", value: true },
+        "path-style": { source: "explicit", value: "absolute" },
+      });
       expect(calls[0]!.palette).toEqual({ theme: "light", origin: "explicit" });
       expect(calls[2]!.palette).toEqual({ theme: "dark", origin: "fallback" });
-      expect(calls[2]!.configuration?.sections.cli.effective?.["color-theme"]).toEqual({
-        value: "auto",
-        source: "cli",
+      expect(calls[2]!.configuration?.sections.cli.effective).toMatchObject({
+        "color-theme": { value: "auto", source: "cli" },
+        "no-color": { value: true, source: "cli" },
+        "path-style": { value: "absolute", source: "cli" },
       });
       expect(calls[2]!.configuration?.sections.interactive.effective).toMatchObject({
         "codex-model": { source: "cli", value: "CLI" },
@@ -69,9 +77,12 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
     }
   }));
 
-test("a helper error leaves the configured palette active for other commands and benchmarks", () =>
+test("a helper error leaves display preferences active for other commands and benchmarks", () =>
   withTempFixtureDir("config-palette", async (cwd) => {
-    await writeFile(join(cwd, "prefs.toml"), '[cli]\ncolor-theme="light"\ncodex-speed="bad"');
+    await writeFile(
+      join(cwd, "prefs.toml"),
+      '[cli]\ncolor-theme="light"\nno-color=true\npath-style="absolute"\ncodex-speed="bad"',
+    );
     for (const path of [["font", "list"], ["codex-bench"]]) {
       const { runtime } = createCapturedRuntime({ cwd });
       const program = new Command();
@@ -80,8 +91,12 @@ test("a helper error leaves the configured palette active for other commands and
         (parent, name) => parent.commands.find((cmd) => cmd.name() === name)!,
         program,
       );
-      await prepareConfiguration(runtime, command, { mode: "explicit", path: "prefs.toml" });
+      await prepareConfiguration(runtime, command, {
+        files: { mode: "explicit", path: "prefs.toml" },
+      });
       expect(runtime.configuration?.status).toBe("invalid");
+      expect(runtime.colorEnabled).toBe(false);
+      expect(runtime.displayPathStyle).toBe("absolute");
       expect(runtime.palette).toEqual({ theme: "light", origin: "explicit" });
     }
   }));

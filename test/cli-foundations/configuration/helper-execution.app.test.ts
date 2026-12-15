@@ -233,7 +233,7 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
       const program = new Command().exitOverride();
       const { runtime } = createCapturedRuntime({ cwd });
       program.hook("preAction", (_, command) =>
-        prepareConfiguration(runtime, command, { mode: "explicit", path: "test.toml" }),
+        prepareConfiguration(runtime, command, { files: { mode: "explicit", path: "test.toml" } }),
       );
       let called = false;
       registerRenameCommands(program, runtime, {

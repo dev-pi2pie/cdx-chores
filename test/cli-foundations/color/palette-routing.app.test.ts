@@ -14,7 +14,13 @@ import {
 
 async function runWithLightReader(
   args: string[],
-  options: { cwd?: string; stdoutTty?: boolean; stderrTty?: boolean; noColor?: boolean } = {},
+  options: {
+    cwd?: string;
+    stdoutTty?: boolean;
+    stderrTty?: boolean;
+    noColor?: boolean;
+    colorEnabled?: boolean;
+  } = {},
 ) {
   const lookup = spyOn(collector, "collectTerminalTheme").mockResolvedValue({
     theme: "light",
@@ -25,7 +31,10 @@ async function runWithLightReader(
   try {
     if (options.noColor) process.env.NO_COLOR = "";
     else delete process.env.NO_COLOR;
-    const { runtime, stdout, stderr } = createCapturedRuntime({ cwd: options.cwd });
+    const { runtime, stdout, stderr } = createCapturedRuntime({
+      cwd: options.cwd,
+      colorEnabled: options.colorEnabled,
+    });
     Object.assign(stdout, { isTTY: options.stdoutTty ?? true, getColorDepth: () => 24 });
     Object.assign(stderr, { isTTY: options.stderrTty ?? true });
     await runCliInProcess(["node", "cdx-chores", ...args], runtime);
@@ -117,14 +126,45 @@ test("Doctor configuration prepares only styled auto text for stdout", () =>
     for (const result of [
       await runWithLightReader(args, { cwd, stdoutTty: false }),
       await runWithLightReader(args, { cwd, noColor: true }),
-      await runWithLightReader(["--no-color", ...args], { cwd }),
     ]) {
       expect(result.calls).toBe(0);
       expect(result.stdout).toBe(stripVTControlCharacters(light.stdout));
     }
+    const suppressed = await runWithLightReader(["--no-color", ...args], { cwd });
+    expect(suppressed.calls).toBe(0);
+    expect(suppressed.stdout).toBe(stripVTControlCharacters(suppressed.stdout));
+    expect(suppressed.stdout).toMatch(/no-color\s+true \(CLI flag\)/);
     const json = await runWithLightReader([...args, "--json"], { cwd });
     expect(json.calls).toBe(0);
     expect(JSON.parse(json.stdout).configuration.status).toBe("invalid");
+  }));
+
+test("file color suppression skips styling probes while false respects each stream and runtime", () =>
+  withTempFixtureDir("file-color", async (cwd) => {
+    const file = join(cwd, "prefs.toml");
+    const selector = ["--config", "prefs.toml", "--no-auto-config"];
+    const inspect = [...selector, "doctor", "config"];
+    const error = ["interactive", ...selector];
+    const settings = (value: boolean) =>
+      Bun.write(file, "[cli]\nno-color=" + value + "\n[interactive]\ncodex-speed=0");
+    await settings(true);
+    for (const args of [inspect, error]) {
+      const plain = await runWithLightReader(args, { cwd });
+      expect(plain.calls).toBe(0);
+      expect(plain.stdout + plain.stderr).not.toContain("\x1b");
+    }
+    await settings(false);
+    const output = await runWithLightReader(inspect, { cwd, stderrTty: false });
+    expect(output.calls).toBe(1);
+    expect(output.stdout).toContain("\x1b[30minvalid");
+    const diagnostic = await runWithLightReader(error, { cwd, stdoutTty: false });
+    expect(diagnostic.calls).toBe(1);
+    expect(diagnostic.stderr).toContain("\x1b[30merror:");
+    for (const options of [{ noColor: true }, { colorEnabled: false }, { stderrTty: false }]) {
+      const plain = await runWithLightReader(error, { cwd, ...options });
+      expect(plain.calls).toBe(0);
+      expect(plain.stderr).toBe(stripVTControlCharacters(diagnostic.stderr));
+    }
   }));
 
 test("redirected Doctor inspection still uses the reader with an explicit palette", async () => {

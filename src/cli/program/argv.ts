@@ -5,16 +5,19 @@ import type { ComparisonOffsets } from "../configuration/schema";
 import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
 
-interface NormalizedCliArgv {
-  argv: string[];
+export interface ConfigurationFlags {
+  files: FileMode;
   noColor?: true;
   colorTheme?: CliColorTheme;
-  files: FileMode;
+  displayPathStyle?: "absolute";
+  comparisonOffsets?: ComparisonOffsets;
+}
+
+interface NormalizedCliArgv extends ConfigurationFlags {
+  argv: string[];
   // Insertion point in the normalized argv, including the two process arguments.
   configArgvIndex?: number;
-  comparisonOffsets?: ComparisonOffsets;
   themeError?: string;
-  displayPathStyle?: "absolute";
 }
 
 // Commander parses the values. Count only complete options before the insertion point,
