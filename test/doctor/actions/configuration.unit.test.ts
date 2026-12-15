@@ -94,7 +94,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
     files: [
       {
         source: "explicit",
-        alias: evidence.sources[0]!.selected!.alias,
+        alias: evidence.sources.find((s) => s.source === "explicit")!.selected!.alias,
         text,
         format: "toml",
         result: parseStructuredData(text, "toml"),

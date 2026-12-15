@@ -298,7 +298,9 @@ test("dedicated views agree on conflicts, definition sites and failures without 
       for (const result of [json, text]) expect(result).toMatchObject({ status: 2, err: "" });
       const config = JSON.parse(json.out).configuration;
       expect(config.issueCount).toBe(1);
-      expect(config.sources[0]).not.toHaveProperty("parsed");
+      expect(
+        config.sources.find((s: { source: string }) => s.source === "explicit"),
+      ).not.toHaveProperty("parsed");
       expect(text.out).toContain("1 issue · 1 action");
       const [issue] = config.issues;
       expect(text.out).toContain(issue.code + "  " + issue.scope);

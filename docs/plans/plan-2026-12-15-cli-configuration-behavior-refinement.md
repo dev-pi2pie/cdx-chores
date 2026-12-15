@@ -24,6 +24,7 @@ Extend the [existing configuration implementation](plan-2026-12-13-unified-cli-c
 - Keep selector validation, file classification and physical identity separate. Determine discovery mode before any filesystem work. Keep the mode independent of how many files load successfully.
 - Use one configuration snapshot per invocation. Carry selection relationships and value sources through resolution so execution and Doctor can explain the same inputs. Apply benchmark flags only to benchmark invocations.
 - Verify each rule where it is implemented. Use small isolated fixtures, simulated platform inputs and [Codex test isolation](../guides/testing.md#codex-test-isolation). Use synthetic helpers and benchmarks for application tests. Keep installed Codex checks on the loopback provider with temporary homes and sessions.
+- Verify filesystem behavior with isolated native fixtures on macOS and Linux. Exercise Windows discovery with simulated inputs where native execution is unavailable. Record platform coverage, tested revisions and limitations in the implementation record.
 
 ## Compatibility and migration
 

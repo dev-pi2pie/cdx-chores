@@ -3,13 +3,11 @@ import type { FileMode } from "../configuration/paths";
 import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
 
-type FileSelection = FileMode | { mode: "combined"; path: string };
-
 interface NormalizedCliArgv {
   argv: string[];
   noColor?: true;
   colorTheme?: CliColorTheme;
-  files: FileSelection;
+  files: FileMode;
   // Insertion point in the normalized argv, including the two process arguments.
   configArgvIndex?: number;
   themeError?: string;
@@ -35,7 +33,7 @@ function isConfigPath(arg: string) {
   return arg === "--config" || arg.startsWith("--config=");
 }
 
-function resolveFiles(seen: ReadonlySet<string>, path?: string): FileSelection {
+function resolveFiles(seen: ReadonlySet<string>, path?: string): FileMode {
   const disabled = seen.has("--no-config");
   const skip = seen.has("--no-auto-config");
   if (path === undefined) return { mode: disabled || skip ? "disabled" : "automatic" };

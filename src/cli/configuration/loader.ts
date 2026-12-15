@@ -75,7 +75,7 @@ async function readFile(file: Opened, maximum: number): Promise<LoadedFile> {
 }
 
 export async function loadConfiguration(
-  input: DiscoveryInput,
+  input: Exclude<DiscoveryInput, { mode: "combined" }>,
   options: { probe?: Probe; inspectShadowed?: boolean; byteLimit?: number } = {},
 ): Promise<ConfigurationLoad> {
   const maximum = options.byteLimit ?? configurationByteLimit;

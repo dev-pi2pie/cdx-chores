@@ -107,6 +107,23 @@ test("a higher priority inspection error stops only that search", async () => {
   expect(evidence.sources.map((s) => s.state)).toEqual(["inaccessible", "selected"]);
 });
 
+test("combined discovery keeps independent winners even when a shadowed file is named", async () => {
+  const input = { ...unix, mode: "combined", path: "cdx-chores.json" } as const;
+  const { evidence } = await discover(input, async () => "present", true);
+  expect(evidence.mode).toBe("combined");
+  expect(evidence.sources.map((s) => s.selected?.alias)).toEqual([
+    "~/.config/cdx-chores/cdx-chores.toml",
+    "./cdx-chores.toml",
+    "./cdx-chores.json",
+  ]);
+  expect(evidence.sources[1]!.shadowed).toContainEqual(evidence.sources[2]!.selected!);
+  for (const state of ["missing", "inaccessible"] as const) {
+    const result = await discover(input, async () => state);
+    expect(result.evidence.mode).toBe("combined");
+    expect(result.evidence.sources.map((s) => s.state)).toEqual([state, state, "selected"]);
+  }
+});
+
 test("disabled and explicit modes skip automatic probes and mask explicit paths", async () => {
   const check = async (input: DiscoveryInput) =>
     (
@@ -128,8 +145,8 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
     ["../work-other/f.toml", "<external>"],
   ] as const) {
     const sources = await check({ ...unix, mode: "explicit", path });
-    expect(sources).toHaveLength(1);
-    expect(sources[0]?.selected?.alias).toBe(alias);
+    expect(sources.map((s) => s.state)).toEqual(["skipped", "skipped", "selected"]);
+    expect(sources[2]?.selected?.alias).toBe(alias);
   }
   const sources = await check({
     ...unix,
@@ -137,9 +154,9 @@ test("disabled and explicit modes skip automatic probes and mask explicit paths"
     mode: "explicit",
     path: "./here.toml",
   });
-  expect(sources[0]?.selected?.alias).toBe("./here.toml");
+  expect(sources[2]?.selected?.alias).toBe("./here.toml");
   expect(
-    (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[0]?.selected?.alias,
+    (await check({ ...windows, mode: "explicit", path: "C:/Other/key.json" }))[2]?.selected?.alias,
   ).toBe("<external>");
   const input = { ...windows, mode: "explicit", path: "C:other.json" } as const;
   expect((await loadConfiguration(input)).files).toEqual([

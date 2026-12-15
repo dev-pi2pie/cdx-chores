@@ -62,14 +62,13 @@ async function search(
 export async function discover(input: DiscoveryInput, inspect = probe, shadowed = false) {
   const paths = configurationPaths(input);
   const searches = [];
-  if (input.mode === "explicit") {
+  for (const source of ["user", "project"] as const) {
+    const result = await search(source, paths[source], inspect, shadowed);
+    if (input.mode === "disabled" || input.mode === "explicit") result.info.state = "skipped";
+    searches.push(result);
+  }
+  if (paths.explicit.length) {
     searches.push(await search("explicit", paths.explicit, inspect, false));
-  } else {
-    for (const source of ["user", "project"] as const) {
-      const result = await search(source, paths[source], inspect, shadowed);
-      if (input.mode === "disabled") result.info.state = "skipped";
-      searches.push(result);
-    }
   }
   const evidence = {
     mode: input.mode,
