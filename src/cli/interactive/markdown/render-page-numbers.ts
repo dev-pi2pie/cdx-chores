@@ -1,4 +1,4 @@
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 
 export type MarkdownPdfRenderPageNumberChoice = "inherit" | "enable" | "disable";
 

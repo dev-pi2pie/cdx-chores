@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { extname } from "node:path";
 
-import { confirm } from "@inquirer/prompts";
+import { confirm } from "../../../prompts/inquirer";
 
 import {
   createPreparedDataStackPlan,

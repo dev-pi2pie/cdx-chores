@@ -1,4 +1,4 @@
-import { input } from "@inquirer/prompts";
+import { input } from "../../../prompts/inquirer";
 
 import type { DataHeaderMappingEntry } from "../../../duckdb/header-mapping";
 import type { DataQueryInputFormat, DataQueryRelationBinding } from "../../../duckdb/query";

@@ -2,7 +2,7 @@ import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 
-import { confirm, select } from "@inquirer/prompts";
+import { confirm, select } from "../../../prompts/inquirer";
 
 import { writePreparedDataStackPlan } from "../../../actions";
 import { displayPath, printLine } from "../../../actions/shared";

@@ -1,4 +1,4 @@
-import { input } from "@inquirer/prompts";
+import { input } from "./inquirer";
 import { resolveCliColorEnabled } from "../colors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import type { CliPalette } from "../palette";

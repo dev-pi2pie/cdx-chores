@@ -1,4 +1,4 @@
-import { confirm, input, select } from "@inquirer/prompts";
+import { confirm, input, select } from "../prompts/inquirer";
 
 import { actionVideoConvert, actionVideoGif, actionVideoResize } from "../actions";
 import { promptOptionalOutputPathChoice, promptRequiredPathWithConfig } from "../prompts/path";

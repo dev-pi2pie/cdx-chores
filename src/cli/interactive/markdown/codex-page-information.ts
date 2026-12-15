@@ -1,4 +1,4 @@
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 import { MARKDOWN_PDF_CODEX_PAGE_TEXT_MAX_LENGTH } from "../../markdown-pdf/profile-codex/page-information-signals";
 
 import {

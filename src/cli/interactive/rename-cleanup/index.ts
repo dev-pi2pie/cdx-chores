@@ -1,4 +1,4 @@
-import { confirm, select } from "@inquirer/prompts";
+import { confirm, select } from "../../prompts/inquirer";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 
 import { actionRenameApply, actionRenameCleanup, resolveRenameCleanupTarget } from "../../actions";

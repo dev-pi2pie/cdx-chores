@@ -1,5 +1,5 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
-import { confirm, editor, input, select } from "@inquirer/prompts";
+import { confirm, editor, input, select } from "../../../prompts/inquirer";
 
 import { printLine } from "../../../actions/shared";
 import {

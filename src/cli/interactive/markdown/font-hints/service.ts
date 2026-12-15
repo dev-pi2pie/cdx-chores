@@ -1,5 +1,4 @@
-import { input, select } from "@inquirer/prompts";
-import search from "@inquirer/search";
+import { input, search, select } from "../../../prompts/inquirer";
 
 import { discoverSystemFonts } from "../../../../fonts/discovery";
 import { collectSearchableFontFamilies } from "../../../../fonts/search-records";

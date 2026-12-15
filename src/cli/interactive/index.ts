@@ -1,6 +1,7 @@
 import { actionDoctor } from "../actions";
 import { showDoctorConfiguration } from "../actions/doctor-config";
 import { resolvePathPromptRuntimeConfig } from "../prompts/path-config";
+import { withPromptPresentation } from "../prompts/inquirer";
 import type { CliRuntime } from "../types";
 import { handleDataInteractiveAction } from "./data";
 import { selectInteractiveDoctorOutput } from "./doctor";
@@ -23,6 +24,14 @@ export async function runInteractiveMode(
   sessionOptions: InteractiveSessionOptions = {},
 ): Promise<void> {
   await runtime.preparePalette?.(runtime.stdout, runtime.stderr);
+  return withPromptPresentation(runtime, () => runSession(runtime, impls, sessionOptions));
+}
+
+async function runSession(
+  runtime: CliRuntime,
+  impls: RunInteractiveModeImpls,
+  sessionOptions: InteractiveSessionOptions,
+): Promise<void> {
   const session = createInteractiveSession(sessionOptions);
   const pathPromptContext: InteractivePathPromptContext = {
     runtimeConfig: resolvePathPromptRuntimeConfig(),

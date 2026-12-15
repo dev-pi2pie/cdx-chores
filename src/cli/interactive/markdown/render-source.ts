@@ -1,4 +1,4 @@
-import { checkbox, select } from "@inquirer/prompts";
+import { checkbox, select } from "../../prompts/inquirer";
 
 import {
   prepareMarkdownPdfRender,

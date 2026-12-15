@@ -1,4 +1,4 @@
-import { input, select } from "@inquirer/prompts";
+import { input, select } from "../../../prompts/inquirer";
 
 import { normalizeMarkdownPdfInteractiveFontHintText } from "./text";
 import type {
