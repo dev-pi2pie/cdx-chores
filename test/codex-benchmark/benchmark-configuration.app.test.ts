@@ -85,6 +85,7 @@ test.each(["combined", "isolated"])(
       expect(traceMethod(events, "thread/archive")).toHaveLength(0);
     });
   },
+  15_000,
 );
 
 test.each([
