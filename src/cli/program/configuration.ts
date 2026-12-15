@@ -88,12 +88,19 @@ export async function prepareConfiguration(
 
   await runtime.preparePalette?.(runtime.stderr);
   const label = styleCliDiagnosticLabel(runtime, runtime.stderr, "error", "error:");
+  let selectors = "";
+  if ("path" in files) {
+    selectors = " with the same `--config` file";
+    if (files.mode === "explicit") selectors += " and `--no-auto-config`";
+  }
   throw new CliError(
     label +
       " Configuration · " +
       describeIssue(issue) +
       (issue.code === "workload" ? ". Reduce the comparison or runs" : "") +
-      ". Run `cdx-chores doctor config` for details.",
+      ". Run `cdx-chores doctor config`" +
+      selectors +
+      " for details.",
     {
       exitCode: 2,
       code: "INVALID_CONFIGURATION",

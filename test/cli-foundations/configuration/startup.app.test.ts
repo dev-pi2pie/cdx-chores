@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { link, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Command } from "commander";
 import { registerCliCommands } from "../../../src/cli/commands";
@@ -98,6 +98,8 @@ test("invalid automatic files block work before writes while recovery and explic
       const blocked = runCli([...flags, ...args], cwd, env);
       expect(blocked.exitCode).toBe(2);
       expect(blocked.stderr).toContain("cdx-chores.json");
+      if (!flags.length)
+        expect(blocked.stderr).toContain("Run `cdx-chores doctor config` for details.");
       expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(false);
     }
     for (const recovery of [
@@ -109,6 +111,31 @@ test("invalid automatic files block work before writes while recovery and explic
       expect(runCli(recovery, cwd, env).exitCode).toBe(0);
     }
     expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(true);
+  }));
+
+test("the Doctor hint preserves the selectors needed to reproduce a masked format conflict", () =>
+  withTempFixtureDir("config-recovery", async (root) => {
+    const cwd = join(root, "work");
+    await mkdir(cwd);
+    const env = { XDG_CONFIG_HOME: join(root, "profile") };
+    const project = join(cwd, "cdx-chores.json");
+    await writeFile(project, "{}");
+    await link(project, join(root, "private.toml"));
+    const flags = ["--config", "../private.toml"];
+    const result = runCli(["rename", "file", "rows.csv", "--dry-run", ...flags], cwd, env);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("One file selected with different formats");
+    expect(result.stderr).toContain("Run `cdx-chores doctor config` with the same `--config` file");
+    expect(result.stderr).not.toContain("--no-auto-config");
+    expect(result.stderr).not.toContain("private.toml");
+    expect(result.stderr).not.toContain(root);
+    const doctor = ["doctor", "config", "--json"];
+    expect(runCli(doctor, cwd, env).exitCode).toBe(0);
+    const inspection = runCli([...doctor, ...flags], cwd, env);
+    expect(inspection.exitCode).toBe(2);
+    expect(JSON.parse(inspection.stdout).configuration.issues).toMatchObject([
+      { code: "CONFIG_FORMAT_CONFLICT" },
+    ]);
   }));
 
 test("only top-level Doctor can inspect a broken file without being blocked", () =>
@@ -126,6 +153,7 @@ test("only top-level Doctor can inspect a broken file without being blocked", ()
       await invoke([...args, "data", "duckdb", "doctor"], runtime);
       expect(process.exitCode).toBe(2);
       expect(stderr.text).toContain("broken.json");
+      expect(stderr.text).toContain("with the same `--config` file and `--no-auto-config`");
     } finally {
       doctor.mockRestore();
       process.exitCode = exitCode ?? 0;
