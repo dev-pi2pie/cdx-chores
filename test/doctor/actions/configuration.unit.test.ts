@@ -148,7 +148,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
   };
   const wide = render();
   expect(wide).toContain("./sub/測試-\\u001bname.toml");
-  expect(wide).toContain("模型模型-1234567890 (explicit [interactive])");
+  expect(wide).toContain("模型模型-1234567890 (preset [interactive])");
   const keyLine = wide.split("\n").find((line) => line.includes("模型模型"))!;
   const fit = getDisplayWidth(keyLine);
   expect(render(fit)).toContain(keyLine);

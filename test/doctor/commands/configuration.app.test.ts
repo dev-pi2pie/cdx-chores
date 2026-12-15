@@ -153,6 +153,8 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
         ["config", "--details"],
         ["--terminal-theme", "config"],
         ["config", "--codex-model", "M"],
+        ["config", "--runs", "1"],
+        ["config", "--case=A=fast"],
         ["config", "--", "--no-config"],
       ]) {
         expect(await invoke(cwd, "doctor", ...args)).toMatchObject({
@@ -255,7 +257,7 @@ test("Interactive Configuration ends the session after reporting the startup sna
       expect(result.out.match(/cdx-chores doctor config/g)).toHaveLength(1);
       expect(result.out).toContain("Loaded files");
       expect(result.out).toContain("validation errors");
-      expect(result.out).toContain("90s (explicit [interactive])");
+      expect(result.out).toContain("90s (preset [interactive])");
       expect(result.out).toContain("MixedCase (CLI flag)");
       expect(result.out).toContain("[codex-bench]  invalid");
       expect(result.out).not.toContain("Cancelled.");
@@ -282,8 +284,8 @@ test("equal normalized speeds still identify the section supplying the menu sett
     );
     const text = await invoke(cwd, ...args);
     expect(text.status).toBe(0);
-    expect(text.out).toContain("fast (explicit [cli])");
-    expect(text.out).toContain("fast (explicit [interactive])");
+    expect(text.out).toContain("fast (preset [cli])");
+    expect(text.out).toContain("fast (preset [interactive])");
     const { sections } = JSON.parse((await invoke(cwd, ...args, "--json")).out).configuration;
     for (const name of ["cli", "interactive"]) {
       expect(sections[name].effective["codex-speed"]).toEqual({
@@ -323,14 +325,16 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     });
     expect(conflict.issue.action).not.toContain("codex-model");
     expect(conflict.output).toContain(conflict.issue.path);
+    expect(conflict.output).toContain("preset    " + conflict.issue.path);
     expect(conflict.output).toContain(conflict.issue.action);
     expect(conflict.output).toMatch(/2:1\s+codex-speed\s+3:1\s+case/);
     expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(conflict.config.sections.interactive.status).toBe("valid");
     const helper = await report(
-      '[cli]\ncolor-theme="dark"\nno-color=true\npath-style="absolute"\ncodex-speed="inherit"\n[codex-bench]\nruns=1',
+      '[cli]\ncolor-theme="dark"\nno-color=true\npath-style="absolute"\ncodex-speed="inherit"\n[codex-bench]\ncase=["model-a=inherit"]',
     );
     expect(helper.issue.scope).toBe("helper");
+    expect(helper.output).toContain("helper · preset · ");
     expect(helper.config.sections.cli).toEqual({
       status: "invalid",
       effective: {
@@ -342,7 +346,7 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(helper.config.sections.interactive).toEqual({ status: "blocked", effective: null });
     expect(helper.config.sections["codex-bench"].status).toBe("valid");
     expect(helper.output).toMatch(
-      /\[cli\]  invalid\s+color-theme\s+dark \(explicit \[cli\]\)\s+no-color\s+true \(explicit \[cli\]\)\s+path-style\s+absolute \(explicit \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+codex-model/,
+      /\[cli\]  invalid\s+color-theme\s+dark \(preset \[cli\]\)\s+no-color\s+true \(preset \[cli\]\)\s+path-style\s+absolute \(preset \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+case\s+model-a=inherit \(preset \[codex-bench\]\)/,
     );
     const global = await report('[cli]\ncolor-theme="light"\nwrong=true');
     expect(global.config.sections.cli.effective).toBeNull();
@@ -353,6 +357,12 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(unknown.output).toContain("validation errors");
     expect(unknown.output).not.toContain("Failed selections");
     const duplicate = await report("a=1\na=2");
+    for (const failed of [global, duplicate]) {
+      for (const section of Object.values(failed.config.sections)) {
+        expect(section).toMatchObject({ effective: null });
+      }
+      expect(failed.output).not.toMatch(/\(default\)|\[cli\]\)|\[interactive\]\)|Uses \[cli\]/);
+    }
     expect(duplicate.issue.locations).toEqual([
       { line: 1, column: 1 },
       { line: 2, column: 1 },
@@ -482,6 +492,9 @@ test("startup combines three sources and isolates a reserved file only on reques
     await writeFile(join(cwd, "cdx-chores.jsonc"), '{"codex-bench":{"runs":4,"compact":true}}');
     await writeFile(join(cwd, "cdx-chores.json"), "{}");
     const text = await display("--config=prefs.json");
+    expect(text).toContain("7 (preset [codex-bench])");
+    expect(text).toContain("true (project [codex-bench])");
+    expect(text).toContain("archive (user [codex-bench])");
     expect(text).toMatch(/User root\s+[%$]XDG_CONFIG_HOME/);
     expect(text).toMatch(/Shadowed files\s+Project\s+\.\S*cdx-chores\.json\b/);
     expect(text).toMatch(/Loaded files\s+User\s+\S+\s+Project\s+\S+\s+Preset\s+\S+/);
@@ -499,6 +512,7 @@ test("startup combines three sources and isolates a reserved file only on reques
     });
     const promoted = await inspect("--config", "profile/cdx-chores.toml");
     const userText = await display("--config", "profile/cdx-chores.toml");
+    expect(userText).toContain("2 (explicit-user [codex-bench])");
     expect(userText).toMatch(/User\s+\S+ · shared with Explicit User\n/);
     expect(userText).toMatch(/\n  Explicit User\s+\S+cdx-chores\.toml/);
     expect(promoted.sources).toMatchObject([
@@ -512,6 +526,12 @@ test("startup combines three sources and isolates a reserved file only on reques
     });
     const project = await inspect("--config=cdx-chores.jsonc");
     const projectText = await display("--config=cdx-chores.jsonc");
+    expect(projectText).toContain("4 (explicit-project [codex-bench])");
+    expect(project.sections["codex-bench"].effective.runs).toEqual({
+      source: "explicit",
+      sourceSection: "codex-bench",
+      value: 4,
+    });
     expect(projectText).toMatch(/Project\s+\S+ · shared with Explicit Project\n/);
     expect(projectText).toMatch(/\n  Explicit Project\s+\.\S*cdx-chores\.jsonc/);
     expect(project.mode).toBe("combined");

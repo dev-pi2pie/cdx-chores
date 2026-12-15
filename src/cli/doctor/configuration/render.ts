@@ -1,7 +1,7 @@
 import type { Preference, PreferenceValue } from "../../configuration/schema";
 import { getDisplayWidth } from "../../text-display-width";
 import type { CliRuntime } from "../../types";
-import { describeDiscovery, discoveryNotes, sourceLabel } from "./discovery";
+import { describeDiscovery, discoveryNotes, sourceLabel, sourceRole } from "./discovery";
 import { configurationOutput, type ConfigurationOutput } from "./output";
 import type { ConfigurationHealth, ConfigurationReport } from "./report";
 
@@ -102,18 +102,19 @@ function renderIssues(
   line();
   heading("Issues");
   for (const issue of report.issues) {
+    const origin = sourceRole(report, issue.source) ?? issue.source;
     if (
       issue.code === "CONFIG_OPTION_CONFLICT" &&
       issue.keys &&
       issue.locations?.length === issue.keys.length
     ) {
       diagnostic(issue.code, issue.scope + " · [" + issue.section + "]");
-      line("  " + issue.source + "    " + issue.path);
+      line("  " + origin + "    " + issue.path);
       for (const [i, location] of issue.locations.entries()) {
         line("    " + location.line + ":" + location.column + "    " + issue.keys[i]);
       }
     } else {
-      diagnostic(issue.code, issue.scope + " · " + issue.source + " · " + issue.message);
+      diagnostic(issue.code, issue.scope + " · " + origin + " · " + issue.message);
     }
   }
   line();
@@ -179,7 +180,7 @@ export function renderConfigurationReport(runtime: CliRuntime, report: Configura
       ([a], [b]) => settingOrder.indexOf(a) - settingOrder.indexOf(b),
     );
     for (const [key, { value, source, sourceSection }] of entries) {
-      const label = source === "cli" ? "CLI flag" : source;
+      const label = source === "cli" ? "CLI flag" : (sourceRole(report, source) ?? source);
       const origin = sourceSection ? label + " [" + sourceSection + "]" : label;
       field(key, displayValue(value), source === "inherited" ? "" : "(" + origin + ")", 24);
     }

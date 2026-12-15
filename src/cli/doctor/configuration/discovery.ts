@@ -1,4 +1,5 @@
 import type { FileRole, FileSource } from "../../configuration/paths";
+import type { Source } from "../../configuration/validation";
 import type { ConfigurationHealth } from "./report";
 
 const labels: Record<FileRole | FileSource, string> = {
@@ -10,9 +11,12 @@ const labels: Record<FileRole | FileSource, string> = {
   preset: "Preset",
 };
 
+export function sourceRole(report: ConfigurationHealth, source: Source | "effective") {
+  return report.sources.find((entry) => entry.source === source)?.role;
+}
+
 export function sourceLabel(report: ConfigurationHealth, source: FileSource) {
-  const selection = report.sources.find((entry) => entry.source === source);
-  return labels[selection?.role ?? source];
+  return labels[sourceRole(report, source) ?? source];
 }
 
 export const discoveryNotes = {
