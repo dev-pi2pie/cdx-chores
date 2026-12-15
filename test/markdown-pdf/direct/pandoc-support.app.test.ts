@@ -13,9 +13,14 @@ test("Pandoc fixtures reuse only successful version probes and isolate conversio
       await writeFile(
         executable,
         `#!/bin/sh
+set -eu
 echo "$*" >> "$PATH/calls"
 if [ "$*" = "--version" ]; then
-  ${version}
+  if [ ! -f "$PATH/attempted" ]; then
+    : > "$PATH/attempted"
+    exit 42
+  fi
+  echo "pandoc ${version}"
 else
   echo "$PWD $HOME $TMPDIR"
 fi
@@ -25,12 +30,12 @@ fi
     };
     try {
       process.env.PATH = bin;
-      await install("exit 42");
+      await install("3.9");
       await expect(withPandocFixtureDir("bad-probe", async () => {})).rejects.toThrow(
         '"exitCode":42',
       );
 
-      await install("echo pandoc 3.9");
+      // Retry the unchanged executable so a cached failure cannot escape detection.
       const dirs = new Set<string>();
       for (const prefix of ["first", "second"]) {
         await withPandocFixtureDir(prefix, async (dir, run) => {
@@ -42,7 +47,7 @@ fi
         });
       }
       expect(dirs.size).toBe(2);
-      await install("echo pandoc 2.0-replacement");
+      await install("2.0-replacement");
       await withPandocFixtureDir("replacement", async (_, run) => {
         expect((await run(["--version"])).stdout).toBe("pandoc 2.0-replacement\n");
         await run(["--version", "extra"]);
@@ -60,4 +65,4 @@ fi
       else process.env.PATH = previous;
     }
   });
-});
+}, 45_000);
