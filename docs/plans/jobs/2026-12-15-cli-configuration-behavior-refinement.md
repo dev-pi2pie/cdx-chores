@@ -129,3 +129,25 @@ An early [Project handoff test](../../../test/markdown-pdf/actions/project-codex
 Review of `4bd8cc05..f03b3453` and `4bd8cc05..2d770fca` caught color in the Doctor chooser and nested prompts, and unsafe quoting in command hints. Reviews of `4bd8cc05..3a5f6f37` and `4bd8cc05..f0887dfa` identified nonprinting and flag-shaped operands. [Prompt presentation](../../../src/cli/prompts/inquirer.ts) now follows the active session. [Shell hints](../../../src/cli/terminal-text.ts) preserve argument boundaries or direct users to enter the command manually. Structured handoffs, destinations and configuration masking stay unchanged.
 
 Review of `4bd8cc05..b837456e` found Windows-incompatible fixtures and shell label expectations. The follow-up changed only tests. The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in `4bd8cc05..113f1e92`. The subsequent documentation commit records the results and marks the four outcomes complete.
+
+## Phase 5. Doctor reporting and configuration diagnostics
+
+### 5.1 Discovery and source reporting
+
+[Doctor](../../../src/cli/doctor/configuration/discovery.ts) now explains combined and isolated discovery and labels each selection by its role in the startup snapshot. Shared rows name the final owner even when two paths have the same masked label. JSON keeps its mode and source identifiers.
+
+#### Verification
+
+At `90a32914`, focused `bun test` runs passed 76 cases on both macOS and Linux ARM64 across [discovery](../../../test/cli-foundations/configuration/discovery.unit.test.ts), [configuration output](../../../test/doctor/actions/configuration.unit.test.ts), [Doctor views](../../../test/doctor/actions/report-projections.unit.test.ts) and [command routing](../../../test/doctor/commands/configuration.app.test.ts). Windows coverage used simulated inputs.
+
+On both platforms, `bun run test:unit` passed 2,861 cases and `bun run test:integration:app` passed 2,926 cases with no skips. The [application preflight](../../../scripts/testing/execution/native-cache.ts) rejected a symlinked extension cache on the first attempt. Both reruns used copies of the required extensions. The installed Codex executable was blocked during verification.
+
+`bun run build` and 24 Node.js 26.15.0 checks passed on each platform across TOML, JSONC and JSON. Nine pseudo-terminal captures checked text at widths from 8 to 80 columns and JSON at 9 columns. Four Interactive sessions per platform retained the startup configuration after the selected file changed.
+
+`bunx tsc --noEmit` passed on the tracked files on both platforms. The full macOS checkout reproduced the five baseline errors. `bun run lint`, `bun run format:check` and `git diff --check` passed on macOS.
+
+#### Review
+
+Review of `05fa6e4e..5160bf22` found that alignment padding could split a field that fit with one space. The [renderer](../../../src/cli/doctor/configuration/output.ts) now reduces padding before moving notes or stacking fields. Expanded tests cover exact fits and one column less in all three text views, including wide characters and escaped controls.
+
+The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in `05fa6e4e..90a32914`. The subsequent documentation commit records these results and marks all three discovery and reporting outcomes complete.
