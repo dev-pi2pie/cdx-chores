@@ -1,6 +1,6 @@
 import { Command, CommanderError, Option } from "commander";
 
-import { getCliColors, getCliPalette } from "./cli/colors";
+import { getCliColors, getCliPalette, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
 import { collectTerminalTheme } from "./cli/terminal-theme/collect";
 import { toCliError } from "./cli/errors";
@@ -80,8 +80,9 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     const normalized = normalizeCliArgv(argv, program);
     // Parser diagnostics and version output are available without loading files.
     setPalette(cliRuntime, normalized.colorTheme ?? "auto", runtime.terminalTheme);
-    cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
-    cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
+    cliRuntime.colorEnabled &&= resolveCliColorEnabled({ noColorFlag: normalized.noColor });
+    if (normalized.displayPathStyle && runtime.displayPathStyle === undefined)
+      cliRuntime.displayPathStyle = normalized.displayPathStyle;
     if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
 
     const opensMenu = normalized.argv.length <= 2;

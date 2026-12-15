@@ -6,6 +6,12 @@ function parse(...args: string[]) {
   const program = new Command();
   program.command("rename").command("file").option("-p, --prefix <prefix>");
   program.command("data").command("query").option("-o, --output <path>").command("codex");
+  program
+    .command("codex-bench")
+    .option("--case <pair>")
+    .option("--codex-model <model>")
+    .option("--codex-speed <speed>")
+    .option("--runs <count>");
   return normalizeCliArgv(["node", "cdx-chores", ...args], program);
 }
 
@@ -55,6 +61,7 @@ test("local option values and the positional tail cannot change file mode", () =
   for (const value of ["--config", "--config=private.toml", "--no-config", "--no-auto-config"]) {
     const nested = parse("data", "query", "codex", "--output", value, "--print-sql");
     expect(nested.files).toEqual({ mode: "automatic" });
+    expect(nested.configArgvIndex).toBeUndefined();
     expect(nested.argv.slice(-2)).toEqual(["--output=" + value, "--print-sql"]);
     const result = parse(
       "--config",
@@ -74,5 +81,75 @@ test("local option values and the positional tail cannot change file mode", () =
       "--",
       "--no-config",
     ]);
+  }
+});
+
+test("only explicit display overrides survive normalization and the positional tail stays intact", () => {
+  const tail = [
+    "--",
+    "--no-color",
+    "--abs",
+    "--color-theme=dark",
+    "--config",
+    "other.toml",
+    "--no-auto-config",
+  ];
+  const omitted = parse("rename", "file", ...tail);
+  expect(omitted.argv.slice(2)).toEqual(["rename", "file", ...tail]);
+  expect(omitted.files).toEqual({ mode: "automatic" });
+  expect(omitted.configArgvIndex).toBeUndefined();
+  expect(omitted.noColor).toBeUndefined();
+  expect(omitted.displayPathStyle).toBeUndefined();
+  expect(omitted.colorTheme).toBeUndefined();
+  const explicit = parse(
+    "--absolute",
+    "rename",
+    "--no-color",
+    "file",
+    "--color-theme",
+    "auto",
+    ...tail,
+  );
+  expect(explicit.argv).toEqual(omitted.argv);
+  expect(explicit).toMatchObject({
+    noColor: true,
+    displayPathStyle: "absolute",
+    colorTheme: "auto",
+  });
+});
+
+test("the named file retains one insertion point among repeated cases and matrix axes", () => {
+  const command = ["codex-bench"];
+  const first = ["--case", "C=fast", "--runs", "1"];
+  const last = ["--case=D=standard", "--case", "C=fast"];
+  const matrix = ["--codex-model=C", "--codex-speed", "fast"];
+  for (const [before, after] of [
+    [[], [...command, ...first, ...last]],
+    [command, [...first, ...last]],
+    [[...command, ...first], last],
+    [[...command, ...first, ...last], []],
+    [
+      [...command, ...matrix],
+      ["--codex-speed=standard", "--codex-model", "C"],
+    ],
+  ] as const) {
+    for (const selector of [["--config", "prefs.toml"], ["--config=prefs.toml"]]) {
+      const result = parse(
+        "--abs",
+        ...before,
+        "--no-color",
+        ...selector,
+        "--no-auto-config",
+        ...after,
+      );
+      expect(result.files).toEqual({ mode: "explicit", path: "prefs.toml" });
+      expect(result.configArgvIndex).toBeDefined();
+      expect(result.argv.slice(0, result.configArgvIndex)).toEqual([
+        "node",
+        "cdx-chores",
+        ...before,
+      ]);
+      expect(result.argv.slice(result.configArgvIndex)).toEqual([...after]);
+    }
   }
 });

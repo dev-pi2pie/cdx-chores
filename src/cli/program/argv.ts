@@ -1,19 +1,19 @@
 import type { Command } from "commander";
-import { resolveCliColorEnabled } from "../colors";
 import type { FileMode } from "../configuration/paths";
 import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
-import type { CliRuntime } from "../types";
 
 type FileSelection = FileMode | { mode: "combined"; path: string };
 
 interface NormalizedCliArgv {
   argv: string[];
-  colorEnabled: boolean;
+  noColor?: true;
   colorTheme?: CliColorTheme;
   files: FileSelection;
+  // Insertion point in the normalized argv, including the two process arguments.
+  configArgvIndex?: number;
   themeError?: string;
-  displayPathStyle: CliRuntime["displayPathStyle"];
+  displayPathStyle?: "absolute";
 }
 
 function usage(message: string): never {
@@ -50,10 +50,9 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     if (seen.has(flag)) usage(`${flag} may only be specified once.`);
     seen.add(flag);
   }
-  let displayPathStyle: CliRuntime["displayPathStyle"] = "relative";
-  let noColorFlag = false;
   let colorTheme: CliColorTheme | undefined;
   let configPath: string | undefined;
+  let configArgvIndex: number | undefined;
   let themeError: string | undefined;
   let command = program;
   // Commander consumes ancestor options before dispatching to the leaf.
@@ -76,6 +75,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     }
     if (isConfigPath(arg)) {
       record("--config");
+      configArgvIndex = normalized.length;
       configPath = arg === "--config" ? args[++index] : arg.slice("--config=".length);
       if (!configPath || (arg === "--config" && configPath.startsWith("-")))
         usage("--config requires a path.");
@@ -99,13 +99,11 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     }
     if (arg === "--absolute" || arg === "--abs") {
       record("--absolute");
-      displayPathStyle = "absolute";
       continue;
     }
 
     if (arg === "--no-color") {
       record(arg);
-      noColorFlag = true;
       continue;
     }
 
@@ -149,10 +147,11 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
   validateDoctorConfig(program, normalized);
   return {
     argv: normalized,
-    colorEnabled: resolveCliColorEnabled({ noColorFlag }),
+    noColor: seen.has("--no-color") ? true : undefined,
     colorTheme,
     files: resolveFiles(seen, configPath),
+    configArgvIndex,
     themeError,
-    displayPathStyle,
+    displayPathStyle: seen.has("--absolute") ? "absolute" : undefined,
   };
 }
