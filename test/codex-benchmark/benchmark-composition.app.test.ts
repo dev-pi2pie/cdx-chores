@@ -294,3 +294,47 @@ test("an unavailable Preset tier stays in the comparison without a fallback turn
     expect(traceMethod(await trace(), "turn/start")).toHaveLength(2);
   });
 }, 15000);
+
+test("Doctor counts configured tiers before the benchmark checks availability", async () => {
+  await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+    await writeFile(
+      join(options.cwd, "tiers.toml"),
+      '[codex-bench]\ncase=["model-a=fast","model-b=ultrafast"]\nruns=1',
+    );
+    const preset = "--config=tiers.toml";
+    const text = await startFixtureCli(options, ["doctor", "config", preset]).completion;
+    expect(text.ok, text.stderr).toBe(true);
+    expect(text.stdout).toContain("model-a=fast, model-b=ultrafast (preset [codex-bench])");
+    expect(text.stdout).toContain("pairs 2 · warm-ups 2 · measured 2 · total 4");
+    expect(await trace()).toEqual([]);
+
+    const json = await startFixtureCli(options, ["doctor", preset, "config", "--json"]).completion;
+    expect(json.ok, json.stderr).toBe(true);
+    expect(JSON.parse(json.stdout).configuration.sections["codex-bench"]).toMatchObject({
+      status: "valid",
+      workload: { pairs: 2, warmups: 2, measured: 2, total: 4 },
+    });
+    expect(await trace()).toEqual([]);
+
+    const run = await startFixtureCli(options, ["codex-bench", preset, "--json"]).completion;
+    expect(run.ok, run.stderr).toBe(true);
+    const fast = { model: "model-a", requestedSpeed: "fast", status: "completed" };
+    const unavailable = {
+      model: "model-b",
+      requestedSpeed: "ultrafast",
+      status: "unavailable",
+      inferenceAttempted: false,
+    };
+    expect(JSON.parse(run.stdout).trials).toMatchObject([fast, unavailable, fast, unavailable]);
+    const events = await trace();
+    expect(traceMethod(events, "fixture/start")).toHaveLength(1);
+    expect(traceMethod(events, "thread/start").map((e) => e.params?.model)).toEqual([
+      "model-a",
+      "model-a",
+    ]);
+    expect(traceMethod(events, "turn/start").map((e) => e.params?.serviceTierForTurn)).toEqual([
+      "priority",
+      "priority",
+    ]);
+  });
+}, 45000);
