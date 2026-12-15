@@ -1,6 +1,27 @@
+import type { FileRole, FileSource } from "../../configuration/paths";
 import type { ConfigurationHealth } from "./report";
 
-const labels = { user: "User", project: "Project", explicit: "Explicit" };
+const labels: Record<FileRole | FileSource, string> = {
+  user: "User",
+  project: "Project",
+  explicit: "Explicit",
+  "explicit-user": "Explicit User",
+  "explicit-project": "Explicit Project",
+  preset: "Preset",
+};
+
+export function sourceLabel(report: ConfigurationHealth, source: FileSource) {
+  const selection = report.sources.find((entry) => entry.source === source);
+  return labels[selection?.role ?? source];
+}
+
+export const discoveryNotes = {
+  automatic: "",
+  combined: "(automatic + explicit)",
+  explicit: "(automatic skipped)",
+  disabled: "",
+};
+
 type FileRow = { label: string; path: string; note?: string };
 
 export function describeDiscovery(report: ConfigurationHealth) {
@@ -9,14 +30,14 @@ export function describeDiscovery(report: ConfigurationHealth) {
   const shadowed: FileRow[] = [];
   const unavailable: string[] = [];
   for (const source of report.sources) {
-    const label = labels[source.source];
+    const label = sourceLabel(report, source.source);
     if (source.state === "unavailable") unavailable.push(label);
     for (const candidate of source.shadowed) shadowed.push({ label, path: candidate.alias });
     if (!source.selected) continue;
 
     const path = source.selected.alias;
     const notes: string[] = [];
-    if (source.sharedWith) notes.push("shared with " + source.sharedWith);
+    if (source.sharedWith) notes.push("shared with " + sourceLabel(report, source.sharedWith));
     const failure = source.parsed === false || source.state === "inaccessible";
     if (!failure && source.validation === "invalid") notes.push("validation errors");
     const rows = failure ? failed : loaded;

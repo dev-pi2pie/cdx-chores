@@ -221,7 +221,7 @@ test("one file selected with two extensions invalidates both selections with one
     expect(issues).toHaveLength(1);
     expect(issues[0].code).toBe("CONFIG_FORMAT_CONFLICT");
     const text = runProcess(["doctor", "config"], cwd, { XDG_CONFIG_HOME: user });
-    expect(text.stdout).toContain("shared with project");
+    expect(text.stdout).toContain("shared with Project");
     expect(text.stdout).not.toContain("Loaded files");
     expect(text.stdout.match(/CONFIG_FORMAT_CONFLICT/g)).toHaveLength(1);
   }));
@@ -406,11 +406,7 @@ test.skipIf(process.platform === "win32")(
       ]);
       expect(sources[2]).not.toHaveProperty("sharedWith");
       const rows = describeDiscovery(configurationReport(shared, "text")).loaded;
-      expect(rows.map((row) => row.note)).toEqual([
-        "shared with explicit",
-        "shared with explicit",
-        "",
-      ]);
+      expect(rows.map((row) => row.note)).toEqual(["shared with Preset", "shared with Preset", ""]);
 
       await link(project, join(user, "cdx-chores.jsonc"));
       await link(project, join(root, "private.toml"));
@@ -450,11 +446,45 @@ test("startup combines three sources and isolates a reserved file only on reques
       { state: "missing" },
       { role: "preset" },
     ]);
+    const display = async (...flags: string[]) =>
+      (await invoke(cwd, "doctor", "config", ...flags)).out;
+    for (const [flags, mode, label] of [
+      [[], "automatic", "automatic"],
+      [["--no-config"], "disabled", "disabled"],
+      [["--config=prefs.json"], "combined", "combined (automatic + explicit)"],
+      [["--no-auto-config", "--config=prefs.json"], "explicit", "explicit (automatic skipped)"],
+    ] as const) {
+      const report = await inspect(...flags);
+      expect(report.mode).toBe(mode);
+      for (const source of report.sources) {
+        expect(source).not.toHaveProperty("sharedWith");
+        if (source.source === "explicit") continue;
+        expect(source).not.toHaveProperty("role");
+        expect(source.state).toBe(
+          mode === "combined" || mode === "automatic" ? "missing" : "skipped",
+        );
+      }
+      const output = await display(...flags);
+      expect(
+        output
+          .split("\n")
+          .find((row) => row.includes("Discovery"))
+          ?.trim()
+          .replace(/ +/g, " "),
+      ).toBe("Discovery " + label);
+      if (mode === "combined" || mode === "explicit")
+        expect(output).toMatch(/Preset\s+\.\S*prefs.json/);
+    }
     await writeFile(
       join(user, "cdx-chores.toml"),
       '[codex-bench]\nruns=2\nsession-retention="archive"',
     );
     await writeFile(join(cwd, "cdx-chores.jsonc"), '{"codex-bench":{"runs":4,"compact":true}}');
+    await writeFile(join(cwd, "cdx-chores.json"), "{}");
+    const text = await display("--config=prefs.json");
+    expect(text).toMatch(/User root\s+[%$]XDG_CONFIG_HOME/);
+    expect(text).toMatch(/Shadowed files\s+Project\s+\.\S*cdx-chores\.json\b/);
+    expect(text).toMatch(/Loaded files\s+User\s+\S+\s+Project\s+\S+\s+Preset\s+\S+/);
     const combined = await inspect("--config", "prefs.json");
     expect(combined.mode).toBe("combined");
     expect(combined.sources).toMatchObject([
@@ -468,6 +498,9 @@ test("startup combines three sources and isolates a reserved file only on reques
       "session-retention": { value: "archive", source: "user" },
     });
     const promoted = await inspect("--config", "profile/cdx-chores.toml");
+    const userText = await display("--config", "profile/cdx-chores.toml");
+    expect(userText).toMatch(/User\s+\S+ · shared with Explicit User\n/);
+    expect(userText).toMatch(/\n  Explicit User\s+\S+cdx-chores\.toml/);
     expect(promoted.sources).toMatchObject([
       { role: "user", state: "shared", sharedWith: "explicit" },
       { role: "project", state: "selected" },
@@ -478,6 +511,11 @@ test("startup combines three sources and isolates a reserved file only on reques
       source: "explicit",
     });
     const project = await inspect("--config=cdx-chores.jsonc");
+    const projectText = await display("--config=cdx-chores.jsonc");
+    expect(projectText).toMatch(/Project\s+\S+ · shared with Explicit Project\n/);
+    expect(projectText).toMatch(/\n  Explicit Project\s+\.\S*cdx-chores\.jsonc/);
+    expect(project.mode).toBe("combined");
+    expect(project.sources[1].selected.alias).toBe(project.sources[2].selected.alias);
     expect(project.sources[2].role).toBe("explicit-project");
     expect(project.sources[1].sharedWith).toBe("explicit");
     const isolated = await inspect("--no-auto-config", "--config=cdx-chores.jsonc");

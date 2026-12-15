@@ -49,7 +49,7 @@ export function configurationOutput(runtime: CliRuntime) {
   }
 
   function field(key: string, value: string, note = "", width = 12) {
-    const label = "  " + padToDisplayWidth(key, width);
+    const label = "  " + padToDisplayWidth(key, Math.max(width, getDisplayWidth(key) + 2));
     const text = safeTerminalText(value);
     const suffix = note ? " " + note : "";
     const style = text === "inherited" && !note ? pc.dim : plain;

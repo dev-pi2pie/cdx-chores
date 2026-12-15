@@ -1,6 +1,6 @@
 import type { Preference, PreferenceValue } from "../../configuration/schema";
 import type { CliRuntime } from "../../types";
-import { describeDiscovery } from "./discovery";
+import { describeDiscovery, discoveryNotes, sourceLabel } from "./discovery";
 import { configurationOutput, type ConfigurationOutput } from "./output";
 import type { ConfigurationHealth, ConfigurationReport } from "./report";
 
@@ -15,17 +15,18 @@ function displayValue(value: PreferenceValue | null) {
 }
 
 function renderDetails({ line, heading }: ConfigurationOutput, report: ConfigurationHealth) {
-  heading("Configuration", report.status + " · " + report.mode);
+  const mode = [report.mode, discoveryNotes[report.mode]].filter(Boolean).join(" ");
+  heading("Configuration", report.status + " · " + mode);
   line("  cdx-chores " + report.packageVersion);
   for (const root of report.roots) {
     line("  " + root.variable + "  " + root.state + (root.origin ? " (" + root.origin + ")" : ""));
   }
   for (const source of report.sources) {
     const parts = [
-      source.source,
+      sourceLabel(report, source.source),
       source.selected?.alias,
       source.selected?.format,
-      source.sharedWith ? "shared with " + source.sharedWith : source.state,
+      source.sharedWith ? "shared with " + sourceLabel(report, source.sharedWith) : source.state,
       source.validation,
     ];
     line("  " + parts.filter(Boolean).join(" · "));
@@ -72,7 +73,7 @@ function renderDiscovery(
   heading("Configuration");
   field("Version", report.packageVersion);
   field("Platform", report.platform);
-  field("Discovery", report.mode);
+  field("Discovery", report.mode, discoveryNotes[report.mode]);
   if (xdg) field("User root", xdg);
   if (empty) field("Files", "none");
   if (report.mode === "disabled") field("Files", "skipped");

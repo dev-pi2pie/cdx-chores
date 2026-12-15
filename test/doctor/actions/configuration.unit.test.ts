@@ -9,6 +9,44 @@ import { resolveConfiguration } from "../../../src/cli/configuration/resolution"
 import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
 import { createActionTestRuntime } from "../../helpers/cli-action-test-utils";
 
+test("combined inspection distinguishes absent roots, inaccessible paths and failed named files", async () => {
+  const { evidence } = await discover(
+    {
+      mode: "combined",
+      path: "absent.toml",
+      cwd: "/work",
+      platform: "linux",
+      env: {},
+      systemHome: () => undefined,
+    },
+    async () => "inaccessible",
+  );
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      { source: "project", alias: "./cdx-chores.toml", failure: { code: "inspection" } },
+      { source: "explicit", alias: "./absent.toml", failure: { code: "unavailable" } },
+    ],
+  });
+  const report = configurationHealth(snapshot, "json");
+  expect(report.mode).toBe("combined");
+  expect(report.sources).toMatchObject([
+    { source: "user", state: "unavailable" },
+    { source: "project", state: "inaccessible", role: "project", validation: "invalid" },
+    { source: "explicit", state: "selected", role: "preset", validation: "invalid" },
+  ]);
+  expect(report.sources[0]).not.toHaveProperty("role");
+  expect(report.issueCount).toBe(2);
+  const { runtime, stdout } = createActionTestRuntime({ colorEnabled: false });
+  runtime.configuration = snapshot;
+  expect(showDoctorConfiguration(runtime)).toBe(2);
+  expect(stdout.text).toContain("combined (automatic + explicit)");
+  expect(stdout.text).toContain("User discovery unavailable");
+  expect(stdout.text).toMatch(
+    /Failed selections\s+Project\s+\.\/cdx-chores.toml\s+Preset\s+\.\/absent.toml/,
+  );
+});
+
 test("Doctor reports platform-specific aliases and visible preferences without expanding a matrix", async () => {
   for (const platform of ["win32", "linux"] as const) {
     const windows = platform === "win32";
