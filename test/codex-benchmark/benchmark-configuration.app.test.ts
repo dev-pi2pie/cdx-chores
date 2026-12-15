@@ -8,6 +8,41 @@ import {
   withRunnerFixture,
 } from "./fixtures/runner";
 
+test("a helper error preserves display preferences and independent benchmark execution", async () => {
+  await withRunnerFixture({}, async ({ options, trace }) => {
+    const { cwd } = options;
+    const preload = join(cwd, "stdout-tty.mjs");
+    await writeFile(preload, 'Object.defineProperty(process.stdout, "isTTY", { value: true });');
+    const prompt = join(cwd, "sample.txt");
+    await writeFile(prompt, "Fixture prompt");
+    const config = join(cwd, "prefs.toml");
+    const args = ["--prompt-file", "sample.txt", "--config", "prefs.toml"];
+    await writeFile(
+      config,
+      '[cli]\ncodex-speed="inherit"\ncolor-theme="dark"\nno-color=true\npath-style="absolute"\n[codex-bench]\ncase=["model-a=inherit"]',
+    );
+    const saved = await startCliBenchmark(options, args, preload).completion;
+    expect(saved.ok, saved.stderr).toBe(true);
+    expect(saved.stdout).toContain("Prompt source · " + prompt);
+    expect(saved.stdout).not.toContain("\x1b");
+    const starts = traceMethod(await trace(), "thread/start");
+    expect(starts.map((event) => event.params?.model)).toEqual(["model-a", "model-a"]);
+    expect(
+      traceMethod(await trace(), "turn/start").map((event) => event.params?.serviceTierForTurn),
+    ).toEqual([undefined, undefined]);
+    await writeFile(config, '[cli]\ncolor-theme="dark"\nno-color=false\npath-style="relative"');
+    const normal = await startCliBenchmark(options, args, preload).completion;
+    expect(normal.ok, normal.stderr).toBe(true);
+    expect(normal.stdout).toContain("\x1b[1m");
+    expect(normal.stdout).toContain("Prompt source · sample.txt");
+    const override = await startCliBenchmark(options, ["--abs", ...args, "--no-color"], preload)
+      .completion;
+    expect(override.ok, override.stderr).toBe(true);
+    expect(override.stdout).not.toContain("\x1b");
+    expect(override.stdout).toContain("Prompt source · " + prompt);
+  });
+}, 45_000);
+
 test("the selector can surround benchmark options while --runs stays local", async () => {
   await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
     const { cwd } = options;

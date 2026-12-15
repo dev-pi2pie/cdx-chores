@@ -14,10 +14,13 @@ import { createCapturedRuntime, runCli, withTempFixtureDir } from "../../helpers
 test("bare and explicit Interactive share startup, CLI overrides omit defaults and auto restores detection", () =>
   withTempFixtureDir("config-menu", async (cwd) => {
     const path = join(cwd, "named.toml");
-    await writeFile(
-      path,
-      '[cli]\ncolor-theme="light"\nno-color=true\npath-style="absolute"\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
-    );
+    const configure = (display: string) =>
+      writeFile(
+        path,
+        '[cli]\ncolor-theme="light"\n' +
+          display +
+          '\n[interactive]\ncodex-model="File"\ncodex-timeout="2M"\nsession-retention="archive"',
+      );
     const calls: CliRuntime[] = [];
     const hint = spyOn(hints, "ghosttyLaunchHint").mockReturnValue(undefined);
     const menu = spyOn(interactive, "runInteractiveMode").mockImplementation(async (runtime) => {
@@ -29,7 +32,13 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
         [],
         ["interactive"],
         ["--color-theme", "AUTO", "interactive", "--codex-model", "CLI", "--no-color", "--abs"],
+        ["--no-color", "--absolute"],
       ]) {
+        await configure(
+          args.includes("--no-color")
+            ? 'no-color=false\npath-style="relative"'
+            : 'no-color=true\npath-style="absolute"',
+        );
         const { runtime, stderr } = createCapturedRuntime({ cwd });
         await invoke(
           ["node", "cdx-chores", "--no-auto-config", "--config", "named.toml", ...args],
@@ -41,7 +50,7 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
         );
         expect(stderr.text).toBe("");
       }
-      expect(calls).toHaveLength(3);
+      expect(calls).toHaveLength(4);
       for (const [runtime, , options] of menu.mock.calls) {
         expect(runtime.colorEnabled).toBe(false);
         expect(runtime.displayPathStyle).toBe("absolute");
@@ -62,6 +71,10 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
       expect(calls[2]!.palette).toEqual({ theme: "dark", origin: "fallback" });
       expect(calls[2]!.configuration?.sections.cli.effective).toMatchObject({
         "color-theme": { value: "auto", source: "cli" },
+        "no-color": { value: true, source: "cli" },
+        "path-style": { value: "absolute", source: "cli" },
+      });
+      expect(calls[3]!.configuration?.sections.cli.effective).toMatchObject({
         "no-color": { value: true, source: "cli" },
         "path-style": { value: "absolute", source: "cli" },
       });

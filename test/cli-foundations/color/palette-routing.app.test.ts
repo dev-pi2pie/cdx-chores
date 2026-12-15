@@ -56,6 +56,21 @@ test("plain conversion on a terminal skips the reader", async () => {
   });
 });
 
+test("saved no-color and the command line independently suppress direct preview styling", () =>
+  withTempFixtureDir("preview-style", async (cwd) => {
+    await Bun.write(join(cwd, "rows.csv"), "name\nsample\n");
+    const file = join(cwd, "prefs.json");
+    const args = ["data", "preview", "rows.csv", "--no-auto-config", "--config=prefs.json"];
+    await Bun.write(file, '{"cli":{"no-color":false}}');
+    const styled = await runWithLightReader(args, { cwd });
+    expect(styled.stdout).toContain("\x1b[");
+    const plain = stripVTControlCharacters(styled.stdout);
+    expect(plain).toContain("sample");
+    expect((await runWithLightReader(["--no-color", ...args], { cwd })).stdout).toBe(plain);
+    await Bun.write(file, '{"cli":{"no-color":true}}');
+    expect((await runWithLightReader(args, { cwd })).stdout).toBe(plain);
+  }));
+
 test("plain stdout can coexist with a palette-sensitive stderr diagnostic", async () => {
   const invalid = await runWithLightReader(["data", "csv-to-json"], { stdoutTty: false });
   expect(invalid.calls).toBe(1);
