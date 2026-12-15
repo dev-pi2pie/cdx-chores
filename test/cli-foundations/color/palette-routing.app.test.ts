@@ -175,13 +175,18 @@ function runRenameWithRecorder(args: string[]) {
 }
 
 test("preserves a flag-shaped rename prefix and still passes dry-run to the action", () => {
-  const result = runRenameWithRecorder(["--color-theme=light", "--dry-run"]);
+  for (const prefix of ["--color-theme=light", "--no-config", "--no-auto-config", "--config"]) {
+    const result = runRenameWithRecorder([prefix, "--dry-run"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr.toString()).toBe("");
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ prefix, dryRun: true });
+  }
+});
+
+test("path and color switches leave the following word available as a rename prefix", () => {
+  const result = runRenameWithRecorder(["--abs", "--no-color", "sample", "--dry-run"]);
   expect(result.exitCode).toBe(0);
-  expect(result.stderr.toString()).toBe("");
-  expect(JSON.parse(result.stdout.toString())).toMatchObject({
-    prefix: "--color-theme=light",
-    dryRun: true,
-  });
+  expect(JSON.parse(result.stdout.toString())).toMatchObject({ prefix: "sample", dryRun: true });
 });
 
 test("a version request in the rename prefix position still exits without invoking the action", () => {

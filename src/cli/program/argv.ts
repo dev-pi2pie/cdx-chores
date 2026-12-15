@@ -22,6 +22,15 @@ function usage(message: string): never {
 
 const doctorUsage = "Usage: cdx-chores [global options] doctor config [--json] [--help]";
 
+function validateDoctorConfig(program: Command, argv: string[]) {
+  // Only local options remain. In particular, --json must follow the config subcommand.
+  if (argv[2] !== "doctor" || !argv.includes("config", 3)) return;
+  if (argv[3] !== "config" || argv.slice(4).some((arg) => arg !== "--json" && arg !== "--help"))
+    usage(doctorUsage);
+  // Both root and parent must stop parsing at their child for --json to reach config.
+  program.enablePositionalOptions();
+}
+
 function isConfigPath(arg: string) {
   return arg === "--config" || arg.startsWith("--config=");
 }
@@ -61,23 +70,6 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       normalized.push(...args.slice(index));
       break;
     }
-    if (command === program && arg === "doctor") {
-      // Check placement before global normalization can remove a misplaced flag.
-      const tail = args.slice(index + 1);
-      const target = tail.indexOf("config");
-      if (target >= 0) {
-        if (
-          target !== 0 ||
-          tail.slice(1).some((token) => token !== "--json" && token !== "--help")
-        ) {
-          usage(doctorUsage);
-        }
-        // Both root and parent must stop parsing at their child for --json to reach config.
-        program.enablePositionalOptions();
-        normalized.push(arg, ...tail);
-        break;
-      }
-    }
     if (arg === "--no-config" || arg === "--no-auto-config") {
       record(arg);
       continue;
@@ -90,6 +82,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       continue;
     }
     if (arg === "--color-theme" || arg.startsWith("--color-theme=")) {
+      record("--color-theme");
       const value = arg === "--color-theme" ? args[index + 1] : arg.slice("--color-theme=".length);
       if (value === undefined || (arg === "--color-theme" && value.startsWith("-"))) {
         themeError ??= "option '--color-theme <theme>' argument missing";
@@ -105,11 +98,13 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
       continue;
     }
     if (arg === "--absolute" || arg === "--abs") {
+      record("--absolute");
       displayPathStyle = "absolute";
       continue;
     }
 
     if (arg === "--no-color") {
+      record(arg);
       noColorFlag = true;
       continue;
     }
@@ -151,6 +146,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     normalized.push(arg);
   }
 
+  validateDoctorConfig(program, normalized);
   return {
     argv: normalized,
     colorEnabled: resolveCliColorEnabled({ noColorFlag }),

@@ -52,6 +52,70 @@ test("selector errors and version requests never load configuration", () =>
     }
   }));
 
+test("Doctor accepts globals around its command names and complete local options", () =>
+  withTempFixtureDir("doctor-placement", async (cwd) => {
+    await writeFile(join(cwd, "prefs.toml"), "[codex-bench]\nruns = 7");
+    const selector = ["--config", "prefs.toml"];
+    const text = await invoke(cwd, ...selector, "doctor", "config");
+    expect(text).toMatchObject({ status: 0, err: "" });
+    expect(text.out).toContain("prefs.toml");
+    for (const args of [
+      ["doctor", ...selector, "config"],
+      ["doctor", "config", ...selector],
+    ])
+      expect(await invoke(cwd, ...args)).toEqual(text);
+
+    for (const args of [
+      ["doctor", "config", "--config=prefs.toml", "--json"],
+      ["doctor", "config", "--json", ...selector, "--no-color"],
+      ["--abs", "doctor", "--no-color", "--color-theme=dark", "config", ...selector, "--json"],
+      ["doctor", ...selector, "config", "--no-auto-config", "--json"],
+    ]) {
+      const result = await invoke(cwd, ...args);
+      expect(result).toMatchObject({ status: 0, err: "" });
+      expect(
+        JSON.parse(result.out).configuration.sections["codex-bench"].effective.runs.value,
+      ).toBe(7);
+    }
+    for (const flags of [
+      ["--no-config"],
+      ["--no-auto-config"],
+      ["--no-auto-config", "--no-config"],
+    ]) {
+      const result = await invoke(cwd, "doctor", "config", ...flags, "--json");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.out).configuration.mode).toBe("disabled");
+    }
+  }));
+
+test("duplicate display options fail across command boundaries before discovery", () =>
+  withTempFixtureDir("doctor-duplicates", async (cwd) => {
+    const read = spyOn(loader, "loadConfiguration");
+    try {
+      for (const [first, second] of [
+        ["--abs", "--absolute"],
+        ["--absolute", "--abs"],
+        ["--abs", "--abs"],
+        ["--absolute", "--absolute"],
+        ["--no-color", "--no-color"],
+        ["--color-theme=dark", "--color-theme=dark"],
+      ] as const) {
+        expect(await invoke(cwd, first, "doctor", "config", second)).toMatchObject({
+          status: 2,
+          out: "",
+          err: expect.stringContaining("may only be specified once"),
+        });
+      }
+      expect(
+        (await invoke(cwd, "doctor", "--color-theme", "dark", "config", "--color-theme=light"))
+          .status,
+      ).toBe(2);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  }));
+
 test("configuration help and invalid usage skip discovery, inspection skips dependency checks", () =>
   withTempFixtureDir("doctor-config", async (cwd) => {
     const read = spyOn(loader, "loadConfiguration");
@@ -62,16 +126,27 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
       const help = await invoke(cwd, "--config", "missing.toml", "doctor", "config", "--help");
       expect(help.status).toBe(0);
       expect(help.out).toContain("doctor config");
+      expect(
+        await invoke(
+          cwd,
+          "doctor",
+          "--no-auto-config",
+          "config",
+          "--help",
+          "--config=missing.toml",
+        ),
+      ).toEqual(help);
       for (const args of [
         ["config", "interactive"],
         ["--json", "config"],
+        ["--json", "--config=prefs.toml", "config"],
         ["--details", "--", "config"],
         ["--config", "missing.toml", "--", "config"],
         ["--", "config"],
         ["config", "--details"],
         ["--terminal-theme", "config"],
         ["config", "--codex-model", "M"],
-        ["config", "--no-config"],
+        ["config", "--", "--no-config"],
       ]) {
         expect(await invoke(cwd, "doctor", ...args)).toMatchObject({
           status: 2,

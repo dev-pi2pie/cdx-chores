@@ -4,6 +4,48 @@ import { join } from "node:path";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
 import { startCliBenchmark, traceMethod, withRunnerFixture } from "./fixtures/runner";
 
+test("the selector can surround benchmark options while --runs stays local", async () => {
+  await withRunnerFixture({ traceStartup: true }, async ({ options, start, trace }) => {
+    const { cwd, env } = options;
+    await writeFile(
+      join(cwd, "prefs.toml"),
+      '[codex-bench]\nruns = 3\nsession-retention = "archive"',
+    );
+    const invoke = (...args: string[]) => {
+      const fixture = start({
+        executable: process.execPath,
+        args: [join(REPO_ROOT, "src/bin.ts"), ...args],
+        env: env!,
+        cwd,
+        timeoutMs: 5000,
+        graceMs: 600,
+        cleanupMs: 1500,
+      });
+      fixture.child.stdin.end();
+      return fixture.completion;
+    };
+    const rejected = await invoke("--runs", "1", "codex-bench");
+    expect(rejected.ok).toBe(false);
+    expect(rejected.stderr).toContain("unknown option '--runs'");
+    expect(await trace()).toEqual([]);
+
+    const selector = ["--config", "prefs.toml"];
+    for (const args of [
+      [...selector, "codex-bench", "--runs", "1", "--json"],
+      ["codex-bench", "--config=prefs.toml", "--runs", "1", "--json"],
+      ["codex-bench", "--runs", "1", ...selector, "--json"],
+      ["codex-bench", "--runs", "1", "--json", ...selector],
+    ]) {
+      const result = await invoke(...args);
+      expect(result.ok, result.stderr).toBe(true);
+      expect(JSON.parse(result.stdout).run).toMatchObject({
+        runsPerCombination: 1,
+        sessionRetention: "archive",
+      });
+    }
+  });
+}, 25_000);
+
 test.each([
   { name: "inherited axes", settings: {}, pairs: 1, runs: 3 },
   {
