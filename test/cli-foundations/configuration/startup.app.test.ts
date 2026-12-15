@@ -31,10 +31,13 @@ test("bare and explicit Interactive share startup, CLI overrides omit defaults a
         ["--color-theme", "AUTO", "interactive", "--codex-model", "CLI"],
       ]) {
         const { runtime, stderr } = createCapturedRuntime({ cwd });
-        await invoke(["node", "cdx-chores", "--config", "named.toml", ...args], {
-          ...runtime,
-          stdin: { isTTY: true } as NodeJS.ReadStream,
-        });
+        await invoke(
+          ["node", "cdx-chores", "--no-auto-config", "--config", "named.toml", ...args],
+          {
+            ...runtime,
+            stdin: { isTTY: true } as NodeJS.ReadStream,
+          },
+        );
         expect(stderr.text).toBe("");
       }
       expect(calls).toHaveLength(3);
@@ -91,14 +94,16 @@ test("invalid automatic files block work before writes while recovery and explic
     await writeFile(join(cwd, "rows.csv"), "name\nsample\n");
     await writeFile(join(cwd, "named.jsonc"), '{"interactive":{"invalid":true},}');
     const args = ["data", "csv-to-json", "-i", "rows.csv"];
-    const blocked = runCli(args, cwd, env);
-    expect(blocked.exitCode).toBe(2);
-    expect(blocked.stderr).toContain("cdx-chores.json");
-    expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(false);
+    for (const flags of [[], ["--config=named.jsonc"]]) {
+      const blocked = runCli([...flags, ...args], cwd, env);
+      expect(blocked.exitCode).toBe(2);
+      expect(blocked.stderr).toContain("cdx-chores.json");
+      expect(await Bun.file(join(cwd, "rows.json")).exists()).toBe(false);
+    }
     for (const recovery of [
       ["--help"],
       ["--version"],
-      ["--config=named.jsonc", ...args],
+      ["--no-auto-config", "--config=named.jsonc", ...args],
       ["--no-config", "rename", "file", "rows.csv", "--dry-run"],
     ]) {
       expect(runCli(recovery, cwd, env).exitCode).toBe(0);
@@ -113,7 +118,7 @@ test("only top-level Doctor can inspect a broken file without being blocked", ()
     const exitCode = process.exitCode;
     try {
       const { runtime, stderr } = createCapturedRuntime({ cwd });
-      const args = ["node", "cdx-chores", "--config", "broken.json"];
+      const args = ["node", "cdx-chores", "--no-auto-config", "--config", "broken.json"];
       await invoke([...args, "doctor"], runtime);
       expect(doctor).toHaveBeenCalledTimes(1);
       expect(doctor.mock.calls[0]?.[0].configuration?.status).toBe("invalid");

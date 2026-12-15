@@ -55,7 +55,7 @@ export function setPalette(runtime: CliRuntime, choice: CliColorTheme, detected?
 export async function prepareConfiguration(
   runtime: CliRuntime,
   command: Command,
-  files: Exclude<FileMode, { mode: "combined" }>,
+  files: FileMode,
   theme?: CliColorTheme,
   detected?: TerminalTheme,
 ) {

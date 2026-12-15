@@ -63,7 +63,10 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
     .option("--no-color", "Disable ANSI colors", false)
-    .option("--config <path>", "Load only this TOML, JSONC or JSON configuration file")
+    .option(
+      "--config <path>",
+      "Add a TOML, JSONC or JSON file. Use --no-auto-config to load it alone",
+    )
     .option("--no-auto-config", "Skip automatic User and Project configuration files")
     .option("--no-config", "Disable all configuration files")
     .addOption(
@@ -98,10 +101,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
       prepareConfiguration(
         cliRuntime,
         command,
-        // Until discovery supports combined selections, keep loading the named file alone.
-        normalized.files.mode === "combined"
-          ? { mode: "explicit", path: normalized.files.path }
-          : normalized.files,
+        normalized.files,
         normalized.colorTheme,
         runtime.terminalTheme,
       ),

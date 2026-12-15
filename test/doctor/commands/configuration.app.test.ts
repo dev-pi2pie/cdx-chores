@@ -18,12 +18,16 @@ import {
 async function invoke(cwd: string, ...args: string[]) {
   const { runtime, stdout, stderr } = createCapturedRuntime({ cwd, colorEnabled: false });
   const previous = process.exitCode;
+  const previousRoot = process.env.XDG_CONFIG_HOME;
   try {
+    process.env.XDG_CONFIG_HOME = join(cwd, "profile");
     process.exitCode = 0;
     await runCli(["node", "cdx-chores", ...args], runtime);
     return { status: process.exitCode, out: stdout.text, err: stderr.text };
   } finally {
     process.exitCode = previous ?? 0;
+    if (previousRoot === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previousRoot;
   }
 }
 
@@ -426,3 +430,60 @@ test.skipIf(process.platform === "win32")(
       expect(text.failed).toHaveLength(3);
     }),
 );
+
+test("startup combines three sources and isolates a reserved file only on request", () =>
+  withTempFixtureDir("doctor-combined", async (cwd) => {
+    const user = join(cwd, "profile");
+    await mkdir(user);
+    const inspect = async (...flags: string[]) => {
+      const result = await invoke(cwd, "doctor", ...flags, "config", "--json");
+      expect(result).toMatchObject({ status: 0, err: "" });
+      return JSON.parse(result.out).configuration;
+    };
+    await writeFile(join(cwd, "prefs.json"), '{"codex-bench":{"runs":7}}');
+    const empty = await inspect("--config=prefs.json");
+    expect(empty.mode).toBe("combined");
+    expect(empty.sources).toMatchObject([
+      { state: "missing" },
+      { state: "missing" },
+      { role: "preset" },
+    ]);
+    await writeFile(
+      join(user, "cdx-chores.toml"),
+      '[codex-bench]\nruns=2\nsession-retention="archive"',
+    );
+    await writeFile(join(cwd, "cdx-chores.jsonc"), '{"codex-bench":{"runs":4,"compact":true}}');
+    const combined = await inspect("--config", "prefs.json");
+    expect(combined.mode).toBe("combined");
+    expect(combined.sources).toMatchObject([
+      { role: "user" },
+      { role: "project" },
+      { role: "preset" },
+    ]);
+    expect(combined.sections["codex-bench"].effective).toMatchObject({
+      runs: { value: 7, source: "explicit" },
+      compact: { value: true, source: "project" },
+      "session-retention": { value: "archive", source: "user" },
+    });
+    const promoted = await inspect("--config", "profile/cdx-chores.toml");
+    expect(promoted.sources).toMatchObject([
+      { role: "user", state: "shared", sharedWith: "explicit" },
+      { role: "project", state: "selected" },
+      { role: "explicit-user", state: "selected" },
+    ]);
+    expect(promoted.sections["codex-bench"].effective.runs).toMatchObject({
+      value: 2,
+      source: "explicit",
+    });
+    const project = await inspect("--config=cdx-chores.jsonc");
+    expect(project.sources[2].role).toBe("explicit-project");
+    expect(project.sources[1].sharedWith).toBe("explicit");
+    const isolated = await inspect("--no-auto-config", "--config=cdx-chores.jsonc");
+    expect(isolated.mode).toBe("explicit");
+    expect(isolated.sources).toMatchObject([
+      { state: "skipped" },
+      { state: "skipped" },
+      { role: "preset" },
+    ]);
+    expect(isolated.sections["codex-bench"].effective["session-retention"].value).toBe("keep");
+  }));

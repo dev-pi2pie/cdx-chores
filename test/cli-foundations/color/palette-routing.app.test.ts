@@ -105,7 +105,7 @@ test("only an automatic styled version badge needs a reader", async () => {
 test("Doctor configuration prepares only styled auto text for stdout", () =>
   withTempFixtureDir("doctor-config-palette", async (cwd) => {
     await Bun.write(join(cwd, "invalid.toml"), "[codex-bench]\nruns = 0");
-    const args = ["--config", "invalid.toml", "doctor", "config"];
+    const args = ["--no-auto-config", "--config", "invalid.toml", "doctor", "config"];
     const light = await runWithLightReader(args, { cwd, stderrTty: false });
     expect(light.calls).toBe(1);
     expect(light.stdout).toContain("\x1b[30minvalid");

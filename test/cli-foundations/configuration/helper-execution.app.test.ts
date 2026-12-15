@@ -169,7 +169,16 @@ test("rename batch and its alias preserve consent and scoped timeouts", () =>
     );
     const doctor = createCapturedRuntime({ cwd });
     await runCli(
-      ["node", "cdx-chores", "--config", "test.toml", "doctor", "config", "--json"],
+      [
+        "node",
+        "cdx-chores",
+        "--no-auto-config",
+        "--config",
+        "test.toml",
+        "doctor",
+        "config",
+        "--json",
+      ],
       doctor.runtime,
     );
     const reported = JSON.parse(doctor.stdout.text).configuration.sections.cli.effective;

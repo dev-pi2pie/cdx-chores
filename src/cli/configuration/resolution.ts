@@ -127,7 +127,7 @@ export function resolveConfiguration(load: ConfigurationLoad, cli: CliOverrides 
       keys: conflict,
     });
 
-  // Explicit and automatic files are mutually exclusive. Never depend on read completion order.
+  // Named files take precedence over automatic files regardless of read order.
   // The caller may reuse the CLI arrays. Their contents must stay in sync with the counts.
   const layers: Layer[] = [{ source: "cli", values: structuredClone(cli) }];
   for (const source of ["explicit", "project", "user"] as const) {
