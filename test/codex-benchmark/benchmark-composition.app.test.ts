@@ -68,6 +68,33 @@ const first = ["--case", "C=fast", "--runs", "1"];
 const last = "--case=D=standard";
 const selector = ["--config", "benchmark.toml"];
 const reserved = "--config=cdx-chores.toml";
+const guard = join(import.meta.dir, "fixtures/benchmark-spawn-guard.mjs");
+
+test("a dropped benchmark override is rejected before starting a different executable", async () => {
+  await withRunnerFixture({}, async ({ options, start, trace }) => {
+    if (!options.env) throw Error("Missing synthetic environment");
+    // Use Bun itself as the harmless substitute for a misdirected app-server launch.
+    const probe = start({
+      executable: process.execPath,
+      args: [
+        "--no-env-file",
+        "--preload",
+        guard,
+        "-e",
+        'import { spawn } from "node:child_process"; spawn(process.execPath, ["app-server"], { env: process.env });',
+      ],
+      cwd: options.cwd,
+      env: options.env,
+      timeoutMs: 5000,
+      graceMs: 600,
+      cleanupMs: 1500,
+    });
+    const result = await probe.completion;
+    expect(result.ok).toBe(false);
+    expect(result.stderr).toContain("Refusing to launch outside the synthetic benchmark fixture");
+    expect(await trace()).toEqual([{ method: "guard/spawn" }]);
+  });
+}, 10000);
 
 test.each([
   { name: "leading selector", args: [...selector, "codex-bench", ...first, last], order: "ABCD" },
@@ -92,20 +119,18 @@ test.each([
         const filename = args.includes(reserved) ? "cdx-chores.toml" : "benchmark.toml";
         await writeFile(join(options.cwd, filename), cases);
         if (filename === "benchmark.toml" && order === "CABD") {
-          const inspect = await startFixtureCli(options, [
-            "doctor",
-            "config",
-            "--config",
-            filename,
-            "--json",
-          ]).completion;
+          const inspect = await startFixtureCli(
+            options,
+            ["doctor", "config", "--config", filename, "--json"],
+            guard,
+          ).completion;
           expect(inspect.ok, inspect.stderr).toBe(true);
           expect(JSON.parse(inspect.stdout).configuration.sections["codex-bench"].workload).toEqual(
             { pairs: 2, warmups: 2, measured: 6, total: 8 },
           );
           expect(await trace()).toEqual([]);
         }
-        const run = await startFixtureCli(options, [...args, "--json"]).completion;
+        const run = await startFixtureCli(options, [...args, "--json"], guard).completion;
         expect(run.ok, run.stderr).toBe(true);
         const report = JSON.parse(run.stdout);
         const pairs = Array.from(order, (model) => ({
@@ -131,6 +156,7 @@ test.each([
           })),
         );
         const events = await trace();
+        expect(traceMethod(events, "guard/spawn")).toHaveLength(1);
         expect(traceMethod(events, "thread/start").map((event) => event.params?.model)).toEqual(
           rounds.map((pair) => pair.model),
         );
@@ -302,13 +328,14 @@ test("Doctor counts configured tiers before the benchmark checks availability", 
       '[codex-bench]\ncase=["model-a=fast","model-b=ultrafast"]\nruns=1',
     );
     const preset = "--config=tiers.toml";
-    const text = await startFixtureCli(options, ["doctor", "config", preset]).completion;
+    const text = await startFixtureCli(options, ["doctor", "config", preset], guard).completion;
     expect(text.ok, text.stderr).toBe(true);
     expect(text.stdout).toContain("model-a=fast, model-b=ultrafast (preset [codex-bench])");
     expect(text.stdout).toContain("pairs 2 · warm-ups 2 · measured 2 · total 4");
     expect(await trace()).toEqual([]);
 
-    const json = await startFixtureCli(options, ["doctor", preset, "config", "--json"]).completion;
+    const json = await startFixtureCli(options, ["doctor", preset, "config", "--json"], guard)
+      .completion;
     expect(json.ok, json.stderr).toBe(true);
     expect(JSON.parse(json.stdout).configuration.sections["codex-bench"]).toMatchObject({
       status: "valid",
@@ -316,7 +343,7 @@ test("Doctor counts configured tiers before the benchmark checks availability", 
     });
     expect(await trace()).toEqual([]);
 
-    const run = await startFixtureCli(options, ["codex-bench", preset, "--json"]).completion;
+    const run = await startFixtureCli(options, ["codex-bench", preset, "--json"], guard).completion;
     expect(run.ok, run.stderr).toBe(true);
     const fast = { model: "model-a", requestedSpeed: "fast", status: "completed" };
     const unavailable = {
@@ -327,6 +354,7 @@ test("Doctor counts configured tiers before the benchmark checks availability", 
     };
     expect(JSON.parse(run.stdout).trials).toMatchObject([fast, unavailable, fast, unavailable]);
     const events = await trace();
+    expect(traceMethod(events, "guard/spawn")).toHaveLength(1);
     expect(traceMethod(events, "fixture/start")).toHaveLength(1);
     expect(traceMethod(events, "thread/start").map((e) => e.params?.model)).toEqual([
       "model-a",
