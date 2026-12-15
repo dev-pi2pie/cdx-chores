@@ -1,4 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
+import * as childProcess from "node:child_process";
+import { spawn } from "node:child_process";
 import { link, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli } from "../../../src/command";
@@ -14,6 +16,13 @@ import {
   runCli as runProcess,
   withTempFixtureDir,
 } from "../../helpers/cli-test-utils";
+
+function blockInspectionLaunches() {
+  // The SDK and app-server adapters import the named export, not the default object.
+  return spyOn(childProcess, "spawn").mockImplementation(() => {
+    throw Error("Configuration inspection must not start a subprocess");
+  });
+}
 
 async function invoke(cwd: string, ...args: string[]) {
   const { runtime, stdout, stderr } = createCapturedRuntime({ cwd, colorEnabled: false });
@@ -125,6 +134,8 @@ test("duplicate display options fail across command boundaries before discovery"
 
 test("configuration help and invalid usage skip discovery, inspection skips dependency checks", () =>
   withTempFixtureDir("doctor-config", async (cwd) => {
+    using launches = blockInspectionLaunches();
+    expect(Object.is(spawn, launches)).toBe(true);
     const read = spyOn(loader, "loadConfiguration");
     const inspect = spyOn(inspection, "inspectDoctor").mockRejectedValue(
       Error("unexpected dependency check"),
@@ -179,7 +190,16 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
       expect(missing.out).toContain("missing.toml");
       expect(missing.out).not.toMatch(/Loaded files|Files\s+none/);
       expect(inspect).not.toHaveBeenCalled();
+      expect(launches).not.toHaveBeenCalled();
       expect(await readdir(cwd)).toEqual([]);
+      await writeFile(join(cwd, "tiers.toml"), '[codex-bench]\ncase=["model-b=ultrafast"]');
+      for (const flags of [[], ["--json"]]) {
+        const result = await invoke(cwd, "doctor", "config", "--config=tiers.toml", ...flags);
+        expect(result).toMatchObject({ status: 0, err: "" });
+        expect(result.out).toContain("model-b");
+        expect(inspect).not.toHaveBeenCalled();
+        expect(launches).not.toHaveBeenCalled();
+      }
     } finally {
       read.mockRestore();
       inspect.mockRestore();
@@ -230,6 +250,8 @@ test("one file selected with two extensions invalidates both selections with one
 
 test("Interactive Configuration ends the session after reporting the startup snapshot", () =>
   withTempFixtureDir("doctor-session", async (cwd) => {
+    using launches = blockInspectionLaunches();
+    expect(Object.is(spawn, launches)).toBe(true);
     const path = join(cwd, "startup.toml");
     const changed = '[interactive]\ncodex-timeout="1ms"';
     await writeFile(path, '[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0');
@@ -267,6 +289,7 @@ test("Interactive Configuration ends the session after reporting the startup sna
       expect(await readFile(path, "utf8")).toBe(changed);
       expect(read).toHaveBeenCalledTimes(1);
       expect(inspect).not.toHaveBeenCalled();
+      expect(launches).not.toHaveBeenCalled();
     } finally {
       read.mockRestore();
       inspect.mockRestore();
