@@ -25,6 +25,7 @@ export type CandidateInfo = Omit<Candidate, "filename">;
 export interface SourceInfo {
   source: FileSource;
   role?: FileRole;
+  sharedWith?: FileSource;
   state: "skipped" | "unavailable" | "missing" | "inaccessible" | "selected" | "shared";
   selected?: CandidateInfo;
   candidates: CandidateInfo[];
