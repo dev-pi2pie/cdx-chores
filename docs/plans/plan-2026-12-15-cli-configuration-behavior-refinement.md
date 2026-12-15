@@ -16,6 +16,7 @@ Extend the [existing configuration implementation](plan-2026-12-13-unified-cli-c
 
 - [CLI configuration behavior refinement](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md) defines the settled behavior, [migration guidance](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#compatibility-and-migration) and [verification scenarios](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#verification-scenarios).
 - [Unified CLI configuration](../researches/research-2026-12-13-unified-cli-configuration.md#validation-scope) establishes the existing validation scopes.
+- [Managed test scheduling and results](../researches/research-2026-09-05-multi-test-commands.md#scheduling-and-results) defines the fresh JUnit report requirement for Phase 5.3.
 
 ## Implementation principles
 
@@ -111,6 +112,22 @@ Use the same startup snapshot to explain effective preferences and configuration
 - [x] Show the supplying file role and section in text. Preserve `source` and `sourceSection` on effective file values in JSON, even when different sections supply equal values. Verify `valid`, `invalid` and `blocked` outcomes in both formats. In the [helper rejection example](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#rejected-helper-preference-with-valid-display-preferences), retain only the three display preferences and their sources under `[cli]`. Suppress all effective settings after a global or file-wide failure.
 - [x] Verify that `doctor config` counts the workload from resolved file preferences and defaults alone. With the [Phase 3 Preset](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#benchmark-comparisons-and-repeatable-options), verify two pairs, two warm-ups, six measured trials and eight total trials. For the separate [unavailable Ultrafast example](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#recognized-speed-unavailable-for-the-selected-model), confirm Doctor marks `[codex-bench]` `valid` and counts both pairs without probing availability. Run the same fixture through the synthetic benchmark. Verify it runs `model-a=fast` and reports `model-b=ultrafast` as `unavailable` without substitution.
 - [x] Compare configuration health, discovery evidence and diagnostics wherever they appear in Doctor summary, details, JSON and dedicated configuration views. Assert that both `doctor config` and Interactive Configuration skip general dependency probes and leave the Codex startup trace empty. Change a selected file after startup and confirm Interactive still reports the original snapshot. Preserve path masking and exit behavior. Keep `--json` and `--help` as the only local options for `doctor config`. Reject workflow flags and `doctor --json config`.
+
+### 5.3 Managed test report freshness and reliability
+
+Resolve the intermittent rejection of fresh JUnit reports observed during [Phase 5.2 verification](jobs/2026-12-15-cli-configuration-behavior-refinement.md#52-effective-preferences-and-diagnostics) before Phase 6 relies on the managed suites. Keep CLI and Doctor behavior unchanged. Investigate other failures, including video export timing, separately unless evidence connects them to report freshness.
+
+- [ ] Investigate rapid writes on Linux ARM64. Measure the difference between the [report ticket](../../scripts/testing/reports/report-storage.ts) timestamp and the new file’s `mtimeMs`. Turn the observed discrepancy into a deterministic regression test in the regular suite. Show that the original reader rejects the fresh report and the corrected reader accepts it. Cover the current one-millisecond cutoff and both sides of it. Distinguish simulated Windows timestamp inputs from native filesystem results.
+- [ ] Implement and justify a deterministic freshness check. Compare timestamp tolerance, a reference timestamp on the same filesystem and evidence of creation during the current invocation. Test the chosen boundary and both sides of it. Keep the [existing stale-report test](../../test/test-runner/report-storage.app.test.ts). After ticket creation, deliberately backdate a report to just beyond the original one-millisecond allowance and verify rejection. If proposing a wider window, place this case inside it.
+- [ ] Develop and verify the fix on Linux ARM64 first. Meet all four Phase 5.3 targets below on one revision. Only then confirm that revision on macOS with one focused run covering [report storage](../../test/test-runner/report-storage.app.test.ts), [managed scheduling](../../test/test-runner/runner.app.test.ts) and [shutdown cleanup](../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts). Leave full macOS suites to Phase 6.
+  - Pass 10 consecutive rapid cycles. In each cycle, call `prepareReport` on an absent owned path, immediately write a new report and validate it against that cycle’s ticket.
+  - Pass three consecutive focused runs, each covering managed scheduling and shutdown cleanup.
+  - Run the full `bun run test:unit` suite once and confirm it passes.
+  - Run the full `bun run test:integration:app` suite once and confirm it passes.
+
+Document any interval in which timestamps alone cannot distinguish a fresh write from a backdated report. Use independent evidence to distinguish them. If that is infeasible, revisit the design before widening the window. Preserve rejection of pre-existing, missing, empty, oversized, linked, non-regular, replaced and unstable reports. Retain ownership, JUnit structure and selected test validation.
+
+Keep the deterministic regression and boundary cases in routine tests. The repetition counts apply only to Phase 5.3 verification. Longer stress runs are optional diagnostics. Record failures and their causes where known. Isolated reruns cannot substitute for full passes. Do not mask failures with retries, sleeps, weaker assertions or longer unrelated timeouts. Review both the Phase 5.3 changes and the cumulative Phase 5 range before marking these outcomes complete.
 
 ## Phase 6. Documentation, migration and final verification
 

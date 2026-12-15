@@ -175,3 +175,7 @@ The full Linux ARM64 rerun passed 2,926 of 2,928 cases. Both remaining shutdown 
 Review of `37b8fc80..03c8d46a` and `05fa6e4e..03c8d46a` found that a child process could bypass the synthetic startup trace by dropping the executable override. The [launch guard](../../../test/codex-benchmark/fixtures/benchmark-spawn-guard.mjs) now checks the executable and isolated environment at the point of launch. A negative test verifies that it records and rejects an unexpected executable.
 
 The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 5.2 (`37b8fc80..b74aa5b8`) or cumulative Phase 5 (`05fa6e4e..b74aa5b8`). The subsequent documentation commit records these results and marks the three Phase 5.2 outcomes complete.
+
+### 5.3 Managed test report freshness and reliability
+
+The [Phase 5.2 diagnostics](#52-effective-preferences-and-diagnostics) reproduced intermittent rejection of fresh JUnit reports on both the pre-Phase 5 baseline and the implementation revision. [Phase 5.3](../plan-2026-12-15-cli-configuration-behavior-refinement.md#53-managed-test-report-freshness-and-reliability) adds Linux ARM64 investigation and verification followed by one focused macOS check before Phase 6. The earlier cumulative review covers Phases 5.1 and 5.2. Phase 5.3 implementation, verification and review remain pending.
