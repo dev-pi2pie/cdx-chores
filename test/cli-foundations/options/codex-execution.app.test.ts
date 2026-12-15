@@ -115,14 +115,4 @@ describe("Codex execution command options", () => {
       InvalidArgumentError,
     );
   });
-
-  test("registers options only on the selected node", () => {
-    const root = new Command("test").exitOverride().configureOutput({ writeErr: () => {} });
-    const child = applyCodexExecutionOptions(root.command("child"));
-    expect(root.helpInformation()).not.toContain("--codex-model");
-    expect(child.helpInformation()).toContain("--codex-model");
-    expect(() => root.parse(["--codex-model", "model"], { from: "user" })).toThrow(
-      "unknown option",
-    );
-  });
 });

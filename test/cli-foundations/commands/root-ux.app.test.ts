@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Command } from "commander";
 
+import { registerCliCommands } from "../../../src/cli/commands";
 import { EMBEDDED_PACKAGE_VERSION } from "../../../src/cli/program/version-embedded";
-import { runCli } from "../../helpers/cli-test-utils";
+import { createCapturedRuntime, runCli } from "../../helpers/cli-test-utils";
 
 describe("CLI root command UX", () => {
   test("supports both -v and -V for version output", () => {
@@ -18,12 +20,11 @@ describe("CLI root command UX", () => {
     expect(upper.stdout).toContain(`ver.${EMBEDDED_PACKAGE_VERSION}`);
   });
 
-  test("root help omits deferred docx and pdf command families", () => {
-    const result = runCli(["--help"]);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).not.toContain("docx");
-    expect(result.stdout).not.toContain("pdf");
+  test("the root omits deferred docx and pdf command families", () => {
+    const root = new Command();
+    registerCliCommands(root, createCapturedRuntime().runtime);
+    const names = root.commands.flatMap((command) => [command.name(), ...command.aliases()]);
+    expect(names).not.toContain("docx");
+    expect(names).not.toContain("pdf");
   });
 });

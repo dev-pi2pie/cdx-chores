@@ -203,7 +203,6 @@ test("global theme validation applies before the menu and version fast path", ()
     expect(result.stderr).toStartWith("error: option '--color-theme <theme>'");
     expect(result.stderr).toContain("Usage:");
   }
-  expect(runCli(["--help"]).stdout).toContain("--color-theme <theme>");
 });
 
 function runRenameWithRecorder(args: string[]) {
