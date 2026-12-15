@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { link, mkdir, readFile, rename, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  readFile,
+  rename,
+  stat,
+  symlink,
+  truncate,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 
 import { prepareReport, readReport } from "../../scripts/testing/reports/report-storage";
@@ -21,6 +31,39 @@ describe("owned JUnit report storage", () => {
         assertions: 1,
         files: selected,
       });
+    });
+  });
+
+  test("accepts a fresh write when the filesystem clock trails the ticket by 1–2 ms", async () => {
+    await withTempFixtureDir("report-storage", async (root) => {
+      const run = await allocateRun(root, ["unit"], false);
+      const ticket = await prepareReport(run, "unit");
+      await writeFile(ticket.path, xml, { flag: "wx" });
+      // Reproduce the observed clock difference without changing the file's timestamps.
+      const { mtimeMs } = await stat(ticket.path);
+      const skewed = { ...ticket, earliestMtimeMs: Math.floor(mtimeMs) + 2 };
+      expect(await readReport(run, skewed, selected)).toMatchObject({ tests: 1 });
+    });
+  });
+
+  test("rejects a report backdated just beyond the one-millisecond allowance", async () => {
+    await withTempFixtureDir("report-storage", async (root) => {
+      const run = await allocateRun(root, ["unit"], false);
+      const ticket = await prepareReport(run, "unit");
+      await writeFile(ticket.path, xml, { flag: "wx" });
+      const seconds = (ticket.earliestMtimeMs - 1.25) / 1000;
+      await utimes(ticket.path, seconds, seconds);
+      await expect(readReport(run, ticket, selected)).rejects.toThrow("stale");
+    });
+  });
+
+  test("rejects a sparse report one byte over the 64 MiB limit before reading it", async () => {
+    await withTempFixtureDir("report-storage", async (root) => {
+      const run = await allocateRun(root, ["unit"], false);
+      const ticket = await prepareReport(run, "unit");
+      await writeFile(ticket.path, xml, { flag: "wx" });
+      await truncate(ticket.path, 64 * 1024 * 1024 + 1);
+      await expect(readReport(run, ticket, selected)).rejects.toThrow("bounded");
     });
   });
 
