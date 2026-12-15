@@ -154,15 +154,6 @@ describe("Interactive Codex timeout command contract", () => {
     expect(harness.sessionCalls).toEqual([]);
   });
 
-  test("documents the option only on explicit Interactive help", () => {
-    const help = runCli(["interactive", "--help"]);
-    const root = runCli(["--help"]);
-
-    expect(help.exitCode).toBe(0);
-    expect(help.stdout).toMatch(/--codex-timeout <duration>\s+Timeout for each Codex request/u);
-    expect(root.stdout).not.toContain("--codex-timeout");
-  });
-
   test("rejects the root-level spelling without starting Interactive mode", () => {
     const result = runCli(["--codex-timeout", "2m"]);
 

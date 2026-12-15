@@ -33,10 +33,7 @@ export function registerCliCommands(
   const runInteractiveModeImpl = impls.runInteractiveModeImpl ?? runInteractiveMode;
   applyCodexExecutionOptions(program.command("interactive").description("Start interactive mode"))
     .addOption(
-      createCodexTimeoutDurationOption(
-        "--codex-timeout",
-        "Timeout for each Codex request attempt in this Interactive session",
-      ),
+      createCodexTimeoutDurationOption("--codex-timeout", "Timeout per Codex request attempt"),
     )
     .action(async (options: CodexExecutionCommandOptions & { codexTimeout?: number }) => {
       await runInteractiveModeImpl(runtime, undefined, {

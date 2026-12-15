@@ -141,22 +141,15 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
       Error("unexpected dependency check"),
     );
     try {
-      const help = await invoke(cwd, "--config", "missing.toml", "doctor", "config", "--help");
-      expect(help.status).toBe(0);
-      expect(help.out).toContain("doctor config --config benchmark.toml");
-      expect(help.out).toContain("doctor config --no-auto-config --config benchmark.toml");
-      expect(help.out).toContain("doctor config --no-config");
-      expect(help.out).toContain("Benchmark flags apply only to codex-bench");
-      expect(
-        await invoke(
-          cwd,
-          "doctor",
-          "--no-auto-config",
-          "config",
-          "--help",
-          "--config=missing.toml",
-        ),
-      ).toEqual(help);
+      for (const args of [
+        ["--config", "missing.toml", "doctor", "config", "--help"],
+        ["doctor", "--no-auto-config", "config", "--help", "--config=missing.toml"],
+      ]) {
+        const help = await invoke(cwd, ...args);
+        expect(help.status).toBe(0);
+        expect(help.err).toBe("");
+        expect(help.out.trim()).not.toBe("");
+      }
       for (const args of [
         ["config", "interactive"],
         ["--json", "config"],

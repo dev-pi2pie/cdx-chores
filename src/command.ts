@@ -58,18 +58,14 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .description("CLI chores toolkit for file/media/document workflow helpers")
     .addHelpText(
       "after",
-      "\nUse each configuration or display option once, before or after a command or subcommand.\n" +
-        "Keep each option with its value. --absolute and --abs are the same option.\n" +
-        "Run 'cdx-chores doctor config' to inspect file selection and effective settings.",
+      "\nUse each configuration or display option once, before or after command names.\n" +
+        "Inspect settings with 'cdx-chores doctor config'.",
     )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
     .option("--no-color", "Disable ANSI colors", false)
-    .option(
-      "--config <path>",
-      "Add a TOML, JSONC or JSON file. Use --no-auto-config to load it alone",
-    )
-    .option("--no-auto-config", "Skip automatic User and Project configuration files")
+    .option("--config <path>", "Add a TOML, JSONC or JSON file")
+    .option("--no-auto-config", "Skip automatic User and Project discovery")
     .option("--no-config", "Disable all configuration files")
     .addOption(
       new Option("--color-theme <theme>", "Select the terminal color palette")
