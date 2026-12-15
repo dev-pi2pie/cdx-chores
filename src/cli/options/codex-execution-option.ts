@@ -71,7 +71,7 @@ export function applyCodexExecutionOptions(command: Command, benchmark = false):
         "--codex-speed <speed>",
         benchmark
           ? "standard, fast, ultrafast (repeatable, default: inherit)"
-          : "standard, fast, ultrafast (inherited)",
+          : "standard, fast, ultrafast (default: inherit)",
         "speed",
         benchmark,
       ),
