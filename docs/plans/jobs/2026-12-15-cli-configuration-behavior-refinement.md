@@ -178,4 +178,28 @@ The implementation, independent, coverage, maintainability and security reviews 
 
 ### 5.3 Managed test report freshness and reliability
 
-The [Phase 5.2 diagnostics](#52-effective-preferences-and-diagnostics) reproduced intermittent rejection of fresh JUnit reports on both the pre-Phase 5 baseline and the implementation revision. [Phase 5.3](../plan-2026-12-15-cli-configuration-behavior-refinement.md#53-managed-test-report-freshness-and-reliability) adds Linux ARM64 investigation and verification followed by one focused macOS check before Phase 6. The earlier cumulative review covers Phases 5.1 and 5.2. Phase 5.3 implementation, verification and review remain pending.
+The [Phase 5.2 diagnostics](#52-effective-preferences-and-diagnostics) reproduced intermittent rejection of fresh JUnit reports on both the pre-Phase 5 baseline and the implementation revision. The earlier cumulative review covers Phases 5.1 and 5.2.
+
+At `44f39441`, one Linux ARM64 diagnostic sample rejected 3 of 210 immediate writes. Their modification times trailed the wall-clock tickets by 1.413–1.418 ms. In a separate 210-write comparison, all 11 rejected fresh files were created at or after a same-filesystem reference and had matching modification and status change times. None of the 210 deliberately backdated controls qualified.
+
+The [runner’s in-process producers](../../../scripts/testing/orchestration/runner.ts) now create reports exclusively through their tickets. The [reader](../../../scripts/testing/reports/report-storage.ts) compares the file with the writer’s descriptor snapshot, including device, inode, link count, size and nanosecond timestamps. It rechecks the open file and the directory entry after reading.
+
+External Bun reports retain the original one-millisecond cutoff. Without writer evidence, a fresh report that appears older than this cutoff can still be rejected. Widening the allowance to cover the observed lag would admit the control backdated by 1.25 ms. The full suites showed no external report rejection. The [Phase 6 managed runs](../plan-2026-12-15-cli-configuration-behavior-refinement.md#phase-6-documentation-migration-and-final-verification) will check this path again.
+
+#### Verification
+
+On Linux ARM64, `3f1c1d75` and `9fef29be` each passed 10 rapid cycles and three consecutive 72-case focused runs. Their full unit and application suites passed 2,865 and 2,931 cases at `3f1c1d75`, then 2,866 and 2,933 at `9fef29be`.
+
+An earlier focused sequence at each of `3f1c1d75` and `9fef29be` stopped with 71 of 72 cases passing. The [direct stalled-peer fixture](../../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts) received a process-state parsing error while checking shutdown. This path does not read JUnit reports. The cause remains open. The assertion and timeouts are unchanged.
+
+At `0928ba56`, the same fresh file with simulated clock lag failed against the original reader, passed with the writer snapshot and failed again without it. Three simulated Windows timestamp checks passed using 100 ns increments. Windows filesystem behavior was not tested natively.
+
+On Linux ARM64, `0928ba56` passed 10 consecutive immediate writes, each with a new ticket and an absent owned path. Three consecutive focused `bun test` runs each passed all 72 [scheduling](../../../test/test-runner/runner.app.test.ts) and shutdown cases. `bun run test:unit` passed 2,865 cases and `bun run test:integration:app` passed 2,933, with zero failures, errors or skips. `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and `git diff --check` passed on the tracked sources.
+
+After Linux verification, one focused `bun test` run on macOS at `0928ba56` passed all 82 report storage, scheduling and shutdown cases. No prompts went to a live provider.
+
+#### Review
+
+Coverage review added [oversized report checks](../../../test/test-runner/report-storage.app.test.ts) and [snapshot comparisons](../../../test/test-runner/report-storage.unit.test.ts) for replacement and mutation. Review through `3f1c1d75` identified that a staged file could share the reference marker’s clock tick. Review through `9fef29be` found a second staging window between marker creation and the final path check. The final fix removes the marker and requires exclusive writer evidence for older reports. The malformed report case now checks the specific XML validation error.
+
+Implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 5.3 (`44f39441..0928ba56`) or cumulative Phase 5 (`05fa6e4e..0928ba56`). The subsequent documentation commit records the results and marks the three Phase 5.3 outcomes complete.

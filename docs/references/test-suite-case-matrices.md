@@ -1,7 +1,7 @@
 ---
 title: "Test Suite Contract Ownership Catalog"
 created-date: 2026-08-23
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -101,6 +101,8 @@ Frame command/action and progress coverage stays under `test/video/frames/`; CLI
 The streaming cancellation fixture retains production-default grace coverage with cooperative and resistant children. Its separate input-cancellation case uses a shorter fixture-only grace and proves cancellation during an outstanding write, input abortion, and producer settlement. A local real-spawn observer distinguishes signal attempts, child-handler acknowledgements, and actual close; successful disposal and observation-pipe drainage precede the application receipt. Ownership unit tests retain unconfirmed-closure and unsettled-consumer/input failures.
 
 ### Managed Runner Output
+
+[Report storage unit tests](../../test/test-runner/report-storage.unit.test.ts) cover the external freshness cutoff, exclusive writer snapshots and file identity during reads. [Report storage application tests](../../test/test-runner/report-storage.app.test.ts) exercise the reader with real files, including immediate writes, deliberately changed timestamps, oversized reports and replaced or linked paths.
 
 `test/test-runner/runner-entry-output.app.test.ts` owns real entrypoint shutdown with blocked stderr in retained-results mode, using production output deadlines, plus real SIGINT cancellation. The blocked-output case keeps reading paused until child exit, requires an ordinary failed exit with confirmed settlement, verifies persisted failure evidence and scratch removal, and retains its fixture when settlement cannot be confirmed.
 
