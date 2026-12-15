@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 
@@ -15,24 +14,9 @@ export interface ReportTicket {
   readonly path: string;
   readonly relativePath: string;
   readonly earliestMtimeMs: number;
-  readonly reference: Pick<BigIntStats, "dev" | "mtimeNs">;
   /** In-process producers can prove exclusive creation even on a shared clock tick. */
   readonly write: (xml: string) => Promise<void>;
   readonly written?: ReportSnapshot;
-}
-
-// Sample the filesystem clock before the final absence check. The run owns this
-// empty marker and removes it with the suite's scratch directory.
-async function sampleClock(context: RunContext, suite: Suite): Promise<ReportTicket["reference"]> {
-  const path = runPath(context, `scratch/${suite}/report-clock-${randomUUID()}`);
-  assertRunParent(context, path);
-  const marker = await open(path, "wx", 0o600);
-  try {
-    const { dev, mtimeNs } = await marker.stat({ bigint: true });
-    return Object.freeze({ dev, mtimeNs });
-  } finally {
-    await marker.close();
-  }
 }
 
 /** A report must be absent immediately before its test process is launched. */
@@ -40,7 +24,6 @@ export async function prepareReport(context: RunContext, suite: Suite): Promise<
   if (!context.suites.includes(suite)) throw new Error("Report suite does not belong to this run.");
   const relativePath = "results/" + suite + ".junit.xml";
   const path = runPath(context, relativePath);
-  const reference = await sampleClock(context, suite);
   assertRunParent(context, path);
   try {
     await lstat(path);
@@ -53,7 +36,6 @@ export async function prepareReport(context: RunContext, suite: Suite): Promise<
     path,
     relativePath,
     earliestMtimeMs: Date.now(),
-    reference,
     get written() {
       return written;
     },
@@ -71,23 +53,13 @@ export async function prepareReport(context: RunContext, suite: Suite): Promise<
 }
 
 export function isReportFresh(
-  {
-    earliestMtimeMs,
-    reference,
-    written,
-  }: Pick<ReportTicket, "earliestMtimeMs" | "reference" | "written">,
-  file: ReportSnapshot & Pick<BigIntStats, "birthtimeNs">,
+  { earliestMtimeMs, written }: Pick<ReportTicket, "earliestMtimeMs" | "written">,
+  file: ReportSnapshot,
 ): boolean {
+  // Only an exclusive write through this ticket proves creation independently
+  // of the wall clock. External reports still need to meet the original cutoff.
   if (written) return isUnchangedReport(written, file);
-  if (file.mtimeNs >= BigInt(earliestMtimeMs - 1) * 1_000_000n) return true;
-  // Without a producer snapshot, a file moved into place in the same clock
-  // tick as the marker cannot be distinguished from a new report.
-  return (
-    file.dev === reference.dev &&
-    file.birthtimeNs > reference.mtimeNs &&
-    file.birthtimeNs <= file.mtimeNs &&
-    file.ctimeNs === file.mtimeNs
-  );
+  return file.mtimeNs >= BigInt(earliestMtimeMs - 1) * 1_000_000n;
 }
 
 type ReportSnapshot = Pick<BigIntStats, "dev" | "ino" | "nlink" | "size" | "mtimeNs" | "ctimeNs">;

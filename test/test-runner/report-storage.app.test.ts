@@ -46,22 +46,18 @@ describe("owned JUnit report storage", () => {
     });
   });
 
-  test("accepts an external write created strictly after the filesystem reference", async () => {
+  test("accepts an external report within the one-millisecond allowance", async () => {
     await withTempFixtureDir("report-storage", async (root) => {
       const run = await allocateRun(root, ["unit"], false);
       const ticket = await prepareReport(run, "unit");
       await writeFile(ticket.path, xml, { flag: "wx" });
       const file = await stat(ticket.path, { bigint: true });
-      const skewed = {
-        ...ticket,
-        earliestMtimeMs: Number(file.mtimeMs) + 2,
-        reference: { dev: file.dev, mtimeNs: file.birthtimeNs - 1n },
-      };
-      expect(await readReport(run, skewed, selected)).toMatchObject({ tests: 1 });
+      const within = { ...ticket, earliestMtimeMs: Number(file.mtimeMs) + 1 };
+      expect(await readReport(run, within, selected)).toMatchObject({ tests: 1 });
     });
   });
 
-  test("rejects a report moved into place on the same clock tick as the marker", async () => {
+  test("rejects an older report staged before the ticket and moved into place", async () => {
     await withTempFixtureDir("report-storage", async (root) => {
       const run = await allocateRun(root, ["unit"], false);
       const previous = join(run.root, "previous.xml");
@@ -69,12 +65,8 @@ describe("owned JUnit report storage", () => {
       const ticket = await prepareReport(run, "unit");
       await rename(previous, ticket.path);
       const file = await stat(ticket.path, { bigint: true });
-      const sameTick = {
-        ...ticket,
-        earliestMtimeMs: Number(file.mtimeMs) + 2,
-        reference: { dev: file.dev, mtimeNs: file.birthtimeNs },
-      };
-      await expect(readReport(run, sameTick, selected)).rejects.toThrow("stale");
+      const later = { ...ticket, earliestMtimeMs: Number(file.mtimeMs) + 2 };
+      await expect(readReport(run, later, selected)).rejects.toThrow("stale");
     });
   });
 
