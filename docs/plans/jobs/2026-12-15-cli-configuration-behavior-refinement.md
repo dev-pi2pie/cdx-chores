@@ -71,3 +71,21 @@ On both platforms, `bun run build` passed and 14 checks of the built CLI on Node
 Independent review of `c39ba93f..dc9c4b80` and `a58c11ef..dc9c4b80` found that the suggested Doctor command omitted the selectors needed to reproduce a conflict. The [recovery hint](../../../src/cli/program/configuration.ts) now tells users to reuse the same file and, for isolated loading, `--no-auto-config`. It keeps the path masked.
 
 The implementation and independent reviews found no remaining actionable issues in Phase 2.2 (`c39ba93f..1902f1fd`) or cumulative Phase 2 (`a58c11ef..1902f1fd`). Coverage, maintainability and security reviews agreed. The subsequent documentation update records the results and checks off the three shared-file outcomes. Preset comparison composition remains in Phase 3 and final Doctor role labels remain in Phase 5.
+
+## Phase 3. Preference resolution and Preset composition
+
+### 3.1 General preference resolution
+
+The existing [resolver](../../../src/cli/configuration/resolution.ts) already applied scalar precedence and validated each distinct file independently. [Regression tests](../../../test/cli-foundations/configuration/resolution.unit.test.ts) now cover three layers, explicit `false`, omissions and independent errors that survive overrides. [Helper](../../../test/cli-foundations/configuration/helper-execution.app.test.ts) and [benchmark](../../../test/codex-benchmark/benchmark-configuration.app.test.ts) fixtures verify provider and retention choices during combined and isolated execution. No runtime changes were needed.
+
+#### Verification
+
+At `3f267ccc`, `bun run test:unit` passed 2,848 cases on both platforms and `bun run test:integration:app` passed 2,899 cases on macOS. On Linux ARM64, 12 runner scheduling, presentation and shutdown cleanup cases failed. A full Linux ARM64 rerun at `56b4960a` passed all 2,848 unit and 2,899 application cases without changes to the runner.
+
+At `56b4960a`, focused `bun test` runs passed 22 unit and 31 application cases on both platforms. `bun run build` and five Node.js 26.15.0 checks per platform verified Doctor and synthetic benchmark behavior with automatic discovery enabled and disabled, plus rejection of an overridden invalid run count. No prompts went to a live provider.
+
+`bun run lint`, `bun run format:check`, the scoped type check and `git diff --check` passed on macOS. The unrestricted `bunx tsc --noEmit` passed on Linux ARM64 and reproduced only the five baseline errors on macOS.
+
+#### Review
+
+Independent review of `9691b355..3f267ccc` found that the new benchmark cases could time out before the synthetic process completed cleanup. The per-case timeout now covers the execution deadline, grace period and cleanup allowance. The implementation, independent, coverage and maintainability reviews of `9691b355..56b4960a` found no remaining actionable issues. The subsequent documentation commit records the results and marks both outcomes complete.

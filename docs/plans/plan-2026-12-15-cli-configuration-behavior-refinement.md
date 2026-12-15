@@ -73,8 +73,8 @@ Generalize the [loader](../../src/cli/configuration/loader.ts) beyond the curren
 
 Use the selected roles in [validation](../../src/cli/configuration/validation.ts), [resolution](../../src/cli/configuration/resolution.ts) and [startup integration](../../src/cli/program/configuration.ts).
 
-- [ ] Validate every distinct loaded file independently. Overridden errors retain their scope. Apply defaults only after resolving omissions, explicit `false` and individual CLI overrides.
-- [ ] Verify scalar priority across CLI, named file, Project and User. Preserve same-file Interactive overrides, direct helper behavior and independent benchmark settings. Use isolated synthetic execution to verify provider and session-retention inheritance with and without automatic discovery.
+- [x] Validate every distinct loaded file independently. Overridden errors retain their scope. Apply defaults only after resolving omissions, explicit `false` and individual CLI overrides.
+- [x] Verify scalar priority across CLI, named file, Project and User. Preserve same-file Interactive overrides, direct helper behavior and independent benchmark settings. Use isolated synthetic execution to verify provider and session-retention inheritance with and without automatic discovery.
 
 ### 3.2 Benchmark composition and execution
 
