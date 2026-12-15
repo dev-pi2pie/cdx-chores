@@ -24,6 +24,34 @@ async function invoke(cwd: string, ...args: string[]) {
   }
 }
 
+test("selector errors and version requests never load configuration", () =>
+  withTempFixtureDir("config-selectors", async (cwd) => {
+    const read = spyOn(loader, "loadConfiguration");
+    try {
+      for (const args of [
+        ["--config"],
+        ["--config=", "doctor"],
+        ["--config=a.toml", "--no-config", "doctor"],
+        ["--no-config", "--no-auto-config", "--config", "a.toml", "doctor"],
+        ["--config=a.toml", "doctor", "--config", "a.toml"],
+        ["--no-config", "doctor", "--no-config"],
+        ["--no-auto-config", "doctor", "--no-auto-config"],
+      ]) {
+        expect(await invoke(cwd, ...args)).toMatchObject({
+          status: 2,
+          out: "",
+          err: expect.stringContaining("config"),
+        });
+      }
+      for (const flag of ["--version", "-v", "-V"]) {
+        expect((await invoke(cwd, "--config=missing.toml", flag)).status).toBe(0);
+      }
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  }));
+
 test("configuration help and invalid usage skip discovery, inspection skips dependency checks", () =>
   withTempFixtureDir("doctor-config", async (cwd) => {
     const read = spyOn(loader, "loadConfiguration");

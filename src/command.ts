@@ -64,7 +64,8 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)
     .option("--no-color", "Disable ANSI colors", false)
     .option("--config <path>", "Load only this TOML, JSONC or JSON configuration file")
-    .option("--no-config", "Skip automatic configuration files")
+    .option("--no-auto-config", "Skip automatic User and Project configuration files")
+    .option("--no-config", "Disable all configuration files")
     .addOption(
       new Option("--color-theme <theme>", "Select the terminal color palette")
         .choices(CLI_COLOR_THEMES)
@@ -96,7 +97,10 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
       prepareConfiguration(
         cliRuntime,
         command,
-        normalized.files,
+        // Until discovery supports combined selections, keep loading the named file alone.
+        normalized.files.mode === "combined"
+          ? { mode: "explicit", path: normalized.files.path }
+          : normalized.files,
         normalized.colorTheme,
         runtime.terminalTheme,
       ),

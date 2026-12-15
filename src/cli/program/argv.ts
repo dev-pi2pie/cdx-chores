@@ -5,11 +5,13 @@ import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
 import type { CliRuntime } from "../types";
 
+type FileSelection = FileMode | { mode: "combined"; path: string };
+
 interface NormalizedCliArgv {
   argv: string[];
   colorEnabled: boolean;
   colorTheme?: CliColorTheme;
-  files: FileMode;
+  files: FileSelection;
   themeError?: string;
   displayPathStyle: CliRuntime["displayPathStyle"];
 }
@@ -24,12 +26,25 @@ function isConfigPath(arg: string) {
   return arg === "--config" || arg.startsWith("--config=");
 }
 
+function resolveFiles(seen: ReadonlySet<string>, path?: string): FileSelection {
+  const disabled = seen.has("--no-config");
+  const skip = seen.has("--no-auto-config");
+  if (path === undefined) return { mode: disabled || skip ? "disabled" : "automatic" };
+  if (disabled) usage("--config and --no-config cannot be used together.");
+  return { mode: skip ? "explicit" : "combined", path };
+}
+
 export function normalizeCliArgv(argv: string[], program: Command): NormalizedCliArgv {
   const normalized = argv.slice(0, 2);
+  const seen = new Set<string>();
+  function record(flag: string) {
+    if (seen.has(flag)) usage(`${flag} may only be specified once.`);
+    seen.add(flag);
+  }
   let displayPathStyle: CliRuntime["displayPathStyle"] = "relative";
   let noColorFlag = false;
   let colorTheme: CliColorTheme | undefined;
-  let files: FileMode = { mode: "automatic" };
+  let configPath: string | undefined;
   let themeError: string | undefined;
   let command = program;
   // Commander consumes ancestor options before dispatching to the leaf.
@@ -63,18 +78,15 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
         break;
       }
     }
-    if (isConfigPath(arg) || arg === "--no-config") {
-      // Commander maps both flags to the same attribute, so check occurrences here.
-      if (arg === "--no-config") {
-        if (files.mode === "explicit") usage("--config and --no-config cannot be used together.");
-        files = { mode: "disabled" };
-        continue;
-      }
-      if (files.mode === "disabled") usage("--config and --no-config cannot be used together.");
-      if (files.mode === "explicit") usage("--config may only be specified once.");
-      const path = arg === "--config" ? args[++index] : arg.slice("--config=".length);
-      if (!path || (arg === "--config" && path.startsWith("-"))) usage("--config requires a path.");
-      files = { mode: "explicit", path };
+    if (arg === "--no-config" || arg === "--no-auto-config") {
+      record(arg);
+      continue;
+    }
+    if (isConfigPath(arg)) {
+      record("--config");
+      configPath = arg === "--config" ? args[++index] : arg.slice("--config=".length);
+      if (!configPath || (arg === "--config" && configPath.startsWith("-")))
+        usage("--config requires a path.");
       continue;
     }
     if (arg === "--color-theme" || arg.startsWith("--color-theme=")) {
@@ -115,6 +127,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
         option.long &&
         (isConfigPath(value) ||
           value === "--no-config" ||
+          value === "--no-auto-config" ||
           value === "--color-theme" ||
           value.startsWith("--color-theme="))
       ) {
@@ -142,7 +155,7 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     argv: normalized,
     colorEnabled: resolveCliColorEnabled({ noColorFlag }),
     colorTheme,
-    files,
+    files: resolveFiles(seen, configPath),
     themeError,
     displayPathStyle,
   };
