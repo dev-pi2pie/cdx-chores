@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
 import { startCliBenchmark, traceMethod, withRunnerFixture } from "./fixtures/runner";
@@ -45,6 +45,47 @@ test("the selector can surround benchmark options while --runs stays local", asy
     }
   });
 }, 25_000);
+
+test.each(["combined", "isolated"])(
+  "benchmark provider and retention follow %s loading",
+  async (mode) => {
+    const isolated = mode === "isolated";
+    await withRunnerFixture({}, async ({ options, trace }) => {
+      const user = join(options.cwd, ".config");
+      await mkdir(user);
+      await writeFile(
+        join(user, "cdx-chores.toml"),
+        '[codex-bench]\ncodex-provider="personal"\nsession-retention="archive"',
+      );
+      await writeFile(
+        join(options.cwd, "cdx-chores.json"),
+        '{"codex-bench":{"session-retention":"delete"}}',
+      );
+      await writeFile(
+        join(options.cwd, "preset.toml"),
+        '[cli]\ncodex-provider="helper"\nsession-retention="archive"\n[codex-bench]\nruns=1',
+      );
+      const result = await startCliBenchmark({ ...options, runs: undefined }, [
+        ...(isolated ? ["--no-auto-config"] : []),
+        "--config=preset.toml",
+        "--json",
+      ]).completion;
+      expect(result.ok, result.stderr).toBe(true);
+      expect(JSON.parse(result.stdout).run).toMatchObject({
+        requested: { provider: isolated ? null : "personal" },
+        sessionRetention: isolated ? "keep" : "delete",
+        warmupTrials: 1,
+        completedMeasuredTrials: 1,
+      });
+      const events = await trace();
+      expect(
+        traceMethod(events, "thread/start").map((event) => event.params?.modelProvider),
+      ).toEqual(isolated ? [undefined, undefined] : ["personal", "personal"]);
+      expect(traceMethod(events, "thread/delete")).toHaveLength(isolated ? 0 : 2);
+      expect(traceMethod(events, "thread/archive")).toHaveLength(0);
+    });
+  },
+);
 
 test.each([
   { name: "inherited axes", settings: {}, pairs: 1, runs: 3 },

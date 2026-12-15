@@ -17,8 +17,17 @@ function file(source: LoadedFile["source"], text: string, format: Format = "toml
   };
 }
 function load(...files: LoadedFile[]): ConfigurationLoad {
-  const mode = files.some((f) => f.source === "explicit") ? "explicit" : "automatic";
-  return { discovery: { mode, platform: "linux", roots: [], sources: [] }, files };
+  const named = files.some((f) => f.source === "explicit");
+  const mode = !named ? "automatic" : files.length === 1 ? "explicit" : "combined";
+  const sources: ConfigurationLoad["discovery"]["sources"] = files.map(({ source, alias }) => ({
+    source,
+    role: source === "explicit" ? "preset" : source,
+    state: "selected",
+    selected: { alias },
+    candidates: [],
+    shadowed: [],
+  }));
+  return { discovery: { mode, platform: "linux", roots: [], sources }, files };
 }
 
 test("defaults apply after precedence, including explicit false and equal normalized values", () => {
@@ -82,6 +91,58 @@ test("named files supply only the settings not overridden by the command line", 
   });
   expect(structuredClone(snapshot)).toEqual(snapshot);
   expect(JSON.stringify(snapshot)).not.toContain("1M");
+});
+
+test("resolve each key across three files before applying fallback values", () => {
+  const input = load(
+    file(
+      "explicit",
+      '[cli]\ncodex-model="named"\n[interactive]\ncodex-speed="fast"\n[codex-bench]\ncompact=false',
+    ),
+    file(
+      "user",
+      '[interactive]\ncodex-provider="personal"\n[codex-bench]\nsession-retention="archive"\nruns=2',
+    ),
+    file("project", '[interactive]\ncodex-model="project"\n[codex-bench]\nruns=4\ncompact=true'),
+  );
+  const snapshot = resolveConfiguration(input, { "codex-bench": { runs: 1 } });
+  expect(snapshot.status).toBe("healthy");
+  expect(snapshot.sections.interactive.effective).toMatchObject({
+    "codex-model": { source: "explicit", sourceSection: "cli", value: "named" },
+    "codex-speed": { source: "explicit", sourceSection: "interactive", value: "fast" },
+    "codex-provider": { source: "user", value: "personal" },
+  });
+  expect(snapshot.sections["codex-bench"].effective).toMatchObject({
+    "codex-model": { source: "inherited", value: null },
+    "codex-provider": { source: "inherited", value: null },
+    "session-retention": { source: "user", value: "archive" },
+    "show-token-usage": { source: "default", value: false },
+    compact: { source: "explicit", value: false },
+    runs: { source: "cli", value: 1 },
+  });
+  expect(resolveConfiguration(input).sections["codex-bench"].effective?.runs).toMatchObject({
+    source: "project",
+    value: 4,
+  });
+});
+
+test("higher-priority preferences cannot hide independent helper and benchmark errors", () => {
+  const snapshot = resolveConfiguration(
+    load(
+      file("user", '[cli]\ncodex-speed="inherit"'),
+      file("project", "[codex-bench]\nruns=-1"),
+      file("explicit", '[cli]\ncodex-speed="fast"\n[codex-bench]\nruns=2'),
+    ),
+    { "codex-bench": { runs: 1 } },
+  );
+  expect(snapshot.issues).toMatchObject([
+    { source: "user", code: "invalid", scope: "helper", keys: ["codex-speed"] },
+    { source: "project", code: "invalid", scope: "command", keys: ["runs"] },
+  ]);
+  expect(snapshot.sections.interactive.status).toBe("blocked");
+  expect(blockingIssue(snapshot, "cli")?.source).toBe("user");
+  expect(blockingIssue(snapshot, "codex-bench")?.source).toBe("project");
+  expect(blockingIssue(snapshot)).toBeUndefined();
 });
 
 test("a fatal parse keeps both definition sites and still reports the other file's errors", () => {
