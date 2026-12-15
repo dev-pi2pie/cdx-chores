@@ -17,6 +17,7 @@ import type { CliRuntime } from "../../src/cli/types";
 
 export const REPO_ROOT = resolve(import.meta.dir, "../..");
 export const TMP_ROOT = join(REPO_ROOT, "examples", "playground", ".tmp-tests");
+export const EXPECTED_SHELL_LABEL = process.platform === "win32" ? "POSIX shell: " : "";
 
 export function toRepoRelativePath(absolutePath: string): string {
   return absolutePath.slice(REPO_ROOT.length + 1);

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EXPECTED_SHELL_LABEL } from "../../helpers/cli-test-utils";
 
 import {
   DEFAULT_DATA_STACK_TIMESTAMP,
@@ -65,7 +66,9 @@ describe("interactive data stack dry run write", () => {
       "confirm:Keep stack plan?",
     );
     expect(stripAnsi(result.stderr)).toMatch(
-      /Replay later: cdx-chores data stack replay data-stack-plan-20260225T000000Z-[a-f0-9]{8}\.json/,
+      new RegExp(
+        String.raw`Replay later: ${EXPECTED_SHELL_LABEL}cdx-chores data stack replay data-stack-plan-20260225T000000Z-[a-f0-9]{8}\.json`,
+      ),
     );
     expect(result.stderr).not.toContain("\u001b[");
   });
@@ -92,13 +95,13 @@ describe("interactive data stack dry run write", () => {
     expect(stripAnsi(result.stderr)).toContain("cdx-chores data stack replay ./-plan.json");
   });
 
-  test("omits the copyable replay command when a path contains a tab", () => {
+  test("omits the copyable replay command for a nonprinting path", () => {
     const result = runDataStackInteractiveHarness({
       selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
-      optionalPathQueue: [undefined, "stack\tplan.json"],
+      optionalPathQueue: [undefined, "stack\u200bplan.json"],
       confirmQueue: [false, true, true],
     });
-    expect(result.stackPlanWrites[0]?.path).toEndWith("stack\tplan.json");
+    expect(result.stackPlanWrites[0]?.path).toEndWith("stack\u200bplan.json");
     expect(result.stderr).toContain("Enter the command manually");
     expect(result.stderr).not.toContain("cdx-chores data stack replay");
   });

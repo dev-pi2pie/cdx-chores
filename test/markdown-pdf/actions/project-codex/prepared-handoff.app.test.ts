@@ -23,11 +23,11 @@ describe("Markdown PDF Project Codex prepared handoff", () => {
     await withTempFixtureDir("md-pdf-project-command-display", async (fixtureDir) => {
       const { runtime } = createActionTestRuntime({ cwd: fixtureDir });
       await writeFile(join(fixtureDir, "base.yml"), BASE_PROFILE, "utf8");
-      await writeFile(join(fixtureDir, "notes\tdraft.md"), "# Notes\n", "utf8");
+      await writeFile(join(fixtureDir, "notes\u200bdraft.md"), "# Notes\n", "utf8");
       await writeFile(join(fixtureDir, "cover.png"), minimalPng(1200, 800));
       const prepared = await prepareMdPdfProjectCodex(runtime, {
         baseProfile: "base.yml",
-        input: "notes\tdraft.md",
+        input: "notes\u200bdraft.md",
         coverImage: "cover.png",
         dryRun: true,
         profileCodexRunner: async () => adaptedProfileResponse(),
@@ -40,8 +40,8 @@ describe("Markdown PDF Project Codex prepared handoff", () => {
         reportArtifact,
       }).join("\n");
       expect(review).toContain("Follow-up render: Enter the command manually");
-      expect(review).not.toContain("Follow-up render: cdx-chores");
-      expect(reportArtifact.followUpRenderCommand?.args).toContain("notes\tdraft.md");
+      expect(review).not.toContain("cdx-chores");
+      expect(reportArtifact.followUpRenderCommand?.args).toContain("notes\u200bdraft.md");
     });
   });
 

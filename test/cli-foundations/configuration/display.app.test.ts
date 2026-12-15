@@ -36,14 +36,15 @@ const selected = "--config=prefs.toml";
 
 test("absolute output escapes terminal controls without changing file operations", () =>
   withTempFixtureDir("display-control", async (root) => {
-    const cwd = join(root, "data\x1b[31m");
+    const cwd = join(root, "data\u200bdir");
     await mkdir(cwd);
     await writeFile(join(cwd, "rows.csv"), "name\nsample\n");
     await writeFile(join(cwd, "prefs.toml"), '[cli]\npath-style="absolute"\nno-color=true');
     for (const args of [convert, ["data", "preview", "rows.csv"]]) {
       const result = await invoke(cwd, [selected, ...args]);
       expect(result.status).toBe(0);
-      expect(result.out).toContain("data\\u001b[31m");
+      expect(result.out).toContain("data\\u200bdir");
+      expect(result.out).not.toContain("\u200b");
       expect(result.out).not.toContain("\x1b");
     }
     expect(JSON.parse(await readFile(join(cwd, "rows.json"), "utf8"))).toEqual([
@@ -95,6 +96,9 @@ test("follow-up commands quote absolute paths as literal shell arguments", () =>
   });
   expect(manual).toContain("Enter the command manually");
   expect(manual).not.toContain("cdx-chores");
+  expect(buildSourceShapeFollowUpCommand({ ...options, inputPath: "book\x1b[31m.xlsx" })).toContain(
+    "Enter the command manually",
+  );
   for (const command of [
     buildSourceShapeFollowUpCommand(options),
     buildSourceShapeHeaderSuggestionFollowUpCommand(options),

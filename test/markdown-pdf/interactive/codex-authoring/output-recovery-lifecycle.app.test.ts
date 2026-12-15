@@ -211,7 +211,7 @@ describe("interactive Markdown PDF Codex output recovery and lifecycle", () => {
       if (artifact === "project-bundle") {
         expect(result.stderr).toContain("Project artifacts: unavailable");
         expect(result.stderr).toContain("Follow-up render usability: unavailable");
-        expect(result.stderr).not.toContain("Follow-up render: cdx-chores");
+        expect(result.stderr).not.toContain("Follow-up render:");
       }
     },
   );

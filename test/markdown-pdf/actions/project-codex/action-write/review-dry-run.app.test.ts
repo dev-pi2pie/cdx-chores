@@ -11,7 +11,7 @@ import {
   writeMdPdfProjectCodexReportIfRequested,
 } from "../../../../../src/cli/markdown-pdf/project-codex";
 import { createActionTestRuntime, expectCliError } from "../../../../helpers/cli-action-test-utils";
-import { withTempFixtureDir } from "../../../../helpers/cli-test-utils";
+import { EXPECTED_SHELL_LABEL, withTempFixtureDir } from "../../../../helpers/cli-test-utils";
 import { pathExists } from "../../../support/path-fixtures";
 
 import {
@@ -67,7 +67,7 @@ describe("cli action modules: md pdf-project codex action writes", () => {
         stdout.text.match(/Project warning \[MARKDOWN_PDF_PAGE_NUMBER_SLOT_OCCUPIED\]/g),
       ).toHaveLength(1);
       expect(stdout.text).not.toContain("MARKDOWN_PDF_LEGACY_PAGES_TOKEN_MIGRATION");
-      expect(stdout.text).toContain("Follow-up render: cdx-chores");
+      expect(stdout.text).toContain(`Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores`);
       expect(stdout.text).not.toContain("--enable-page-numbers");
       expect(stdout.text).not.toContain("--disable-page-numbers");
       expect(stdout.text).toContain("[redacted-path]");
@@ -297,7 +297,7 @@ describe("cli action modules: md pdf-project codex action writes", () => {
       expect(stdout.text).toContain("Project signal mode: deterministic");
       expect(stdout.text).toContain("Final decision mode: deterministic");
       expect(stdout.text).toContain("Codex report: project-output/project.codex-report.json");
-      expect(stdout.text).toContain("Follow-up render: cdx-chores");
+      expect(stdout.text).toContain(`Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores`);
       expect(stdout.text).toContain("'md' 'to-pdf'");
       expect(stdout.text).toContain("'--bundle' 'project-output'");
       expect(stdout.text).not.toContain("'--profile'");
