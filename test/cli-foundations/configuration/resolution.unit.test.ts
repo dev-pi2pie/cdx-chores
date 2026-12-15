@@ -264,6 +264,107 @@ test("a new comparison replaces both axes while unrelated settings and duplicate
   });
 });
 
+test("only a Preset inserts its cases among CLI occurrences, including duplicates", () => {
+  const preset = file(
+    "explicit",
+    '[codex-bench]\ncase=["A=fast","B=standard"]\nruns=3\nsession-retention="archive"',
+  );
+  const input = load(file("project", '[codex-bench]\ncodex-model=["Project"]'), preset);
+  const cli = {
+    "codex-bench": { case: ["C", "C"].map((model) => ({ model, requestedSpeed: null })), runs: 1 },
+  };
+  for (const [index, models] of [
+    [0, ["A", "B", "C", "C"]],
+    [1, ["C", "A", "B", "C"]],
+    [2, ["C", "C", "A", "B"]],
+  ] as const) {
+    const result = resolveConfiguration(input, cli, { case: index }).sections["codex-bench"];
+    expect(result).toMatchObject({
+      status: "valid",
+      effective: {
+        case: { source: "combined", value: models.map((model) => ({ model })) },
+        runs: { source: "cli", value: 1 },
+        "session-retention": { value: "archive" },
+      },
+      workload: { pairs: 4, warmups: 4, measured: 4, total: 8 },
+    });
+  }
+  expect(cli["codex-bench"].case).toHaveLength(2);
+  for (const role of ["explicit-project", "explicit-user"] as const) {
+    input.discovery.sources[1]!.role = role;
+    const result = resolveConfiguration(input, cli, { case: 1 }).sections["codex-bench"];
+    expect(result.effective?.case).toEqual({ source: "cli", value: cli["codex-bench"].case });
+    expect(resolveConfiguration(input).sections["codex-bench"].effective?.case?.source).toBe(
+      "explicit",
+    );
+  }
+});
+
+test("the invocation replaces the entire automatic matrix and retains independent scalars", () => {
+  const input = load(
+    file("project", '[codex-bench]\ncodex-model=["old"]\ncodex-speed=["ultrafast"]\nruns=5'),
+    file("explicit", '[codex-bench]\ncodex-speed=["fast","standard"]'),
+  );
+  expect(resolveConfiguration(input).sections["codex-bench"]).toMatchObject({
+    effective: {
+      "codex-model": { source: "inherited", value: null },
+      "codex-speed": { source: "explicit", value: ["fast", "standard"] },
+      runs: { source: "project", value: 5 },
+    },
+    workload: { pairs: 2, measured: 10, total: 12 },
+  });
+  const cli = {
+    "codex-bench": { "codex-model": ["A", "A"], "codex-speed": ["standard", "fast"] },
+  } satisfies CliOverrides;
+  const result = resolveConfiguration(input, cli, { "codex-speed": 1 });
+  expect(result.sections["codex-bench"]).toMatchObject({
+    effective: {
+      "codex-model": { source: "cli", value: ["A", "A"] },
+      "codex-speed": { source: "combined", value: ["standard", "fast", "standard", "fast"] },
+    },
+    workload: { pairs: 8, measured: 40, total: 48 },
+  });
+});
+
+test("Preset conflicts and combined overflows retain the contributing flags and file locations", () => {
+  const input = load(
+    file("user", "[codex-bench]\nruns=4503599627370495"),
+    file("explicit", '[codex-bench]\ncase=["A=fast"]'),
+  );
+  const matrix = resolveConfiguration(input, {
+    "codex-bench": { "codex-model": ["B"], "codex-speed": ["fast"] },
+  });
+  expect(matrix.issues).toMatchObject([
+    {
+      code: "conflict",
+      scope: "command",
+      source: "effective",
+      path: "./explicit.toml",
+      contributors: [
+        { key: "codex-model", source: "cli" },
+        { key: "codex-speed", source: "cli" },
+        { key: "case", source: "explicit", location: { line: 2 } },
+      ],
+    },
+  ]);
+  expect(blockingIssue(matrix, "interactive")).toBeUndefined();
+  const extra = { case: [{ model: "B", requestedSpeed: null }] };
+  const overflow = resolveConfiguration(input, { "codex-bench": extra });
+  expect(overflow.issues).toMatchObject([
+    {
+      code: "workload",
+      contributors: [
+        { key: "runs", source: "user", location: { line: 2 } },
+        { key: "case", source: "cli" },
+        { key: "case", source: "explicit", location: { line: 2 } },
+      ],
+    },
+  ]);
+  expect(
+    resolveConfiguration(input, { "codex-bench": { ...extra, runs: 1 } }).sections["codex-bench"],
+  ).toMatchObject({ status: "valid", workload: { total: 4 } });
+});
+
 test("only a combined overflow can be repaired by reducing the effective workload", () => {
   const input = load(
     file("user", "[codex-bench]\nruns=4503599627370495"),

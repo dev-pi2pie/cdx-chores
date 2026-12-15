@@ -77,6 +77,59 @@ test("benchmark CLI rejects invalid runs, speed, retention and prompt files befo
   );
 }, 25_000);
 
+test("reject conflicting comparisons and unsafe totals before prompt reads or startup", async () => {
+  await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+    const run = (...args: string[]) =>
+      startCliBenchmark({ ...options, runs: undefined }, args).completion;
+    const preset = "--config=cases.toml";
+    const matrix = "--config=matrix.toml";
+    await writeFile(join(options.cwd, "cases.toml"), '[codex-bench]\ncase=["model-a=fast"]');
+    await writeFile(join(options.cwd, "matrix.toml"), '[codex-bench]\ncodex-speed=["fast"]');
+    await writeFile(join(options.cwd, "cdx-chores.toml"), "[codex-bench]\nruns=4503599627370495");
+    for (const [args, expected, status = 2] of [
+      [
+        [preset, "--codex-model", "model-a"],
+        ["Conflicting options", "--codex-model", "case (explicit 2:1)", "cases.toml"],
+      ],
+      [
+        ["--codex-speed=standard", preset],
+        ["Conflicting options", "--codex-speed", "case (explicit 2:1)"],
+      ],
+      [
+        ["--case=model-a=standard", matrix],
+        ["Conflicting options", "--case", "codex-speed (explicit 2:1)"],
+      ],
+      [
+        [preset, "--case=model-a=standard"],
+        ["Unsafe benchmark workload", "runs (project 2:1)", "--case (cli)", "case (explicit 2:1)"],
+      ],
+      [["--runs", "1", preset, "--runs=2"], ["may only be specified once"], 1],
+      [["--compact", preset, "--no-compact"], ["cannot be used with"]],
+      [["--no-show-token-usage", preset, "--show-token-usage"], ["cannot be used with"]],
+    ] as const) {
+      const rejected = await run(...args, "--prompt-file", "missing.txt", "--json");
+      expect(rejected.exitCode, rejected.stderr).toBe(status);
+      expect(rejected.stdout).toBe("");
+      for (const part of expected) expect(rejected.stderr).toContain(part);
+      expect(rejected.stderr).not.toContain("Unable to load --prompt-file");
+      expect(rejected.stderr).not.toContain("Run `cdx-chores doctor config");
+      expect(await trace()).toEqual([]);
+    }
+    const recovered = await run("--runs", "1", preset, "--case=model-a=standard", "--json");
+    expect(recovered.ok, recovered.stderr).toBe(true);
+    expect(JSON.parse(recovered.stdout).run).toMatchObject({
+      warmupTrials: 2,
+      completedMeasuredTrials: 2,
+    });
+    const before = await trace();
+    await writeFile(join(options.cwd, "cdx-chores.toml"), "[codex-bench]\nruns=-1");
+    const invalid = await run(preset, "--runs", "1", "--prompt-file", "missing.txt");
+    expect(invalid.exitCode).toBe(2);
+    expect(invalid.stderr).toContain("Invalid option value");
+    expect(await trace()).toEqual(before);
+  });
+}, 30000);
+
 test("unsafe totals block prompt reads and startup until a smaller override wins", async () => {
   await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
     await writeFile(

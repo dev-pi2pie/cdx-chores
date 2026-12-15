@@ -104,6 +104,7 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
         normalized.files,
         normalized.colorTheme,
         runtime.terminalTheme,
+        normalized.comparisonOffsets,
       ),
     );
     if (opensMenu) await program.parseAsync(["interactive"], { from: "user" });

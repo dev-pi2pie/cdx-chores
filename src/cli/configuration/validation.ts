@@ -20,7 +20,7 @@ import {
 
 export type Preferences = Partial<Record<Preference, PreferenceValue>>;
 export type Settings = Partial<Record<Section, Preferences>>;
-export type Source = FileSource | "cli" | "default" | "inherited";
+export type Source = FileSource | "cli" | "default" | "inherited" | "combined";
 type Failure = Extract<LoadedFile, { failure: unknown }>["failure"];
 type FormatConflict = Extract<Failure, { code: "format-conflict" }>;
 

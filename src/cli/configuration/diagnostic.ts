@@ -32,13 +32,20 @@ export function describeIssue(issue: Issue) {
   const where = issue.selections
     ? issue.selections.map(({ alias, format }) => `${alias} (${format})`).join(" · ")
     : [issue.path, issue.section].filter(Boolean).join(" · ");
-  const keys = issue.keys?.join(issue.code === "unknown-section" ? "." : ", ");
+  const keys = issue.contributors
+    ? undefined
+    : issue.keys?.join(issue.code === "unknown-section" ? "." : ", ");
   const locations = issue.locations?.map(({ line, column }) => line + ":" + column).join(", ");
   const limit = issue.maximum === undefined ? undefined : issue.limit + " maximum " + issue.maximum;
   const contributors = issue.contributors
     ?.map(
       ({ key, source, location }) =>
-        key + " (" + source + (location ? " " + location.line + ":" + location.column : "") + ")",
+        (source === "cli" ? "--" : "") +
+        key +
+        " (" +
+        source +
+        (location ? " " + location.line + ":" + location.column : "") +
+        ")",
     )
     .join(", ");
   return safeTerminalText(

@@ -6,7 +6,7 @@ import {
   resolveConfiguration,
   type CliOverrides,
 } from "../configuration/resolution";
-import { supports, type Section } from "../configuration/schema";
+import { supports, type ComparisonOffsets, type Section } from "../configuration/schema";
 import { describeIssue } from "../configuration/diagnostic";
 import { CliError } from "../errors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
@@ -58,6 +58,7 @@ export async function prepareConfiguration(
   files: FileMode,
   theme?: CliColorTheme,
   detected?: TerminalTheme,
+  comparisonOffsets?: ComparisonOffsets,
 ) {
   const path = commandPath(command);
   const doctor = path === "doctor" || path === "doctor config";
@@ -66,7 +67,11 @@ export async function prepareConfiguration(
     { inspectShadowed: doctor || path === "interactive" },
   );
   const section = commandSection(command, path);
-  const snapshot = resolveConfiguration(load, explicitPreferences(command, section, theme));
+  const snapshot = resolveConfiguration(
+    load,
+    explicitPreferences(command, section, theme),
+    comparisonOffsets,
+  );
   runtime.configuration = snapshot;
   const choice = snapshot.sections.cli.effective?.["color-theme"]?.value;
   if (choice === "auto" || choice === "light" || choice === "dark")
@@ -74,12 +79,12 @@ export async function prepareConfiguration(
   if (doctor) return;
   const issue = blockingIssue(snapshot, section);
   if (!issue) {
-    // Only supply file winners after parsing. Leave CLI-only consent and activation flags alone.
+    // Apply file settings and composed lists after parsing, without changing CLI-only consent.
     if (section) {
       const effective = snapshot.sections[section].effective;
       for (const { key, name } of preferenceOptions(command, section)) {
         const entry = effective?.[key];
-        if (entry?.source === "user" || entry?.source === "project" || entry?.source === "explicit")
+        if (entry?.sourceSection || entry?.source === "combined")
           command.setOptionValueWithSource(name, entry.value, "config");
       }
     }
@@ -93,14 +98,19 @@ export async function prepareConfiguration(
     selectors = " with the same `--config` file";
     if (files.mode === "explicit") selectors += " and `--no-auto-config`";
   }
+  // Doctor inspects files alone and cannot reproduce an invocation-only failure.
+  const invocation = issue.contributors?.some(({ source }) => source === "cli");
+  const guidance = invocation
+    ? issue.code === "conflict"
+      ? ". Choose either cases or a model/speed matrix across the Preset and CLI."
+      : "."
+    : ". Run `cdx-chores doctor config`" + selectors + " for details.";
   throw new CliError(
     label +
       " Configuration · " +
       describeIssue(issue) +
       (issue.code === "workload" ? ". Reduce the comparison or runs" : "") +
-      ". Run `cdx-chores doctor config`" +
-      selectors +
-      " for details.",
+      guidance,
     {
       exitCode: 2,
       code: "INVALID_CONFIGURATION",

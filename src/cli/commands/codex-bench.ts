@@ -230,7 +230,9 @@ export function registerCodexBenchCommand(program: Command, runtime: CliRuntime)
     .addHelpText(
       "after",
       "\nChoose either a model/speed matrix or explicit --case pairs. Omitted Codex settings are inherited.\n" +
-        "Any CLI model, speed or case replaces the full [codex-bench] comparison.\n" +
+        "CLI comparisons replace User and Project comparisons, including explicitly selected reserved files.\n" +
+        "A Preset adds cases or matrix entries at --config in command-line order. Duplicates are kept.\n" +
+        "Use --no-auto-config --config FILE to load any file alone as a Preset.\n" +
         "Other flags override only their matching file settings. Inspect with doctor config.\n" +
         "Each combination or case occurrence gets one warm-up before its measured trials.\n" +
         "Cases run in input order each round. Repeated pairs share a summary row.\n\n" +
