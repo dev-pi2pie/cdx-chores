@@ -28,7 +28,7 @@ Extend the [existing configuration implementation](plan-2026-12-13-unified-cli-c
 
 ## Compatibility and migration
 
-The current `--config FILE` bypasses automatic discovery. The revision makes it supplemental. The new isolation form is `--no-auto-config --config FILE`. A named file can inherit a different provider, workload or session retention policy, including permanent deletion of newly created sessions. An isolated file always acts as a Preset, even at a reserved path.
+Before this revision, `--config FILE` bypassed automatic discovery. Starting with Phase 2.2, it supplements User and Project settings. Use `--no-auto-config --config FILE` to load only the named file. A named file can inherit a different provider, workload or session retention policy, including permanent deletion of newly created sessions. An isolated file always acts as a Preset, even at a reserved path.
 
 Preserve the existing `automatic`, `explicit` and `disabled` mode meanings. Document the new `combined` value, skipped automatic sources in isolated reports and the additional source metadata. Existing effective preference objects retain their source and section fields.
 
@@ -47,7 +47,7 @@ Use [argument normalization](../../src/cli/program/argv.ts) and [CLI startup](..
 - [x] Preserve current handling of flag-shaped local values, the positional tail after `--` and discovery-free help and version requests. Verify `--no-auto-config` follows `--no-config` in local value positions.
 - [x] Show that moving the selector before, between or after CLI list entries preserves enough ordering information to insert the Preset exactly once in Phase 3.
 
-See [Phase 1 verification and review](jobs/2026-12-15-cli-configuration-behavior-refinement.md#phase-1-global-option-parsing-and-selector-resolution) for the temporary loading behavior until Phase 2.
+See [Phase 1 verification and review](jobs/2026-12-15-cli-configuration-behavior-refinement.md#phase-1-global-option-parsing-and-selector-resolution) for the temporary loading behavior before [combined loading](jobs/2026-12-15-cli-configuration-behavior-refinement.md#22-shared-physical-files).
 
 ## Phase 2. Configuration discovery, file roles and identity
 
@@ -63,9 +63,9 @@ Update [path selection](../../src/cli/configuration/paths.ts) and [discovery](..
 
 Generalize the [loader](../../src/cli/configuration/loader.ts) beyond the current User and Project pair. Compare opened file identities and keep bounded reads, regular-file checks, handle cleanup and masked diagnostic paths.
 
-- [ ] Apply distinct files independently, even with identical contents. Read, parse and validate each shared file once. Test matching paths, symbolic links, hard links and three-way overlap.
-- [ ] Choose the explicit selection first, then Project, then User. Each shared selection references the final owner directly. Never promote a shadowed candidate to fill a shared slot.
-- [ ] Report one file-wide issue for conflicting formats on a shared file, skip parsing it and continue inspecting other selected files. Preserve evidence for failed selections.
+- [x] Apply distinct files independently, even with identical contents. Read, parse and validate each shared file once. Test matching paths, symbolic links, hard links and three-way overlap.
+- [x] Choose the explicit selection first, then Project, then User. Each shared selection references the final owner directly. Never promote a shadowed candidate to fill a shared slot.
+- [x] Report one file-wide issue for conflicting formats on a shared file, skip parsing it and continue inspecting other selected files. Preserve evidence for failed selections.
 
 ## Phase 3. Preference resolution and Preset composition
 

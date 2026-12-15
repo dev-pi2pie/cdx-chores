@@ -51,3 +51,23 @@ At `43ce6665`, `bun run test:unit` passed 2,846 cases on both macOS and Linux AR
 #### Review
 
 The implementation and independent reviews of `a58c11ef..43ce6665` found no actionable issues. Coverage and maintainability reviews agreed. The following documentation commit records these results and checks off the three discovery outcomes.
+
+### 2.2 Shared physical files
+
+[Startup](../../../src/command.ts) now loads the named file alongside automatic User and Project settings. Use `--no-auto-config --config FILE` to load it alone. The [loader](../../../src/cli/configuration/loader.ts) groups opened regular files by device and inode. Each group has one owner, in priority order from Explicit to Project to User. [Doctor](../../../src/cli/doctor/configuration/report.ts) retains every selection and points each shared entry directly to its owner. Conflicting formats produce one masked file-wide issue without parsing that group.
+
+#### Verification
+
+At `1902f1fd`, `bun run test:unit` passed 2,846 cases and `bun run test:integration:app` passed 2,896 cases on each of macOS and Linux ARM64, with no failures or skips. An earlier Linux run at `dc9c4b80` had 11 intermittent failures in [shutdown cleanup tests](../../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts). A diagnostic rerun reproduced the [test runner](../../../scripts/testing/reports/report-storage.ts) rejecting freshly written JUnit reports as stale. The freshness check is unchanged.
+
+[Loader tests](../../../test/cli-foundations/configuration/loader.app.test.ts) verified independent copies, matching paths, symbolic and hard links, all pairwise overlaps and three-way sharing. They checked parse and validation counts, shadowed candidates and continued inspection after a conflict. [Startup](../../../test/cli-foundations/configuration/startup.app.test.ts) and [Doctor](../../../test/doctor/commands/configuration.app.test.ts) tests covered inherited settings, isolation, failures before writes and masked recovery guidance.
+
+On both platforms, `bun run build` passed and 14 checks of the built CLI on Node.js 26.15.0 covered all four discovery modes, three formats, source roles, text and JSON output, and recovery hints. The [loader limit probe](../../../scripts/spikes/cli-configuration-limits.mjs) passed all six byte-boundary cases with and without a BOM. Open descriptor counts stayed constant over 250 additional loads per platform across success, conflict, missing file, directory and size-limit cases. Windows coverage used simulated discovery inputs only.
+
+`bun run lint`, `bun run format:check`, the scoped type check and `git diff --check` passed on macOS. `bunx tsc --noEmit` passed on Linux ARM64 and reproduced only the five baseline errors on macOS.
+
+#### Review
+
+Independent review of `c39ba93f..dc9c4b80` and `a58c11ef..dc9c4b80` found that the suggested Doctor command omitted the selectors needed to reproduce a conflict. The [recovery hint](../../../src/cli/program/configuration.ts) now tells users to reuse the same file and, for isolated loading, `--no-auto-config`. It keeps the path masked.
+
+The implementation and independent reviews found no remaining actionable issues in Phase 2.2 (`c39ba93f..1902f1fd`) or cumulative Phase 2 (`a58c11ef..1902f1fd`). Coverage, maintainability and security reviews agreed. The subsequent documentation update records the results and checks off the three shared-file outcomes. Preset comparison composition remains in Phase 3 and final Doctor role labels remain in Phase 5.
