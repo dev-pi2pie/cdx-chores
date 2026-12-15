@@ -196,7 +196,7 @@ async function run() {
         break;
       case "model/list":
         reply({
-          data: ["model-a", "model-b"].map((model) => ({
+          data: (scenario.catalogModels ?? ["model-a", "model-b"]).map((model) => ({
             model,
             isDefault: model === "model-a",
             supportedReasoningEfforts: [{ reasoningEffort: "low" }],

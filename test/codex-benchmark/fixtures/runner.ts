@@ -8,6 +8,7 @@ import type { BenchmarkOptions } from "../../../src/adapters/codex/benchmark/typ
 import { REPO_ROOT, withTempFixtureDir } from "../../helpers/cli-test-utils";
 
 interface Scenario {
+  catalogModels?: string[];
   appServerUserAgent?: string | null;
   initializeError?: boolean;
   stallInitialization?: boolean;
@@ -196,15 +197,32 @@ export function startCliBenchmark(
   launch?: string | { nodeCaller: string; nodeOptions: string[] },
   start: RunnerFixture["start"] = startFixtureProcess,
 ) {
+  return startFixtureCli(
+    options,
+    [
+      "codex-bench",
+      ...(options.runs === undefined ? [] : ["--runs", String(options.runs)]),
+      ...args,
+    ],
+    launch,
+    start,
+  );
+}
+
+// Accept the complete invocation for Doctor, leading selectors and file-supplied run counts.
+export function startFixtureCli(
+  options: CliBenchmarkOptions,
+  args: string[],
+  launch?: string | { nodeCaller: string; nodeOptions: string[] },
+  start: RunnerFixture["start"] = startFixtureProcess,
+) {
   const env = fixtureEnvironment(options);
   const node = typeof launch === "object";
   return start({
     executable: node ? "node" : process.execPath,
     args: [
-      ...(node ? launch.nodeOptions : launch ? ["--preload", launch] : []),
+      ...(node ? launch.nodeOptions : ["--no-env-file", ...(launch ? ["--preload", launch] : [])]),
       node ? launch.nodeCaller : join(REPO_ROOT, "src/bin.ts"),
-      "codex-bench",
-      ...(options.runs === undefined ? [] : ["--runs", String(options.runs)]),
       ...args,
     ],
     cwd: options.cwd,

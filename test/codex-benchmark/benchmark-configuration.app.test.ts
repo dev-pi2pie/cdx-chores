@@ -1,26 +1,22 @@
 import { expect, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { REPO_ROOT } from "../helpers/cli-test-utils";
-import { startCliBenchmark, traceMethod, withRunnerFixture } from "./fixtures/runner";
+import {
+  startCliBenchmark,
+  startFixtureCli,
+  traceMethod,
+  withRunnerFixture,
+} from "./fixtures/runner";
 
 test("the selector can surround benchmark options while --runs stays local", async () => {
-  await withRunnerFixture({ traceStartup: true }, async ({ options, start, trace }) => {
-    const { cwd, env } = options;
+  await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+    const { cwd } = options;
     await writeFile(
       join(cwd, "prefs.toml"),
       '[codex-bench]\nruns = 3\nsession-retention = "archive"',
     );
     const invoke = (...args: string[]) => {
-      const fixture = start({
-        executable: process.execPath,
-        args: [join(REPO_ROOT, "src/bin.ts"), ...args],
-        env: env!,
-        cwd,
-        timeoutMs: 5000,
-        graceMs: 600,
-        cleanupMs: 1500,
-      });
+      const fixture = startFixtureCli(options, args);
       fixture.child.stdin.end();
       return fixture.completion;
     };
@@ -103,8 +99,8 @@ test.each([
     runs: 1,
   },
 ])("Doctor counts agree with completed trials for $name", async ({ settings, pairs, runs }) => {
-  await withRunnerFixture({}, async ({ options, start, trace }) => {
-    const { cwd, env } = options;
+  await withRunnerFixture({}, async ({ options, trace }) => {
+    const { cwd } = options;
     const shared = {
       "codex-model": "helper-only",
       "codex-speed": "fast",
@@ -116,15 +112,7 @@ test.each([
       join(cwd, "cdx-chores.json"),
       JSON.stringify({ cli: shared, "codex-bench": settings }),
     );
-    const inspect = start({
-      executable: process.execPath,
-      args: [join(REPO_ROOT, "src/bin.ts"), "doctor", "config", "--json"],
-      env: env!,
-      cwd,
-      timeoutMs: 5000,
-      graceMs: 600,
-      cleanupMs: 1500,
-    });
+    const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
     inspect.child.stdin.end();
     const result = await inspect.completion;
     expect(result.ok, result.stderr).toBe(true);
