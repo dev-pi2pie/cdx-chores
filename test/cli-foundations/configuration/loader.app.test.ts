@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { link, mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadConfiguration } from "../../../src/cli/configuration/loader";
+import { discover } from "../../../src/cli/configuration/discovery";
 import { startFixtureProcess } from "../../../scripts/testing/fixtures/fixture-process";
 import { withTempFixtureDir } from "../../helpers/cli-test-utils";
 
@@ -177,4 +178,40 @@ test.skipIf(process.platform === "win32" || !Bun.which("mkfifo"))(
     );
   },
   10000,
+);
+
+test.skipIf(process.platform === "win32")(
+  "reserved roles follow directory aliases and keep the requested final filename",
+  () =>
+    withTempFixtureDir("config-roles", async (cwd) => {
+      const input = await fixture(cwd);
+      const user = input.env.XDG_CONFIG_HOME;
+      const name = "cdx-chores.toml";
+      await mkdir(join(user, "child"));
+      await symlink(join(user, "child"), join(cwd, "alias"));
+      await symlink(cwd, join(user, "project"));
+      await writeFile(join(user, name), "[cli]");
+      await symlink(join(user, name), join(cwd, name));
+      await symlink(name, join(cwd, "custom.toml"));
+      await link(join(user, name), join(user, "custom.toml"));
+      const role = async (path: string, root = user) => {
+        const { evidence } = await discover({
+          ...input,
+          mode: "combined",
+          path,
+          env: { XDG_CONFIG_HOME: root },
+        });
+        expect(JSON.stringify(evidence)).not.toContain(cwd);
+        return evidence.sources[2]?.role;
+      };
+      expect(await role(name)).toBe("explicit-project");
+      expect(await role(join(user, "project", name))).toBe("explicit-project");
+      expect(await role("alias/../" + name)).toBe("explicit-user");
+      expect(await role(join(user, name), cwd + "/alias/..")).toBe("explicit-user");
+      expect(await role(join(user, "project", name), join(user, "project"))).toBe(
+        "explicit-project",
+      );
+      expect(await role("custom.toml")).toBe("preset");
+      expect(await role(join(user, "custom.toml"))).toBe("preset");
+    }),
 );
