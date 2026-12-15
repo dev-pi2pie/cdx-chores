@@ -14,7 +14,7 @@ Set environment variables in the calling shell or process. `cdx-chores` does not
 
 Set `XDG_CONFIG_HOME` to an absolute Unix path or a fully qualified Windows drive or UNC path to replace the default user search under `HOME` on Unix or `USERPROFILE` and `APPDATA` on Windows. The CLI checks the override’s `cdx-chores` subdirectory first, then the override directory itself. It ignores empty or relative overrides. Project discovery stays in the working directory. See [directory priority](cli-configuration.md#where-files-are-found) and inspect the active roots with `cdx-chores doctor config --json`.
 
-With automatic discovery enabled, a reserved filename in either active User directory can be selected as Explicit User with `--config FILE`. A custom filename acts as a Preset. Use `--no-auto-config --config FILE` to skip both automatic searches and load only the named file as a Preset. See [named files and shared selections](cli-configuration.md#named-files-and-shared-selections).
+With automatic discovery enabled, `--config FILE` treats a reserved filename in any active User directory as Explicit User. If that directory is also the working directory, Explicit Project takes priority. A custom filename acts as a Preset. Use `--no-auto-config --config FILE` to skip both automatic searches and load only the named file as a Preset. See [named files and shared selections](cli-configuration.md#named-files-and-shared-selections).
 
 ## Codex Home And Executable
 

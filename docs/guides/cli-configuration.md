@@ -65,7 +65,7 @@ For each scalar setting, a CLI flag wins regardless of position. Otherwise the h
 
 ## Where files are found
 
-For **user settings**, the first directory with a matching file wins. Only one user file contributes settings.
+Automatic discovery selects one **User** file from the first directory with a match. If you name a different **Explicit User** file with `--config`, the automatic file can still supply settings that neither the Project nor the named file overrides.
 
 | Priority | macOS, Linux and Linux Node.js in WSL | Windows Node.js |
 | ---: | --- | --- |
