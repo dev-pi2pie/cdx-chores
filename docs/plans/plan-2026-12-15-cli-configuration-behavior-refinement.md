@@ -2,7 +2,7 @@
 title: "CLI configuration behavior refinement"
 created-date: 2026-12-15
 modified-date: 2026-12-15
-status: active
+status: completed
 agent: codex
 ---
 
@@ -146,8 +146,10 @@ Review the Phase 5.4 and cumulative Phase 5 ranges before marking these outcomes
 
 ## Phase 6. Documentation, migration and final verification
 
-- [ ] Update command help, the README, affected configuration, benchmark, execution, environment and display guides, and editor examples. Name the first shipping canary in the migration note. Demonstrate isolation, inherited settings, single-use global options, Preset ordering, conflicts and how to keep comparisons entirely on the CLI.
-- [ ] Compare both Doctor invocation forms with the resulting benchmark workload. Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and research scenarios with verified behavior.
-- [ ] Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and the [managed regression suites](../guides/testing.md#choose-a-suite). Record isolated Codex compatibility results separately from simulated execution.
-- [ ] Run `bun run build` and the [built-package checks](../guides/testing.md#source-checks-and-built-package-verification). Exercise the packaged CLI across [supported Node.js lines](../guides/testing.md#platform-requirements-and-verification-coverage) with isolated files in all three formats, both Doctor outputs, representative selector combinations and the generated editor schema. Separate native results from simulated platform coverage.
-- [ ] Review the full implementation range, guides, examples, links and metadata. Reconcile the tested revisions, review findings, job record and checklists before marking each document complete under the [documentation policy](../../DOCUMENTATION_POLICY.md).
+The [final verification record](jobs/2026-12-15-cli-configuration-behavior-refinement.md#phase-6-documentation-migration-and-final-verification) covers the tested revisions, package checks, review ranges and remaining environment limitations.
+
+- [x] Update command help, the README, affected configuration, benchmark, execution, environment and display guides, and editor examples. Name the first shipping canary in the migration note. Demonstrate isolation, inherited settings, single-use global options, Preset ordering, conflicts and how to keep comparisons entirely on the CLI.
+- [x] Compare both Doctor invocation forms with the resulting benchmark workload. Reconcile the [test catalog](../references/test-suite-case-matrices.md#current-catalog) and research scenarios with verified behavior.
+- [x] Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and the [managed regression suites](../guides/testing.md#choose-a-suite). Record isolated Codex compatibility results separately from simulated execution.
+- [x] Run `bun run build` and the [built-package checks](../guides/testing.md#source-checks-and-built-package-verification). Exercise the packaged CLI across [supported Node.js lines](../guides/testing.md#platform-requirements-and-verification-coverage) with isolated files in all three formats, both Doctor outputs, representative selector combinations and the generated editor schema. Separate native results from simulated platform coverage.
+- [x] Review the full implementation range, guides, examples, links and metadata. Reconcile the tested revisions, review findings, job record and checklists before marking each document complete under the [documentation policy](../../DOCUMENTATION_POLICY.md).

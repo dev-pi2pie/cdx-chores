@@ -2,7 +2,7 @@
 title: "CLI configuration behavior refinement"
 created-date: 2026-12-14
 modified-date: 2026-12-15
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -10,7 +10,7 @@ agent: codex
 
 Let users keep personal and project defaults, select a higher-priority configuration or reuse a group of options in one command. A user should be able to predict which files contribute, how many benchmark comparisons they request and which display preferences apply.
 
-This research extends the [unified CLI configuration design](research-2026-12-13-unified-cli-configuration.md). The observations below describe the CLI before this revision. The settled decisions describe the target behavior.
+This research extends the [unified CLI configuration design](research-2026-12-13-unified-cli-configuration.md). The baseline describes the CLI before this revision. The [implementation record](../plans/jobs/2026-12-15-cli-configuration-behavior-refinement.md#phase-6-documentation-migration-and-final-verification) documents verification of the settled decisions.
 
 ## Scope
 
@@ -20,13 +20,13 @@ Each configuration section defines which preferences a file can supply. The `[cl
 
 Commands retain their existing option scope, syntax, argument parsing and workflow behavior. For example, `--config` can appear before or after `codex-bench`, while `--runs` still belongs after `codex-bench`.
 
-## Current Behavior
+## Behavior before this revision
 
-Checks against `0.2.3-canary.4` and `0.2.3-canary.5` reproduced a placement difference. Both accepted `--config FILE doctor config`. Both returned usage status `2` for `doctor --config FILE config` and `doctor config --config FILE`. The argument normalizer checks the Doctor command before it extracts global options.[^argv]
+Checks against `0.2.3-canary.4` and an early development build of `0.2.3-canary.5` reproduced a placement difference. Both accepted `--config FILE doctor config`. Both returned usage status `2` for `doctor --config FILE config` and `doctor config --config FILE`. The argument normalizer checked the Doctor command before extracting global options.[^argv]
 
-In both builds, simulated `codex-bench` runs loaded the named file before, after and between benchmark options. Repeated CLI cases retained their order and duplicates. They replaced the whole file comparison while unrelated file settings survived. This can make a loaded file appear to have been ignored.[^bench]
+In both builds, simulated `codex-bench` runs loaded the named file before, after and between benchmark options. Repeated CLI cases retained their order and duplicates. They replaced the whole file comparison while unrelated file settings survived. This could make a loaded file appear to have been ignored.[^bench]
 
-Today `--config` skips automatic discovery. The loader handles shared User and Project files, and the resolver chooses a single source for a benchmark comparison. The only global display preference in the file schema is `color-theme`. Repeated path switches are accepted and the last valid CLI theme wins when all supplied themes are valid.[^loading][^resolution][^display]
+In those builds, `--config` skipped automatic discovery. The loader handled shared User and Project files, and the resolver chose a single source for a benchmark comparison. The only global display preference in the file schema was `color-theme`. Repeated path switches were accepted and the last valid CLI theme won when all supplied themes were valid.[^loading][^resolution][^display]
 
 ## Settled Decisions
 
@@ -304,15 +304,9 @@ During execution, suppose the simulated catalog advertises Fast for `model-a` an
 
 ## Compatibility and Migration
 
-Use a short note in the configuration guide naming the first canary that ships the revision. Suggested wording for that release follows.
+The [migration guide](../guides/cli-configuration.md#migrating-to-023-canary5) targets `0.2.3-canary.5`. Adding `--no-auto-config` to `--config FILE` restores file isolation. Isolated files always act as Presets. To keep the entire comparison on the command line, omit `case`, `codex-model` and `codex-speed` from that file.
 
-> `--config` now supplements automatic User and Project settings. Use `--no-auto-config --config FILE` to isolate a file. Global configuration and display options can appear around subcommands. Supply each once, including aliases.
->
-> Isolated files act as Presets. Benchmark comparison flags previously replaced the file comparison. They now combine with Preset entries, which can add trials or cause conflicts. For example, Preset cases conflict with `--codex-model` or `--codex-speed`. To choose the entire comparison on the command line, keep only scalar benchmark settings in the isolated Preset.
->
-> Use `doctor config` to inspect the configured workload. Benchmark flags such as `--case` and `--runs` can change the comparisons and trial counts when you run the benchmark.
-
-Call out that inherited settings can change the provider, workload and session retention, including deletion of newly created sessions. Show how to compare `doctor config --config FILE` with `doctor config --no-auto-config --config FILE` before running a workflow. Align command help, the README, affected guides and editor examples with the shipping behavior.
+Compare `doctor config --config FILE` with `doctor config --no-auto-config --config FILE` before running a workflow. Inherited settings can change the provider, workload and retention policy, including permanent deletion of newly created sessions. The [benchmark guide](../guides/codex-benchmark.md#combine-a-preset-with-flags) shows how comparison flags can change the configured workload or cause a conflict.
 
 ## Implementation Direction
 
@@ -322,7 +316,7 @@ Use the shared configuration snapshot for execution and Doctor. Keep runtime val
 
 ## Verification Scenarios
 
-These checks describe expected behavior for the revision.
+The [verification record](../plans/jobs/2026-12-15-cli-configuration-behavior-refinement.md#review-and-completion) maps these scenarios to the implementation phases.
 
 | Scenario | Condition | Expected outcome |
 | --- | --- | --- |

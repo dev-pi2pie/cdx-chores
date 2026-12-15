@@ -2,7 +2,7 @@
 title: "CLI configuration behavior refinement implementation"
 created-date: 2026-12-15
 modified-date: 2026-12-15
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -251,3 +251,40 @@ On both platforms, 12 additional focused Pandoc requirement and Doctor projectio
 Review through `4073e403` found that replacing the executable after failure could hide cached failures and the default test timeout could interrupt cleanup. The revised test fails once and succeeds with the same executable, with 45 seconds for six child lifecycles. The [plan](../plan-2026-12-15-cli-configuration-behavior-refinement.md#54-pandoc-managed-suite-execution-reliability) and [test catalog](../../references/test-suite-case-matrices.md#markdown-pdf-pandoc-fixtures) clarify the additional synthetic Application case.
 
 Implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 5.4 (`11e64704..f84c17a1`) or cumulative Phase 5 (`05fa6e4e..f84c17a1`). The subsequent documentation commit records the results and marks all four outcomes complete.
+
+## Phase 6. Documentation, migration and final verification
+
+The [migration guide](../../guides/cli-configuration.md#migrating-to-023-canary5) identifies `0.2.3-canary.5` as the first target for the revised behavior. Help, the README and the guides explain when automatic preferences survive, how to isolate a file, and how to control benchmark pairs and session retention. The [configuration](../../references/test-suite-case-matrices.md#cli-configuration) and [benchmark](../../references/test-suite-case-matrices.md#codex-benchmark) catalog entries cover the revised behavior.
+
+### Source and managed suites
+
+At `d4ee2a0b`, focused `bun test` checks of Doctor configuration, benchmark help and comparison order passed 26 cases with 511 assertions. On both Linux ARM64 and macOS ARM64, `bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and `bun run build` passed on tracked files. The full macOS checkout still reported the five [baseline errors](#baseline) in the ignored script.
+
+One `bun run test:all` invocation per platform passed all 5,934 cases and 151,257 assertions with no failures, errors or skips. The table reports test process elapsed time, including drain and excluding preflight. Both runs completed cleanup and retained no new results.
+
+| Suite | Cases per platform | Assertions per platform | Linux ARM64 | macOS ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| Unit | 2,865 | 130,897 | 4.576 s | 4.248 s |
+| Application | 2,934 | 20,028 | 300.580 s | 400.873 s |
+| Codex | 21 | 166 | 9.446 s | 9.316 s |
+| Pandoc | 114 | 166 | 11.809 s | 18.221 s |
+
+The slowest Application and Pandoc runs left 19.127 s and 11.779 s under their respective 420 s and 30 s limits. These runs used Bun 1.4.5, Node.js 26.15.0 and Pandoc 3.9. Installed Codex 0.177.4 compatibility checks used isolated sessions and a loopback provider. Benchmark execution used guarded synthetic fixtures. No requests reached a live model.
+
+### Package and examples
+
+After `bun run cli doctor config --no-config --json`, `npm pack --dry-run --json` and `npm pack`, the extracted package passed 96 CLI invocations per Node.js version on each platform (576 total). Node.js 22.24.0, 24.24.0 and 26.15.0 also passed ESM and CommonJS export checks. Windows discovery used simulated inputs only.
+
+Across TOML, JSONC and JSON, text and JSON reports agreed on all four modes. With two Preset cases, `doctor config --config benchmark.toml` inherited five runs from User and compact output from Project for 12 total trials. Adding `--no-auto-config` restored three runs and eight trials. With `--no-config`, no files contributed and Doctor omitted the benchmark section. Moving the selector before, between or after the command names preserved the report.
+
+In a separate [benchmark fixture](../../../test/codex-benchmark/benchmark-composition.app.test.ts), both combined and isolated inspection reported two warm-ups and six measured trials. Inserting the two Preset cases between two CLI cases and setting `--runs 1` produced four warm-ups and four measured trials in the same order in each round. Moving the Preset last changed the order. Selecting a reserved Project file left only the two CLI cases. Inspection and conflicting case and matrix selections started no benchmark process.
+
+The generated schema and packaged CLI agreed on boolean types, path styles and section restrictions. On macOS, Taplo 0.10.0 passed eight positive and negative examples each with a local schema URI and a file directive. Doctor accepted all ten configuration examples from the configuration, benchmark, execution and display guides.
+
+### Review and completion
+
+The 24 [research scenarios](../../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#verification-scenarios) are covered by Phase 1 for parsing, Phases 2 and 5 for discovery and reporting, Phase 3 for precedence and benchmark composition, Phases 4 and 5 for display and diagnostics, and Phase 6 for distribution.
+
+Review through `d1a5c3ec` found that the guide overstated the one-file limit for User settings. The correction distinguishes automatic selection from Explicit User and clarifies directory overlap. On both platforms, a three-file check attributed retention to User, timeout to Project and theme to Explicit User. Only documentation changed after `d4ee2a0b`. At `4fed2a05`, the tracked macOS checks passed again, the rebuilt distribution was byte-identical and the package listed the same 69 files.
+
+Implementation and independent reviews found no remaining actionable issues in Phase 6 (`ffe6df25..4fed2a05`) or the full implementation (`060cb22f..4fed2a05`). Both ranges passed `git diff --check`. The subsequent documentation commit records these results and completes the plan and research.
