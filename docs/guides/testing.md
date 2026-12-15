@@ -175,6 +175,8 @@ bun run build
 
 The formatting command covers the configured source, test, script, and configuration paths. Review Markdown formatting and links separately.
 
+For CLI help changes, review wording, examples and wrapping manually in the built CLI at narrow and wide terminal widths. Check [option registration](../references/test-suite-case-matrices.md#cli-registration) directly. Automated tests can verify exit status, output streams and whether help skips file loading and workflow startup without matching sentences or examples.
+
 Source tests execute TypeScript with Bun, including the source CLI helper. Verify the built package under Node.js separately: after a build, exercise a representative CLI operation through `bun run cli` and check exported behavior through both `dist/esm/index.mjs` and `dist/cjs/index.cjs`. Choose operations that exercise the behavior affected by the change.
 
 Keep manual smoke-test artifacts under ignored paths in `examples/playground/`. Retain them when needed for local review, then clean only the files created for that check. Manual checks have their own retention policy, separate from the managed runner's default cleanup. Record source tests and built-package checks separately in the relevant implementation record.

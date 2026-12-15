@@ -23,11 +23,11 @@ cdx-chores codex-bench --runs 1
 
 ### Configure A Comparison
 
-See [CLI configuration](cli-configuration.md#benchmark-comparisons) for file locations, selection priority and a JSON example.
+Use `cdx-chores codex-bench --help` for flags and examples. To check which files contribute to a comparison, pass the same [configuration selectors](cli-configuration.md#inspect-and-override-settings) to `cdx-chores doctor config`. Its estimate includes saved preferences and defaults. Flags such as `--case` and `--runs` apply when you run the benchmark.
 
 Run `cdx-chores doctor config` before benchmarking an unfamiliar project. A project file can increase the number of requests, change which provider receives your prompt or permanently delete new benchmark sessions, including warm-ups. Inspect the selected files, sources and estimated workload before running. Use `cdx-chores --no-config codex-bench --runs 1` to bypass files or add `--session-retention keep` to preserve sessions.
 
-For example, this `cdx-chores.toml` schedules two warm-ups and four measured trials. Replace the model IDs with ones your provider supports.
+This `cdx-chores.toml` schedules two warm-ups and four measured trials. Replace the model IDs with ones your provider supports. The [JSON example](cli-configuration.md#benchmark-comparisons) shows how to inherit a model’s speed.
 
 ```toml
 [codex-bench]
@@ -63,7 +63,7 @@ cdx-chores doctor config --no-auto-config --config benchmark.toml
 cdx-chores codex-bench --case C=fast --runs 1 --config benchmark.toml --case D=standard
 ```
 
-Doctor counts configured pairs and defaults before individual benchmark flags apply. The first inspection includes automatic preferences such as a saved provider. The second isolates the file. Both reports show two pairs, two warm-ups and six measured trials. The benchmark adds two CLI cases and applies `--runs 1`, giving four pairs, four warm-ups and four measured trials. Both workloads total eight trials. Each benchmark round runs **C → A → B → D**. Moving the file to the end changes only the order to **C → D → A → B**.
+The first inspection includes automatic preferences such as a saved provider. The second isolates the file. Both reports show two pairs, two warm-ups and six measured trials. The benchmark adds two CLI cases and applies `--runs 1`, giving four pairs, four warm-ups and four measured trials. Both workloads total eight trials. Each benchmark round runs **C → A → B → D**. Moving the file to the end changes only the order to **C → D → A → B**.
 
 A Preset with cases conflicts with either matrix flag, and a Preset with a matrix conflicts with `--case`. To specify the entire comparison on the CLI, omit all three comparison keys from the Preset or bypass files with `--no-config`. Use `--no-auto-config --config FILE` for isolation. Even a reserved filename acts as a Preset in isolation.
 

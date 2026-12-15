@@ -54,9 +54,11 @@ The [configuration scenarios](../researches/research-2026-12-13-unified-cli-conf
 
 ### CLI Registration
 
-`test/cli-foundations/options/codex-execution-scope.app.test.ts` owns Codex execution-option registration scope. Its complete scenario matrix parses arguments through fresh Commander programs and real command registration, with captured output and a guard against action entry. Representative subprocess checks retain source-CLI startup, output routing, exit behavior, and rejection before input processing or file creation. They use Bun's source entrypoint and do not establish packaged Node compatibility. Execution-option parsing and Codex information routing retain their separate test owners.
+[Codex execution scope tests](../../test/cli-foundations/options/codex-execution-scope.app.test.ts) inspect the options registered on each Commander command. Parsing checks guard against entering excluded actions. Source CLI checks cover help with a missing configuration file, output routing, exit status and rejection before input processing or file creation. Review [help wording and wrapping](../guides/testing.md#source-checks-and-built-package-verification) in the built Node.js CLI. Execution-option parsing and Codex information routing retain their separate test owners.
 
 ### Codex Benchmark
+
+[Benchmark help](../../test/codex-benchmark/help.app.test.ts) checks successful output with missing configuration and prompt files and verifies that no Codex process starts.
 
 [Launcher tests](../../test/codex-benchmark/benchmark-launch.app.test.ts) check Bun and Node fixture isolation, both servers used by the concurrent driver and the loopback provider configuration before dispatch. [Configuration tests](../../test/codex-benchmark/benchmark-configuration.app.test.ts) compare Doctor estimates with simulated trials and verify comparison replacement and independent overrides. [Composition tests](../../test/codex-benchmark/benchmark-composition.app.test.ts) cover all nine keys across file roles, ordered Preset entries, isolated and combined Doctor estimates, and guarded synthetic trial order. [Progress tests](../../test/codex-benchmark/progress.unit.test.ts) check retention labels and width changes.
 
