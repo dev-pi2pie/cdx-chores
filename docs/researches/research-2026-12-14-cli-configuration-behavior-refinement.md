@@ -1,7 +1,7 @@
 ---
 title: "CLI configuration behavior refinement"
 created-date: 2026-12-14
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: draft
 agent: codex
 ---
@@ -11,6 +11,14 @@ agent: codex
 Let users keep personal and project defaults, select a higher-priority configuration or reuse a group of options in one command. A user should be able to predict which files contribute, how many benchmark comparisons they request and which display preferences apply.
 
 This draft extends the [unified CLI configuration design](research-2026-12-13-unified-cli-configuration.md). The observations below describe the existing CLI. The settled decisions describe the proposed behavior.
+
+## Scope
+
+This revision covers global option handling and configuration resolution, including file discovery, source precedence, Preset composition and configuration inspection. Global options control file selection and presentation across commands. The new `no-color` and `path-style` preferences join `color-theme` in `[cli]`.
+
+Each configuration section defines which preferences a file can supply. The `[cli]` section also provides shared helper settings, `[interactive]` provides Interactive overrides and `[codex-bench]` retains its nine existing benchmark keys. This revision changes how repeatable benchmark preferences combine with CLI flags.
+
+Commands retain their existing option scope, syntax, argument parsing and workflow behavior. For example, `--config` can appear before or after `codex-bench`, while `--runs` still belongs after `codex-bench`.
 
 ## Current Behavior
 
@@ -29,7 +37,7 @@ Automatic discovery selects at most one **User** file and one **Project** file. 
 | Priority, highest first | Source | Contribution |
 | --- | --- | --- |
 | 1 | Individual CLI options | Override scalar settings and supply command-specific options. |
-| 2 | Explicit User, Explicit Project or Preset | Supply preferences from the named file. A Preset acts as a group of invocation options at the selector's position. |
+| 2 | Explicit User, Explicit Project or Preset | Supply preferences from the named file. Insert repeatable Preset entries at the selector's position. |
 | 3 | Automatic Project | Supply working-directory preferences. |
 | 4 | Automatic User | Supply personal preferences. |
 | 5 | Defaults and inheritance | Use application defaults or leave supported settings to Codex. |
@@ -61,7 +69,7 @@ Selector order does not affect file selection. Reject a second occurrence of any
 
 ### Global option placement and repetition
 
-Accept selectors and display options before the command, between nested command names, before or after local options and between complete option occurrences. These forms select the same configuration for inspection.
+Accept selectors and display options before the command, between nested command names and around complete command-specific options. These forms select the same configuration for inspection.
 
 ```sh
 cdx-chores --config preferences.toml doctor config
@@ -82,9 +90,13 @@ cdx-chores doctor config --json --config preferences.toml --no-color
 
 Reject duplicate logical options even across subcommands or with identical values. Allow `--no-color` with `--color-theme`. A value supplied by a file does not count as a CLI occurrence.
 
-Preserve local option scope and the existing handling of required values. For example, `rename file sample.txt --prefix --config` uses the literal prefix `--config`. Tokens after `--` cannot select files or change display settings. Keep help and version available without loading preferences. Moving a selector can change the order of repeatable Preset entries. It never changes scalar priority.
+Preserve the existing parser's distinction between local values and global options. For example, after an option that requires a text value, the parser can consume `--config` as literal text. In the same position it treats `--abs` or `--no-color` as a global option and can take the following word as the local value. Keep those outcomes unchanged. Apply the same parsing rule to `--no-auto-config` as to `--no-config`. Only global occurrences count toward the limits above.
+
+Tokens after `--` cannot select files or change display settings. Keep help and version available without loading preferences. Moving a selector can change the order of repeatable Preset entries. It never changes scalar priority.
 
 ### Reserved paths and Presets
+
+A **Preset** is an explicitly selected file that supplies a group of supported preferences for the current invocation. It follows the same section and key restrictions as User and Project files. The file's role determines how those preferences combine with individual CLI options.
 
 With automatic discovery enabled, classify the requested filename and its containing directory using the [existing discovery locations](../guides/cli-configuration.md#where-files-are-found). Reserve exactly `cdx-chores.toml`, `cdx-chores.jsonc` and `cdx-chores.json`. The following examples assume the usual Unix User directories and a separate working directory.
 
@@ -108,7 +120,27 @@ Compare identities on the opened file handles across all selections. This covers
 - Retain all selection relationships for Doctor and count each issue once. Never promote another shadowed candidate to fill a shared selection.
 - If selected names imply conflicting formats for one physical file, report one file-wide conflict with the masked paths and formats. Skip parsing that file.
 
-### Benchmark comparisons and repeatable options
+### Configuration preference resolution
+
+All file roles support the same nine keys in `[codex-bench]`. The defaults below apply when no source supplies a value. Inherited values come from Codex. Use a nonempty array for each list, even for a single entry.[^display][^resolution]
+
+| Configuration key | File value | Default | Resolution |
+| --- | --- | --- | --- |
+| `case` | String array of `MODEL=SPEED` pairs | Unset | Comparison |
+| `codex-model` | String array | Inherited | Comparison |
+| `codex-speed` | String array | Inherited | Comparison |
+| `codex-provider` | String | Inherited | Scalar |
+| `codex-reasoning-effort` | String | Inherited | Scalar |
+| `session-retention` | String | `keep` | Scalar |
+| `runs` | Positive safe integer | `3` | Scalar |
+| `compact` | Boolean | `false` | Scalar |
+| `show-token-usage` | Boolean | `false` | Scalar |
+
+#### Scalar and boolean preferences
+
+Resolve the six scalar preferences independently. A CLI value wins in either position relative to `--config`. For example, `--no-compact` overrides a Preset's `compact = true` and leaves its `show-token-usage` value intact. Supplying both `--compact` and `--no-compact` on the command line still causes a conflict.[^bench]
+
+#### Benchmark comparisons and repeatable options
 
 Treat `case`, `codex-model` and `codex-speed` in `[codex-bench]` as one comparison. Across automatic and explicitly selected reserved files, the highest-priority source supplying any comparison key replaces the entire lower-priority comparison. A source supplying only `runs`, retention or display options leaves the comparison intact. An omitted matrix axis inherits from Codex.[^bench]
 
@@ -119,7 +151,7 @@ A Preset and individual CLI flags together form one invocation comparison. If ei
 | Cases A, B | `--case C=fast` after the file | C | A, B, C |
 | Cases A, B | `--codex-model C` | C with inherited speed | Reject incompatible modes |
 | Models A, B and speed `fast` | `--codex-speed standard` after the file | Inherited model at Standard | A and B at Fast and Standard |
-| `runs = 3` | `--runs 1` anywhere | One run | One run |
+| `runs = 3` | `--runs 1` after `codex-bench`, on either side of `--config FILE` | One measured trial per pair | One measured trial per pair |
 
 For example, save these preferences in `benchmark.toml`.
 
@@ -134,7 +166,14 @@ session-retention = "archive"
 cdx-chores codex-bench --case C=fast --runs 1 --config benchmark.toml --case D=standard
 ```
 
-Each round uses **C → A → B → D**. The earlier `--runs 1` wins, giving four warm-ups and four measured trials. Retention remains `archive`. Moving the selector to the end gives **C → D → A → B**. Selecting the same preferences as an Explicit Project file gives **C → D** because the CLI comparison replaces the reserved comparison.
+Each round uses **C → A → B → D**. The earlier `--runs 1` wins and retention remains `archive`. Moving the selector to the end gives **C → D → A → B**. Selecting the same preferences as an Explicit Project file gives **C → D** because the CLI comparison replaces the reserved comparison.
+
+Doctor estimates the workload from resolved file preferences and defaults, including the selected Preset. Individual benchmark flags apply only to the benchmark invocation. In this example the totals happen to match even though the comparisons and measured rounds differ.
+
+| Invocation | Pairs | Warm-ups | Measured trials | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `cdx-chores doctor config --config benchmark.toml` | 2 | 2 | 6 | 8 |
+| Benchmark command above with two additional cases and `--runs 1` | 4 | 4 | 4 | 8 |
 
 Reject cases mixed with either matrix axis within one `[codex-bench]` section, within CLI arguments or across a Preset and CLI arguments. For a Preset conflict, identify the file setting and conflicting flag. A selector between two `--runs` flags still leaves a duplicate CLI option.
 
@@ -169,7 +208,15 @@ Preserve Doctor's section statuses. A section with its own error is `invalid`. A
 
 Check the combined workload only after resolving valid values and composing repeatable entries. Count duplicates, matrix products and warm-ups before expansion. A smaller override can recover from an unsafe combined total.[^counts]
 
-Keep `doctor config` focused on discovery, loaded files, effective preferences, existing workload estimates and issues. Preserve `--json` and `--help` as its only local options. Reject `doctor --json config` and workflow flags. Preserve the existing report structure, masking, exit behavior and Interactive startup snapshot. Reflect the selected roles and new `[cli]` preferences within those reports.[^doctor]
+Keep `doctor config` focused on discovery, loaded files, effective preferences, the configured workload and issues. Preserve `--json` and `--help` as its only local options. Reject `doctor --json config` and workflow flags. Preserve the existing report structure, masking, exit behavior and Interactive startup snapshot.[^doctor]
+
+#### Source attribution and shared selections
+
+In text and JSON, distinguish automatic User and Project selections from Explicit User, Explicit Project and Preset selections. Keep the selection source (`user`, `project` or `explicit`) and identify the role of the named file in `configuration.sources`. Each shared selection must point to the selection that supplies the file, even when several paths have the same masked label.
+
+For example, if the User and Project selections and a custom Preset all refer to one TOML file, show both automatic selections as shared with the Preset. Attribute the effective values to the explicit selection and report each issue once.
+
+When benchmark execution rejects a conflict or an unsafe workload, identify every contributing setting and its source. If a Preset and CLI flags both supply cases, name both contributors to `case` and the source of the effective `runs` for a workload error. Keep these invocation details in the benchmark diagnostic. Doctor only sees the configured comparison.
 
 For file-supplied values, show the source and supplying section in text and preserve `source` and `sourceSection` in JSON. In this example, a Preset overrides the Project's color suppression setting and leaves its path style intact.
 
@@ -224,7 +271,11 @@ During execution, suppose the simulated catalog advertises Fast for `model-a` an
 
 Use a short note in the configuration guide naming the first canary that ships the revision. Suggested wording for that release follows.
 
-> `--config` now supplements automatic User and Project settings. Use `--no-auto-config --config FILE` to isolate a file. Isolated files act as Presets, so repeatable benchmark options can add trials. Global configuration and display options can appear around subcommands. Supply each once, including aliases.
+> `--config` now supplements automatic User and Project settings. Use `--no-auto-config --config FILE` to isolate a file. Global configuration and display options can appear around subcommands. Supply each once, including aliases.
+>
+> Isolated files act as Presets. Benchmark comparison flags previously replaced the file comparison. They now combine with Preset entries, which can add trials or cause conflicts. For example, Preset cases conflict with `--codex-model` or `--codex-speed`. To choose the entire comparison on the command line, keep only scalar benchmark settings in the isolated Preset.
+>
+> Use `doctor config` to inspect the configured workload. Benchmark flags such as `--case` and `--runs` can change the comparisons and trial counts when you run the benchmark.
 
 Call out that inherited settings can change the provider, workload and session retention, including deletion of newly created sessions. Show how to compare `doctor config --config FILE` with `doctor config --no-auto-config --config FILE` before running a workflow. Align command help, the README, affected guides and editor examples with the shipping behavior.
 
@@ -240,13 +291,21 @@ These checks describe expected behavior for the revision.
 
 | Scenario | Condition | Expected outcome |
 | --- | --- | --- |
-| Global option placement | Move options around command names and complete local options. Include required values and `--`. | Preserve local values and the end of options. Help and version skip discovery. |
+| Global option placement | Move global options around command names and complete local options. Include `--`. | Tokens after `--` stay positional. Help and version skip discovery. |
+| Local argument boundaries | Exercise existing command tests for required values that resemble selectors or display flags. Compare `--no-auto-config` with `--no-config`. | Preserve existing parsing outcomes. A token consumed as a local value neither selects files nor counts as a duplicate global option. |
 | Conflicting selectors | Combine `--config FILE` with `--no-config` in either order. | Reject before discovery. Check all eight selector combinations against the selector table. |
 | Repeated global option | Supply `--absolute` and `--abs` in either order, repeat a theme or repeat a selector. | Reject each duplicate, including identical values across subcommands. |
 | Discovery | Vary Unix and Windows roots, valid and invalid XDG overrides, shadowed candidates and overlapping User and Project directories. | Select the expected files and roles. Never probe disabled scopes. |
 | File identity | Exercise three distinct files, pairwise and three-way overlaps, directory aliases, file links and POSIX parent traversal. | Apply each physical file once. Report conflicting formats once. |
-| Benchmark composition | Compare reserved files and Presets with split CLI lists, duplicates, both matrix axes and scalar overrides. | Simulated trial order and counts follow the selected role. Individual scalar flags win in every position. |
+| Shared selections | Select one file through User, Project and a custom Preset. Repeat with a reserved explicit name. | Both Doctor formats link each shared selection to the winning role and attribute values and issues once. |
+| Benchmark preferences | Check all nine keys across file roles using separate case and matrix examples. | Each role accepts the same keys and value types. |
+| Benchmark flag placement | Move `--config FILE` around `codex-bench` and `--runs 1`. Also try `cdx-chores --runs 1 codex-bench`. | Accept the selector in all three positions. Reject `--runs` before `codex-bench`. |
+| Boolean overrides | Override Preset values with `--no-compact` and `--show-token-usage` on either side of `--config`. | Both CLI values win. Opposing CLI flags for the same key still conflict. |
+| Partial matrix replacement | Select a Preset supplying only `codex-speed` over a Project matrix with `runs = 5`. | The benchmark uses the Preset speeds, inherits the model from Codex and keeps five measured trials per pair. |
+| Benchmark composition | Compare reserved files and Presets with split CLI lists, duplicates, both matrix axes and scalar overrides. | Simulated trial order and counts follow the selected role. Scalar flags win regardless of selector placement. |
+| Configured workload | Compare Doctor with the simulated four-case invocation above. | Doctor counts two pairs and six measured trials. Execution schedules four pairs and four measured trials. |
 | Conflicting benchmark selections | Combine Preset cases with `--codex-model` before or after the selector. | Identify both selections and reject before Codex starts. |
+| Combined workload diagnostics | Add CLI cases to a Preset so that the combined workload exceeds the safe limit at the resolved run count. | Reject before expansion and identify both sources of cases and the source of `runs`. |
 | Overridden configuration error | Supply `runs = -1` in a loaded file and `--runs 1` on the CLI. | Block the benchmark. A smaller override can reduce an unsafe workload when each input is valid. |
 | Rejected helper preference | Use standalone `codex-speed = "inherit"` in the first scenario. | Block direct helpers and both Interactive entry points. Both Doctor formats retain exactly the three display settings and sources under `[cli]`. A simulated benchmark displays an absolute prompt file path without color. |
 | Rejected display preference | Set `path-style = "abs"` in `[cli]`. | Block configuration-dependent execution globally. Doctor reports the issue and suppresses all effective settings. |
