@@ -24,6 +24,8 @@ test("benchmark help explains shared runs, inheritance, retention and both outpu
   expect(help).toContain("CLI comparisons replace User and Project comparisons");
   expect(help).toContain("A Preset adds cases or matrix entries at --config in command-line order");
   expect(help).toContain("--no-auto-config --config FILE");
+  expect(help).toContain("Preset cases conflict with matrix flags");
+  expect(help).toContain("before benchmark flags apply");
   expect(help).toContain("--json Write one JSON report to stdout");
 });
 

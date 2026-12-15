@@ -28,6 +28,14 @@ export function registerDoctorCommand(
     .description("Inspect configuration sources, preferences and issues without running workflows")
     .helpOption("--help", "Display help for configuration inspection")
     .option("--json", "Output one JSON configuration report")
+    .addHelpText(
+      "after",
+      "\nCompare preferences with and without automatic User and Project files\n" +
+        "  cdx-chores doctor config --config benchmark.toml\n" +
+        "  cdx-chores doctor config --no-auto-config --config benchmark.toml\n" +
+        "  cdx-chores doctor config --no-config\n\n" +
+        "The workload includes file settings and defaults. Benchmark flags apply only to codex-bench.",
+    )
     .action(async (options: { json?: boolean }) => {
       if (!options.json) await runtime.preparePalette?.(runtime.stdout);
       process.exitCode = showDoctorConfiguration(runtime, options.json);

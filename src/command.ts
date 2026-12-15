@@ -58,7 +58,9 @@ async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCl
     .description("CLI chores toolkit for file/media/document workflow helpers")
     .addHelpText(
       "after",
-      "\nRun 'cdx-chores doctor config' to inspect file selection and effective settings.",
+      "\nUse each configuration or display option once, before or after a command or subcommand.\n" +
+        "Keep each option with its value. --absolute and --abs are the same option.\n" +
+        "Run 'cdx-chores doctor config' to inspect file selection and effective settings.",
     )
     .showHelpAfterError()
     .option("--absolute, --abs", "Show absolute paths in CLI output", false)

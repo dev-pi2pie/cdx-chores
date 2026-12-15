@@ -233,7 +233,9 @@ export function registerCodexBenchCommand(program: Command, runtime: CliRuntime)
         "CLI comparisons replace User and Project comparisons, including explicitly selected reserved files.\n" +
         "A Preset adds cases or matrix entries at --config in command-line order. Duplicates are kept.\n" +
         "Use --no-auto-config --config FILE to load any file alone as a Preset.\n" +
-        "Other flags override only their matching file settings. Inspect with doctor config.\n" +
+        "Preset cases conflict with matrix flags. To choose all pairs on the CLI, omit comparison keys\n" +
+        "from the Preset. Other flags override only their matching file settings.\n" +
+        "Use doctor config to inspect the workload before benchmark flags apply.\n" +
         "Each combination or case occurrence gets one warm-up before its measured trials.\n" +
         "Cases run in input order each round. Repeated pairs share a summary row.\n\n" +
         "Examples\n" +

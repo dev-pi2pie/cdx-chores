@@ -143,7 +143,10 @@ test("configuration help and invalid usage skip discovery, inspection skips depe
     try {
       const help = await invoke(cwd, "--config", "missing.toml", "doctor", "config", "--help");
       expect(help.status).toBe(0);
-      expect(help.out).toContain("doctor config");
+      expect(help.out).toContain("doctor config --config benchmark.toml");
+      expect(help.out).toContain("doctor config --no-auto-config --config benchmark.toml");
+      expect(help.out).toContain("doctor config --no-config");
+      expect(help.out).toContain("Benchmark flags apply only to codex-bench");
       expect(
         await invoke(
           cwd,

@@ -118,16 +118,29 @@ test.each([
       async ({ options, trace }) => {
         const filename = args.includes(reserved) ? "cdx-chores.toml" : "benchmark.toml";
         await writeFile(join(options.cwd, filename), cases);
-        if (filename === "benchmark.toml" && order === "CABD") {
+        if (order === "CABD") {
+          const isolated = args.includes("--no-auto-config");
           const inspect = await startFixtureCli(
             options,
-            ["doctor", "config", "--config", filename, "--json"],
+            [
+              "doctor",
+              "config",
+              ...(isolated ? ["--no-auto-config"] : []),
+              "--config",
+              filename,
+              "--json",
+            ],
             guard,
           ).completion;
           expect(inspect.ok, inspect.stderr).toBe(true);
-          expect(JSON.parse(inspect.stdout).configuration.sections["codex-bench"].workload).toEqual(
-            { pairs: 2, warmups: 2, measured: 6, total: 8 },
-          );
+          const configuration = JSON.parse(inspect.stdout).configuration;
+          expect(configuration.mode).toBe(isolated ? "explicit" : "combined");
+          expect(configuration.sections["codex-bench"].workload).toEqual({
+            pairs: 2,
+            warmups: 2,
+            measured: 6,
+            total: 8,
+          });
           expect(await trace()).toEqual([]);
         }
         const run = await startFixtureCli(options, [...args, "--json"], guard).completion;
