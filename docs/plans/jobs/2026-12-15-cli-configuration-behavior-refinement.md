@@ -89,3 +89,21 @@ At `56b4960a`, focused `bun test` runs passed 22 unit and 31 application cases o
 #### Review
 
 Independent review of `9691b355..3f267ccc` found that the new benchmark cases could time out before the synthetic process completed cleanup. The per-case timeout now covers the execution deadline, grace period and cleanup allowance. The implementation, independent, coverage and maintainability reviews of `9691b355..56b4960a` found no remaining actionable issues. The subsequent documentation commit records the results and marks both outcomes complete.
+
+### 3.2 Benchmark composition and execution
+
+[Argument parsing](../../../src/cli/program/argv.ts) records how many cases, models and speeds precede `--config`. The [resolver](../../../src/cli/configuration/comparison.ts) inserts Preset entries at those positions and preserves duplicates. An invocation comparison replaces the entire reserved comparison. Scalar flags still win on either side of the selector. [Startup](../../../src/cli/program/configuration.ts) passes the resolved lists to the benchmark and reports conflicting selections or unsafe totals before reading the prompt or starting Codex.
+
+#### Verification
+
+At `42049ff5`, `bun run test:integration:app` passed 2,911 cases on each of macOS and Linux ARM64 with no failures or skips. After the test timeout correction at `8b101a5d`, `bun run test:unit` passed 2,852 cases on each platform. Focused `bun test` runs passed 26 resolver, validation and argument cases, 18 discovery, argument and Doctor cases, and 48 application cases on each platform. The two unit selections overlap. Windows discovery used simulated inputs only.
+
+The [composition tests](../../../test/codex-benchmark/benchmark-composition.app.test.ts) cover all nine keys across five roles. Doctor counted two configured pairs, two warm-ups and six measured trials. With two CLI cases and `--runs 1`, the synthetic server recorded C, A, B, D in both rounds, with four warm-ups and four measured trials. Moving the selector to the end gave C, D, A, B. Selecting the reserved Project file gave C, D. Tests also checked duplicate matrix entries, retention operations and unavailable tiers without fallback. [Rejected invocations](../../../test/codex-benchmark/benchmark-validation.app.test.ts) identified contributing settings and flags and left the startup trace empty.
+
+At `8b101a5d`, `bun run build` and 17 built CLI checks on Node.js 26.15.0 passed on each platform. No prompts went to a live provider. `bun run lint`, `bun run format:check`, the scoped type check and `git diff --check` passed on macOS. The unrestricted `bunx tsc --noEmit` passed on Linux ARM64 and reproduced only the five baseline errors on macOS.
+
+#### Review
+
+Independent review of `8c2c7a80..42049ff5` and `9691b355..42049ff5` found that the [Doctor count tests](../../../test/codex-benchmark/benchmark-configuration.app.test.ts) could time out before their sequential launches finished. The affected benchmark tests now allow 15 seconds per launch, including cleanup. The process deadlines are unchanged. A six-second synthetic Doctor delay passed on both platforms.
+
+The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 3.2 (`8c2c7a80..8b101a5d`) or cumulative Phase 3 (`9691b355..8b101a5d`). The subsequent documentation commit records these results and marks all four outcomes complete.
