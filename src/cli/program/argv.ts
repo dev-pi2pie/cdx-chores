@@ -1,5 +1,7 @@
 import type { Command } from "commander";
+import { comparisonKeys } from "../../configuration-schema.mjs";
 import type { FileMode } from "../configuration/paths";
+import type { ComparisonOffsets } from "../configuration/schema";
 import { CliError } from "../errors";
 import { parseCliColorTheme, type CliColorTheme } from "../palette";
 
@@ -10,8 +12,26 @@ interface NormalizedCliArgv {
   files: FileMode;
   // Insertion point in the normalized argv, including the two process arguments.
   configArgvIndex?: number;
+  comparisonOffsets?: ComparisonOffsets;
   themeError?: string;
   displayPathStyle?: "absolute";
+}
+
+// Commander parses the values. Count only complete options before the insertion point,
+// skipping required arguments even when they look like another comparison flag.
+function comparisonOffsets(argv: string[], end: number, command: Command) {
+  const offsets: ComparisonOffsets = {};
+  for (let i = 3; i < end; i++) {
+    const token = argv[i]!;
+    const equals = token.indexOf("=");
+    const flag = equals === -1 ? token : token.slice(0, equals);
+    const option = command.options.find((entry) => entry.long === flag || entry.short === flag);
+    if (!option?.required) continue;
+    if (equals === -1) i++;
+    const key = comparisonKeys.find((k) => option.long === "--" + k);
+    if (key) offsets[key] = (offsets[key] ?? 0) + 1;
+  }
+  return offsets;
 }
 
 function usage(message: string): never {
@@ -149,6 +169,10 @@ export function normalizeCliArgv(argv: string[], program: Command): NormalizedCl
     colorTheme,
     files: resolveFiles(seen, configPath),
     configArgvIndex,
+    comparisonOffsets:
+      command.name() === "codex-bench" && configArgvIndex !== undefined
+        ? comparisonOffsets(normalized, configArgvIndex, command)
+        : undefined,
     themeError,
     displayPathStyle: seen.has("--absolute") ? "absolute" : undefined,
   };

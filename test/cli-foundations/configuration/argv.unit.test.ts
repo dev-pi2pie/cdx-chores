@@ -11,6 +11,7 @@ function parse(...args: string[]) {
     .option("--case <pair>")
     .option("--codex-model <model>")
     .option("--codex-speed <speed>")
+    .option("--prompt-file <path>")
     .option("--runs <count>");
   return normalizeCliArgv(["node", "cdx-chores", ...args], program);
 }
@@ -152,4 +153,36 @@ test("the named file retains one insertion point among repeated cases and matrix
       expect(result.argv.slice(result.configArgvIndex)).toEqual([...after]);
     }
   }
+});
+
+test("benchmark insertion counts parsed occurrences per axis and skips flag-shaped data", () => {
+  expect(parse("--config=f.toml", "codex-bench", "--case", "A=fast").comparisonOffsets).toEqual({});
+  expect(
+    parse(
+      "codex-bench",
+      "--case=A=fast",
+      "--case",
+      "A=fast",
+      "--no-color",
+      "--config",
+      "f.toml",
+      "--case=B=fast",
+    ).comparisonOffsets,
+  ).toEqual({ case: 2 });
+  expect(
+    parse(
+      "codex-bench",
+      "--prompt-file",
+      "--codex-speed",
+      "--codex-model=one",
+      "--codex-speed",
+      "standard",
+      "--codex-model",
+      "two",
+      "--config=f.toml",
+      "--codex-speed=fast",
+    ).comparisonOffsets,
+  ).toEqual({ "codex-model": 2, "codex-speed": 1 });
+  expect(parse("codex-bench", "--", "--config=f.toml").comparisonOffsets).toBeUndefined();
+  expect(parse("data", "--config=f.toml", "query", "codex").comparisonOffsets).toBeUndefined();
 });
