@@ -19,6 +19,32 @@ import { pathExists } from "../../support/path-fixtures";
 import { formatMdPdfProjectCodexHandoffReview } from "../../../../src/cli/markdown-pdf/project-codex/summary";
 
 describe("Markdown PDF Project Codex prepared handoff", () => {
+  test("withholds a misleading command without rewriting the public handoff", async () => {
+    await withTempFixtureDir("md-pdf-project-command-display", async (fixtureDir) => {
+      const { runtime } = createActionTestRuntime({ cwd: fixtureDir });
+      await writeFile(join(fixtureDir, "base.yml"), BASE_PROFILE, "utf8");
+      await writeFile(join(fixtureDir, "notes\tdraft.md"), "# Notes\n", "utf8");
+      await writeFile(join(fixtureDir, "cover.png"), minimalPng(1200, 800));
+      const prepared = await prepareMdPdfProjectCodex(runtime, {
+        baseProfile: "base.yml",
+        input: "notes\tdraft.md",
+        coverImage: "cover.png",
+        dryRun: true,
+        profileCodexRunner: async () => adaptedProfileResponse(),
+        templateCodexRunner: async () => adaptedTemplateResponse(),
+      });
+      const reportArtifact = prepared.binding.reportArtifact;
+      const review = formatMdPdfProjectCodexHandoffReview({
+        finalProfile: prepared.profilePhase.finalProfile,
+        platform: runtime.platform,
+        reportArtifact,
+      }).join("\n");
+      expect(review).toContain("Follow-up render: Enter the command manually");
+      expect(review).not.toContain("Follow-up render: cdx-chores");
+      expect(reportArtifact.followUpRenderCommand?.args).toContain("notes\tdraft.md");
+    });
+  });
+
   test("escapes formatting controls in the page-number summary", async () => {
     await withTempFixtureDir("md-pdf-project-page-label-display", async (fixtureDir) => {
       await writeFile(
@@ -35,9 +61,11 @@ describe("Markdown PDF Project Codex prepared handoff", () => {
       prepared.binding.reportArtifact.unsupportedDirections.push("Unsupported\u202e\u2028 result");
       const review = formatMdPdfProjectCodexHandoffReview({
         finalProfile: prepared.profilePhase.finalProfile,
+        platform: "win32",
         hasExplicitPageInformation: true,
         reportArtifact: prepared.binding.reportArtifact,
       }).join("\n");
+      expect(review).toContain("Follow-up render: POSIX shell: cdx-chores");
       expect(review).toContain("\\u202e");
       expect(review).toContain("\\u2028");
       expect(review).toContain("Part 1/2");

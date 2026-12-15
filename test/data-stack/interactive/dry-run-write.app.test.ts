@@ -82,6 +82,16 @@ describe("interactive data stack dry run write", () => {
     );
   });
 
+  test("keeps a leading dash in the plan filename out of replay option parsing", () => {
+    const result = runDataStackInteractiveHarness({
+      selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
+      optionalPathQueue: [undefined, "-plan.json"],
+      confirmQueue: [false, true, true],
+    });
+    expect(result.stackPlanWrites[0]?.path).toEndWith("-plan.json");
+    expect(stripAnsi(result.stderr)).toContain("cdx-chores data stack replay ./-plan.json");
+  });
+
   test("omits the copyable replay command when a path contains a tab", () => {
     const result = runDataStackInteractiveHarness({
       selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],

@@ -67,6 +67,15 @@ test("follow-up commands quote absolute paths as literal shell arguments", () =>
     tailArgs: [],
   });
   expect(header).toContain("--source '$sheet'");
+  const relative = {
+    ...options,
+    runtime: { ...runtime, displayPathStyle: "relative" as const },
+    inputPath: cwd + "/--help.xlsx",
+    artifactPath: cwd + "/-plan.json",
+  };
+  expect(buildSourceShapeFollowUpCommand(relative)).toContain(
+    "extract ./--help.xlsx --input-format excel --source-shape ./-plan.json",
+  );
   const windows = buildSourceShapeFollowUpCommand({
     ...options,
     runtime: { ...runtime, platform: "win32" },
