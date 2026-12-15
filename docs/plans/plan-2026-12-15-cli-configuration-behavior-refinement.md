@@ -55,9 +55,9 @@ See [Phase 1 verification and review](jobs/2026-12-15-cli-configuration-behavior
 
 Update [path selection](../../src/cli/configuration/paths.ts) and [discovery](../../src/cli/configuration/discovery.ts) to handle automatic searches and the named file independently. Record the source, role and state for the reporting contract in Phase 5.
 
-- [ ] Select at most one automatic User file, one automatic Project file and one named file, including a shadowed candidate. Skipped scopes receive no probes. An unsuccessful search or failed named selection leaves the requested mode unchanged.
-- [ ] Classify the [five roles](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#source-attribution-and-shared-selections) using the requested filename and effective containing directory. Verify User roots, XDG overrides and fallbacks on Unix and Windows, Project priority in an overlapping directory, directory aliases and POSIX symlink traversal before `..`.
-- [ ] Verify a custom final filename remains a Preset across links. With automatic discovery disabled, even a reserved filename selects a Preset.
+- [x] Select at most one automatic User file, one automatic Project file and one named file, including a shadowed candidate. Skipped scopes receive no probes. An unsuccessful search or failed named selection leaves the requested mode unchanged.
+- [x] Classify the [five roles](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#source-attribution-and-shared-selections) using the requested filename and effective containing directory. Verify User roots, XDG overrides and fallbacks on Unix and Windows, Project priority in an overlapping directory, directory aliases and POSIX symlink traversal before `..`.
+- [x] Verify a custom final filename remains a Preset across links. With automatic discovery disabled, even a reserved filename selects a Preset.
 
 ### 2.2 Shared physical files
 

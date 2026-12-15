@@ -33,3 +33,21 @@ At `487be14e`, `bun run test:unit` passed 2,843 cases and `bun run test:integrat
 ### Review
 
 The implementation review and independent review of `060cb22f..487be14e` found no actionable issues. The coverage and maintainability reviews reached the same conclusion. The subsequent checklist and evidence update changes documentation only.
+
+## Phase 2. Configuration discovery, file roles and identity
+
+### 2.1 Discovery and classification
+
+[Discovery](../../../src/cli/configuration/discovery.ts) now selects automatic and named files independently and records skipped scopes. [Classification](../../../src/cli/configuration/paths.ts) compares the requested final filename and containing directory against the working directory and all effective User directories. Project takes priority on overlap. A custom filename stays a Preset across links. Startup still loads a named file alone pending the shared-file work in 2.2.
+
+#### Verification
+
+At `43ce6665`, `bun run test:unit` passed 2,846 cases on both macOS and Linux ARM64. `bun run test:integration:app` passed 2,890 cases on macOS. On Linux ARM64, focused Bun runs passed 17 unit cases and 21 application cases across discovery, argument normalization, Doctor, loading and startup.
+
+[Discovery tests](../../../test/cli-foundations/configuration/discovery.unit.test.ts) covered XDG overrides, fallbacks, shadowed selections, skipped probes and simulated Windows paths. [Native fixtures](../../../test/cli-foundations/configuration/loader.app.test.ts) covered directory aliases, POSIX parent traversal and custom names on symbolic and hard links. Additional checks on case-sensitive and case-insensitive filesystems verified reserved filename spelling, candidate order and inaccessible User directories. Windows filesystem behavior remains unverified.
+
+`bun run lint`, `bun run format:check`, the scoped type check and `git diff --check` passed on macOS. `bunx tsc --noEmit` passed on Linux ARM64 and reproduced only the five baseline errors on macOS.
+
+#### Review
+
+The implementation and independent reviews of `a58c11ef..43ce6665` found no actionable issues. Coverage and maintainability reviews agreed. The following documentation commit records these results and checks off the three discovery outcomes.
