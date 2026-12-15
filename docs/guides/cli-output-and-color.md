@@ -177,7 +177,7 @@ The presence of `NO_COLOR` disables color; its value is not interpreted.
 
 An empty `NO_COLOR` value also disables styling. The shared picocolors wrapper sets color eligibility explicitly, so `FORCE_COLOR` does not override this policy. See [Environment Variables](environment-variables.md) for environment controls used elsewhere in the CLI.
 
-An eligible TTY can still draw progress with `--no-color` or `NO_COLOR`. Cursor movement and line clearing remain active for that view without ANSI color styling.
+When color is disabled, Interactive shows text suggestions and default paths without dimming them. On a TTY, prompts and progress indicators still move the cursor and clear lines.
 
 ## Waiting and Progress
 

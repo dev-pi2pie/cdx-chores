@@ -306,3 +306,19 @@ At `62e382c6`, lint, formatting, type checking and the build passed on tracked f
 ### Review
 
 Review through `e96cb1e5` found an ambiguous speed default and a gap in root option coverage. Help now states the default explicitly. The [root test](../../../test/cli-foundations/commands/root-ux.app.test.ts) checks visible selectors, display options and the shared path aliases. Hiding `--color-theme` made the check fail. Implementation and independent reviews found no outstanding issues in `4e252f04..62e382c6`.
+
+## 2026-12-15 follow-up. Benchmark refusal tests
+
+The macOS report showed two five-second timeouts and a third failure without an error trace. All three passed in isolation. With one CPU available on Linux ARM64, nine of ten concurrent benchmark rows timed out. As of `e10da45d`, the [submission evidence tests](../../../test/codex-benchmark/turn-recovery.app.test.ts) run one caller and its app-server at a time. All ten rows passed under the same constraint with 136 assertions. Both callers retain the same cases and deadlines.
+
+## 2026-12-15 follow-up. Inline prompt color
+
+At `503b0137`, [inline suggestions and hints](../../guides/cli-output-and-color.md#disable-color-explicitly) follow the effective color setting and output stream. All 54 focused tests passed on Linux ARM64 and macOS ARM64 with `NO_COLOR` absent and empty. Interactive rename checks covered file, flag and environment overrides, color-enabled output, completion and simple input.
+
+### Verification of both fixes
+
+At `503b0137`, Linux ARM64 passed `test:unit` and `test:integration:app`. macOS ARM64 passed `test:all` with 2,866 Unit, 2,933 Application, 21 Codex and 114 Pandoc cases. Application took 416.39 seconds on macOS, leaving 3.61 seconds before the suite deadline. No live model requests ran.
+
+Both platforms retained the same 2,933 Application cases as `0c62b7a8`. JUnit now counts 262 existing assertions from the serialized rows and seven new prompt assertions. Lint, formatting, type checking and the build passed on tracked files. The full macOS checkout reproduced the five [baseline errors](#baseline).
+
+Implementation and independent reviews found no outstanding issues in `0c62b7a8..503b0137` or the full `canary...dev` diff (`a359738e..503b0137`).
