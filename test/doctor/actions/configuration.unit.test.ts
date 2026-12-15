@@ -159,6 +159,64 @@ test("configuration wraps escaped paths, wide values and sources without droppin
   }
 });
 
+test("discovery keeps fields intact before moving notes and stacking long roles", async () => {
+  const { evidence } = await discover(
+    {
+      mode: "combined",
+      path: "cdx-chores.toml",
+      cwd: "/work",
+      platform: "linux",
+      env: { HOME: "/home/test" },
+      directoryId: async () => undefined,
+    },
+    async (path) => (path === "/work/cdx-chores.toml" ? "present" : "missing"),
+  );
+  const alias = "./cdx-chores.toml";
+  Object.assign(evidence.sources[1]!, { state: "shared", sharedWith: "explicit" });
+  const snapshot = resolveConfiguration({
+    discovery: evidence,
+    files: [
+      {
+        source: "explicit",
+        alias,
+        format: "toml",
+        text: "",
+        result: parseStructuredData("", "toml"),
+      },
+    ],
+  });
+  function render(columns: number, isTTY = true, json = false) {
+    const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+    Object.assign(stdout, { isTTY, columns });
+    runtime.configuration = snapshot;
+    expect(showDoctorConfiguration(runtime, json)).toBe(0);
+    return stripVTControlCharacters(stdout.text);
+  }
+  const wide = render(120);
+  expect(render(8, false)).toBe(wide);
+  expect(render(8, true, true)).toBe(render(120, false, true));
+  for (const [key, value, note] of [
+    ["Discovery", "combined", "(automatic + explicit)"],
+    ["Project", alias, "· shared with Explicit Project"],
+    ["Explicit Project", alias, ""],
+  ] as const) {
+    const row = wide.split("\n").find((line) => line.startsWith("  " + key + " "))!;
+    const base = row.slice(0, row.indexOf(value) + value.length);
+    expect(row).toBe(base + (note ? " " + note : ""));
+    expect(render(getDisplayWidth(row))).toContain(row + "\n");
+    if (note) {
+      expect(render(getDisplayWidth(row) - 1)).toContain(base + "\n    " + note);
+      expect(render(getDisplayWidth(base))).toContain(base + "\n");
+    }
+    expect(render(getDisplayWidth(base) - 1)).toContain("  " + key + "\n    " + value);
+  }
+  for (const width of [34, 21, 8]) {
+    const lines = render(width).split("\n");
+    expect(lines.every((line) => getDisplayWidth(line) <= width)).toBe(true);
+    expect(lines.join("").replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
+  }
+});
+
 test("compact discovery distinguishes empty searches, unavailable roots and disabled files", async () => {
   for (const mode of ["empty", "unavailable", "xdg", "disabled"] as const) {
     const windows = mode === "xdg";

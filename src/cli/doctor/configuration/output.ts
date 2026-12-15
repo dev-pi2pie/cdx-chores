@@ -27,15 +27,19 @@ export function configurationOutput(runtime: CliRuntime) {
     write(safeTerminalText(text));
   }
 
-  function heading(label: string, status = "") {
+  function heading(label: string, status = "", note = "") {
     const style = status.startsWith("invalid") || status === "blocked" ? error : plain;
     const gap = label.endsWith(":") ? " " : "  ";
     if (!status || !fits(label + gap + status)) {
       write(label, pc.bold);
       if (status) write(status, style, "  ");
+    } else if (note && fits(label + gap + status + " " + note)) {
+      printLine(stdout, pc.bold(label) + gap + style(status) + pc.dim(" " + note));
       return;
+    } else {
+      printLine(stdout, pc.bold(label) + gap + style(status));
     }
-    printLine(stdout, pc.bold(label) + gap + style(status));
+    if (note) write(note, pc.dim, "    ");
   }
 
   function diagnostic(code: string, detail: string) {
@@ -49,7 +53,7 @@ export function configurationOutput(runtime: CliRuntime) {
   }
 
   function field(key: string, value: string, note = "", width = 12) {
-    const label = "  " + padToDisplayWidth(key, Math.max(width, getDisplayWidth(key) + 2));
+    const label = "  " + (width ? padToDisplayWidth(key, width) : key + " ");
     const text = safeTerminalText(value);
     const suffix = note ? " " + note : "";
     const style = text === "inherited" && !note ? pc.dim : plain;
@@ -57,8 +61,12 @@ export function configurationOutput(runtime: CliRuntime) {
       printLine(stdout, label + style(text) + (note ? pc.dim(suffix) : ""));
       return;
     }
-    write(key, plain, "  ");
-    write(text, style, "    ");
+    if (fits(label + text)) {
+      printLine(stdout, label + style(text));
+    } else {
+      write(key, plain, "  ");
+      write(text, style, "    ");
+    }
     if (note) write(note, pc.dim, "    ");
   }
 

@@ -1,4 +1,5 @@
 import type { Preference, PreferenceValue } from "../../configuration/schema";
+import { getDisplayWidth } from "../../text-display-width";
 import type { CliRuntime } from "../../types";
 import { describeDiscovery, discoveryNotes, sourceLabel } from "./discovery";
 import { configurationOutput, type ConfigurationOutput } from "./output";
@@ -14,22 +15,23 @@ function displayValue(value: PreferenceValue | null) {
     .join(", ");
 }
 
-function renderDetails({ line, heading }: ConfigurationOutput, report: ConfigurationHealth) {
-  const mode = [report.mode, discoveryNotes[report.mode]].filter(Boolean).join(" ");
-  heading("Configuration", report.status + " · " + mode);
+function renderDetails({ line, heading, field }: ConfigurationOutput, report: ConfigurationHealth) {
+  heading("Configuration", report.status + " · " + report.mode, discoveryNotes[report.mode]);
   line("  cdx-chores " + report.packageVersion);
   for (const root of report.roots) {
     line("  " + root.variable + "  " + root.state + (root.origin ? " (" + root.origin + ")" : ""));
   }
   for (const source of report.sources) {
-    const parts = [
-      sourceLabel(report, source.source),
-      source.selected?.alias,
+    const label = sourceLabel(report, source.source);
+    const details = [
       source.selected?.format,
       source.sharedWith ? "shared with " + sourceLabel(report, source.sharedWith) : source.state,
       source.validation,
-    ];
-    line("  " + parts.filter(Boolean).join(" · "));
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (source.selected) field(label + " ·", source.selected.alias, "· " + details, 0);
+    else line("  " + label + " · " + details);
     if (source.candidates.length > 1) {
       line("    Search order");
       for (const candidate of source.candidates) line("      " + candidate.alias);
@@ -54,9 +56,9 @@ export function renderConfigurationHealth(
     for (const label of unavailable) line("  " + label + " discovery unavailable");
     if (showEmptyProject) line("  Project: no config file");
     for (const { label, path, note } of loaded)
-      line("  " + label + ": " + path + (note ? " · " + note : ""));
+      output.field(label + ":", path, note ? "· " + note : "", 0);
     for (const { label, path, note } of failed)
-      line("  " + label + ": " + path + " · failed" + (note ? " · " + note : ""));
+      output.field(label + ":", path, "· failed" + (note ? " · " + note : ""), 0);
   }
   for (const issue of report.issues) {
     output.diagnostic(issue.code, issue.scope + " · " + issue.message);
@@ -87,7 +89,8 @@ function renderDiscovery(
     if (!rows.length) continue;
     line();
     heading(title);
-    for (const { label, path, note } of rows) field(label, path, note ? "· " + note : "");
+    const width = Math.max(12, ...rows.map(({ label }) => getDisplayWidth(label) + 2));
+    for (const { label, path, note } of rows) field(label, path, note ? "· " + note : "", width);
   }
 }
 
