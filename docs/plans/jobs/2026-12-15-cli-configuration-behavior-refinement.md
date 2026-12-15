@@ -208,4 +208,46 @@ Implementation, independent, coverage, maintainability and security reviews foun
 
 In a reported macOS `bun run test:all` run, Application passed in 370.4 seconds. The Pandoc suite received `SIGTERM` at 30,017 ms under its own 30-second limit. Bun reported 113 passes and one failure. The active [highlighting fixture](../../../test/markdown-pdf/direct/code-highlight.pandoc.test.ts) was cancelled before writing `inert.html`, and fixture export subsequently reported the missing file.
 
-Earlier managed timeouts accompanied direct passes of all 114 cases in [30.09 seconds](2026-12-13-internal-structured-data-parsing.md#phase-7-resource-limits-compatibility-and-completion) and [32.03 seconds](2026-12-13-unified-cli-configuration.md#regression-checks). [Phase 5.4](../plan-2026-12-15-cli-configuration-behavior-refinement.md#54-pandoc-managed-suite-execution-reliability) assigns development and before-and-after profiling to Linux ARM64 to verify that redundant work decreases. Managed macOS measurements will inform the execution budget. The previous cumulative review ends at Phase 5.3. Phase 5.4 implementation and verification remain pending.
+Earlier managed timeouts accompanied direct passes of all 114 cases in [30.09 seconds](2026-12-13-internal-structured-data-parsing.md#phase-7-resource-limits-compatibility-and-completion) and [32.03 seconds](2026-12-13-unified-cli-configuration.md#regression-checks). At `11e64704`, macOS reproduced the timeout with `bun run test:integration:pandoc`. Preflight took 62 ms. Execution received `SIGTERM` at 30,011 ms and stopped at 30,080 ms with 113 passes and one cancellation during the final fixture’s version check. Direct `bun test` completed all 114 cases in 29.53 s. The managed baseline was incomplete, so it supports no speedup estimate. Both platforms used Bun 1.4.5 and Pandoc 3.9.
+
+#### Linux ARM64 profile
+
+At `4073e403`, the [fixture helper](../../../test/markdown-pdf/pandoc-support.ts) reuses successful output from an exact `pandoc --version` call within the test process while the executable path, device, inode, change time and size match. Managed preflight remains independent. Standalone tests still probe the installed executable. The helper imposes no version requirement. Each conversion retains its own process and each fixture retains its own working directory, home and temporary directory.
+
+Temporary instrumentation timed the same six files in one direct `bun test` invocation with `--path-ignore-patterns '**/fixtures/**'` per sample, excluding dependency preparation. First runs took 10.705 s before and 11.979 s after. The table gives medians of three subsequent runs per revision with warm caches. Per-file times sum fixture durations within each file before taking the median.
+
+| Pandoc file | Cases | Conversions | Probes before → after | Fixture ms before → after |
+| --- | ---: | ---: | ---: | ---: |
+| `ast-render` | 92 | 209 | 238 → 1 | 8,053 → 6,820 |
+| `cover-text` | 2 | 2 | 2 → 0 | 71 → 59 |
+| `list-block-boundaries` | 1 | 52 | 2 → 0 | 283 → 275 |
+| `pandoc-language` | 1 | 1 | 1 → 0 | 31 → 26 |
+| `ast-title` | 16 | 19 | 16 → 0 | 252 → 173 |
+| `code-highlight` | 2 | 11 | 2 → 0 | 1,993 → 2,031 |
+
+Median wall time fell from 10.782 to 9.460 s. Pandoc launches fell from 555 to 295, with version checks taking 1,425 → 12 ms and conversions 8,693 → 8,796 ms. Process observation took 3,502 → 2,227 ms and post-exit draining 4,590 → 3,567 ms. These intervals overlap the launch timings and each other. Fixture cleanup took 13 ms in both profiles.
+
+All 114 cases and 294 real conversions remain, including the list and highlighting loops. Title tests check the suppression decision against the reader’s AST. Rendering tests also check conversion routes, published HTML and renderer input. Keeping both preserves distinct diagnostics. The [synthetic Application case](../../../test/markdown-pdf/direct/pandoc-support.app.test.ts) exposed four extra launches against the original helper. It adds one case without changing existing Application cases, prerequisites or the 420-second limit.
+
+#### Verification
+
+At `4073e403`, Linux ARM64 passed `bun run test:integration:pandoc --keep-results` with 29 ms preflight and 9,322 ms execution. Scratch was removed. All 109 exports matched 100 manifests, and later runs left retained results unchanged. Three managed macOS passes took 18.258, 18.135 and 18.058 s.
+
+At `f84c17a1`, Linux ARM64 and then macOS each passed 49 focused cases covering the fixture helper, [fixture ownership and exports](../../../test/test-runner/fixture-context.app.test.ts), [process lifecycle](../../../test/test-runner/process.app.test.ts) and the [missing Pandoc prerequisite](../../../test/test-runner/prerequisites.app.test.ts). Each `bun run test:integration:pandoc` below passed 114 cases with 166 assertions and no skips, failures or errors. No automatic retries ran.
+
+| Platform | Preflight (ms) | Execution including drain (ms) |
+| --- | ---: | ---: |
+| Linux ARM64 | 29 | 9,334 |
+| macOS, three consecutive runs | 96 / 85 / 84 | 17,928 / 18,023 / 18,096 |
+
+Keep the [30-second execution limit](../../../scripts/testing/suites/suite-policy.ts). The slowest final macOS run left 11,904 ms of headroom. On both platforms, a simulated termination during conversion preserved cancellation as the first error and missing `inert.html` as the export error in both retention modes. Ownership checks confirmed shutdown before cleanup. Default runs left no new artifacts.
+
+On both platforms, 12 additional focused Pandoc requirement and Doctor projection tests passed. With simulated versions, [Doctor](../../../src/cli/doctor/report.ts) accepted 2.0, 2.19, 3.1.11.1, 3.9 and 4.0 for the [PDF version requirement](../../../src/cli/markdown-pdf/requirements.ts). It classified 1.19.2 as unsupported and a nonnumeric build as unverified. DOCX checked availability. Managed preflight recorded all six numeric versions and rejected a missing tool or unreadable version. The fixture helper accepted synthetic 1.19.2, 2.19 and 4.0, and rejected a missing executable. Real conversions used 3.9.
+
+`bun run lint`, `bun run format:check`, `bunx tsc --noEmit` and `git diff --check` passed on the tracked revision. The full macOS checkout still reported the five unrelated errors in the [ignored script](#baseline). No live model requests ran. Full `bun run test:all` verification remains in Phase 6.
+
+#### Review
+
+Review through `4073e403` found that replacing the executable after failure could hide cached failures and the default test timeout could interrupt cleanup. The revised test fails once and succeeds with the same executable, with 45 seconds for six child lifecycles. The [plan](../plan-2026-12-15-cli-configuration-behavior-refinement.md#54-pandoc-managed-suite-execution-reliability) and [test catalog](../../references/test-suite-case-matrices.md#markdown-pdf-pandoc-fixtures) clarify the additional synthetic Application case.
+
+Implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 5.4 (`11e64704..f84c17a1`) or cumulative Phase 5 (`05fa6e4e..f84c17a1`). The subsequent documentation commit records the results and marks all four outcomes complete.

@@ -78,6 +78,10 @@ Representative adapter suites are [docx-baseline.app.test.ts](../../test/documen
 
 DOCX adapter regressions use a compiled Node product fixture with fixed runtime assets. The complete review corpus runs in bounded direct compiled-reader batches, while the named [supervised matrix](../../test/document-rename/fixtures/docx-review-matrix.ts) retains production-supervisor coverage and complete observation parity. Both paths preserve reader, evidence, and prompt assertions; a controlled timeout regression verifies owned settlement before fixture removal. Independent frozen expectations and fixture definitions stay under `test/document-rename/fixtures/`; content and drawing unit tests retain additional semantic assertions. Built-format comparisons, resource measurements, and installed-package checks remain explicit manual verification.
 
+### Markdown PDF Pandoc Fixtures
+
+The [fixture helper regression](../../test/markdown-pdf/direct/pandoc-support.app.test.ts) uses a synthetic executable in the Application suite to verify probe failure, successful version reuse, executable replacement and conversion isolation. The `.pandoc.test.ts` files under [rendering](../../test/markdown-pdf/actions/rendering/) and [direct checks](../../test/markdown-pdf/direct/) exercise the installed reader and writer.
+
 ### Video Frames
 
 | Coverage                           | Primary owners                                                                                                           |
