@@ -95,7 +95,7 @@ The CLI reads and applies a shared physical file once at the highest priority. D
 Use the same keys in all three formats. Section names and keys are case-sensitive. Omit the leading `--` from flag names. All sections are optional. Omit `version` and command-specific sections such as `[rename.batch]`.
 
 - **`[cli]`** sets [color and path display](cli-output-and-color.md) for all commands and defaults for [supported direct helpers](codex-execution-configuration.md#command-scope) and Interactive.
-- **`[interactive]`** overrides individual helper settings within the same file. For each key the menu checks `[interactive]` then `[cli]` in the named file, then repeats that order in Project and User files when present. A direct command ignores `[interactive]`.
+- **`[interactive]`** overrides [shared helper preferences](#shared-and-interactive-helper-preferences) for the menu. Direct commands ignore this section.
 - **`[codex-bench]`** has independent execution and display settings. It never inherits helper preferences from `[cli]`.
 
 | Key | `cli` | `interactive` | `codex-bench` |
@@ -116,6 +116,31 @@ Use the same keys in all three formats. Section names and keys are case-sensitiv
 Model and provider IDs preserve case. Theme, path style, speed, effort, retention and duration units accept mixed case. Use `standard`, `fast` or `ultrafast` for speed and `keep` (default), `archive` or `delete` for retention. Helpers default to `low` effort. Benchmarks inherit effort from Codex. See [execution settings](codex-execution-configuration.md) for accepted efforts and model-specific limits.
 
 [Timeouts](codex-timeouts-retries-and-recovery.md) default to `30s`. Use a positive integer followed by `ms`, `s` or `m`, from `1ms` through `10m`. Both `2m` and `2M` mean two minutes.
+
+### Shared and Interactive helper preferences
+
+Set shared defaults in `[cli]`. Omit `[interactive]` if the menu should use the same settings. In this example, Interactive inherits the model and speed from `[cli]` and overrides only the timeout and session retention.
+
+```toml
+[cli]
+codex-model = "gpt-6-luna"
+codex-speed = "fast"
+codex-timeout = "30s"
+session-retention = "archive"
+
+[interactive]
+codex-timeout = "2m"
+session-retention = "keep"
+```
+
+| Setting | Direct helpers that support it | Interactive helpers |
+| --- | --- | --- |
+| Model | `gpt-6-luna` | `gpt-6-luna` |
+| Speed | `fast` | `fast` |
+| Timeout | `30s` | `2m` |
+| Session retention | `archive` | `keep` |
+
+**File priority comes first.** For each key, Interactive checks `[interactive]` and then `[cli]` in the named file, then repeats that search in Project and User files. For example, a Project `[cli]` timeout of `30s` overrides a User `[interactive]` timeout of `2m`. Running `cdx-chores interactive --codex-timeout 5m` overrides both for that invocation.
 
 ## Benchmark comparisons
 
