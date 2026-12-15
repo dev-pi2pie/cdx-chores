@@ -151,3 +151,27 @@ On both platforms, `bun run test:unit` passed 2,861 cases and `bun run test:inte
 Review of `05fa6e4e..5160bf22` found that alignment padding could split a field that fit with one space. The [renderer](../../../src/cli/doctor/configuration/output.ts) now reduces padding before moving notes or stacking fields. Expanded tests cover exact fits and one column less in all three text views, including wide characters and escaped controls.
 
 The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in `05fa6e4e..90a32914`. The subsequent documentation commit records these results and marks all three discovery and reporting outcomes complete.
+
+### 5.2 Effective preferences and diagnostics
+
+[Doctor](../../../src/cli/doctor/configuration/render.ts) now identifies the supplying role and section for each file preference and the responsible role for configuration issues. JSON retains `source` and `sourceSection`. [Projection tests](../../../test/doctor/actions/report-projections.unit.test.ts) compare the same shared-file conflict across summary, details, JSON and dedicated configuration views. [Inspection tests](../../../test/doctor/commands/configuration.app.test.ts) reject workflow flags, block subprocess launches and check that standalone and Interactive Configuration skip dependency checks.
+
+#### Verification
+
+At `03c8d46a`, `bun run test:integration:app` passed 2,927 cases on macOS. On Linux ARM64, 2,926 passed and the [video sequence failure case](../../../test/video/frames/sequence.app.test.ts) reported two written frames instead of four. That case passed on an isolated rerun at the same revision.
+
+At `b74aa5b8`, focused `bun test` runs passed 89 cases on each platform across the four Phase 5.1 selections and [benchmark composition](../../../test/codex-benchmark/benchmark-composition.app.test.ts). Windows coverage used simulated discovery inputs.
+
+`bun run test:unit` passed 2,861 cases on both platforms. `bun run test:integration:app` passed 2,928 cases on macOS. The first Linux ARM64 run passed 2,921 of 2,928, with six [shutdown cleanup](../../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts) failures and one [scheduling](../../../test/test-runner/runner.app.test.ts) failure. A focused rerun passed 57 of 60 shutdown cases. Subsequent runs passed all 74 shutdown and video sequence cases and all 12 scheduling cases.
+
+The full Linux ARM64 rerun passed 2,926 of 2,928 cases. Both remaining shutdown failures passed in isolation. Diagnostic runs at `05fa6e4e` and `b74aa5b8` reproduced the [report reader](../../../scripts/testing/reports/report-storage.ts) rejecting fresh reports whose timestamps exceeded the one-millisecond allowance. The reader is unchanged.
+
+`bun run build`, 29 built CLI checks and four Interactive sessions passed on Node.js 26.15.0 on each platform. Four additional Doctor inspections left the startup trace empty. The three-run Preset counted two pairs, two warm-ups and six measured trials. With two added CLI cases and one measured round, the synthetic benchmark ran C, A, B, D in both rounds. Doctor counted both pairs in the separate Ultrafast fixture as valid. Synthetic execution ran `model-a=fast` and reported `model-b=ultrafast` as unavailable without substitution. No prompts went to a live provider.
+
+`bunx tsc --noEmit` passed on the tracked files on both platforms. The full macOS checkout reproduced only the five baseline errors. `bun run lint`, `bun run format:check` and `git diff --check` passed on macOS.
+
+#### Review
+
+Review of `37b8fc80..03c8d46a` and `05fa6e4e..03c8d46a` found that a child process could bypass the synthetic startup trace by dropping the executable override. The [launch guard](../../../test/codex-benchmark/fixtures/benchmark-spawn-guard.mjs) now checks the executable and isolated environment at the point of launch. A negative test verifies that it records and rejects an unexpected executable.
+
+The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 5.2 (`37b8fc80..b74aa5b8`) or cumulative Phase 5 (`05fa6e4e..b74aa5b8`). The subsequent documentation commit records these results and marks the three Phase 5.2 outcomes complete.
