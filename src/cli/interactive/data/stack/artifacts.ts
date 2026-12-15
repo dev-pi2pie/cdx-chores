@@ -19,6 +19,7 @@ import type { PreparedDataStackExecution } from "../../../data-stack/prepare";
 import { getCliColors } from "../../../colors";
 import { CliError } from "../../../errors";
 import { promptOptionalOutputPathChoice } from "../../../prompts/path";
+import { shellArgument } from "../../../terminal-text";
 import type { CliRuntime } from "../../../types";
 import type { InteractivePathPromptContext } from "../../shared";
 
@@ -107,7 +108,7 @@ export async function maybeKeepInteractiveStackPlan(
 
 function renderInteractiveStackReplayTip(runtime: CliRuntime, planPath: string): void {
   const pc = getCliColors(runtime, runtime.stderr);
-  const replayCommand = `cdx-chores data stack replay ${displayPath(runtime, planPath)}`;
+  const replayCommand = `cdx-chores data stack replay ${shellArgument(displayPath(runtime, planPath))}`;
   printLine(runtime.stderr, `${pc.yellow("Replay later:")} ${pc.cyan(replayCommand)}`);
 }
 

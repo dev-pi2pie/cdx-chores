@@ -70,6 +70,4 @@ export function publicPathDisplay(
   };
 }
 
-export function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
-}
+export { shellQuote } from "../terminal-text";

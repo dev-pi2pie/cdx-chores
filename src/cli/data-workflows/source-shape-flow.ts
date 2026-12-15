@@ -1,5 +1,6 @@
 import { printLine, displayPath } from "../actions/shared";
 import { CliError } from "../errors";
+import { shellArgument } from "../terminal-text";
 import type { CliRuntime } from "../types";
 import type { DataQueryInputFormat } from "../duckdb/query";
 import { createSourceShapeInputReference } from "../duckdb/source-shape/normalize";
@@ -85,11 +86,11 @@ export function buildSourceShapeFollowUpCommand(options: {
     "cdx-chores",
     "data",
     "extract",
-    JSON.stringify(displayPath(options.runtime, options.inputPath)),
+    shellArgument(displayPath(options.runtime, options.inputPath)),
     "--input-format",
     options.format,
     "--source-shape",
-    JSON.stringify(displayPath(options.runtime, options.artifactPath)),
+    shellArgument(displayPath(options.runtime, options.artifactPath)),
     "--output",
     JSON.stringify("<output.csv|.tsv|.json>"),
   ];
@@ -106,11 +107,11 @@ export function buildSourceShapeHeaderSuggestionFollowUpCommand(options: {
     "cdx-chores",
     "data",
     "extract",
-    JSON.stringify(displayPath(options.runtime, options.inputPath)),
+    shellArgument(displayPath(options.runtime, options.inputPath)),
     "--input-format",
     options.format,
     "--source-shape",
-    JSON.stringify(displayPath(options.runtime, options.artifactPath)),
+    shellArgument(displayPath(options.runtime, options.artifactPath)),
     "--codex-suggest-headers",
     "--write-header-mapping",
     JSON.stringify("<header-mapping.json>"),

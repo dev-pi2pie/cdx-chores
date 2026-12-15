@@ -70,6 +70,18 @@ describe("interactive data stack dry run write", () => {
     expect(result.stderr).not.toContain("\u001b[");
   });
 
+  test("quotes the displayed stack plan as a single replay argument", () => {
+    const result = runDataStackInteractiveHarness({
+      selectQueue: ["data", "data:stack", "csv", "accept", "strict", "json", "continue", "dry-run"],
+      optionalPathQueue: [undefined, "Team's $space.json"],
+      confirmQueue: [false, true, true],
+    });
+    expect(result.stackPlanWrites[0]?.path).toEndWith("Team's $space.json");
+    expect(stripAnsi(result.stderr)).toContain(
+      "cdx-chores data stack replay 'Team'\\''s $space.json'",
+    );
+  });
+
   test("rejects an interactive dry-run plan at the stack output path", () => {
     const result = runDataStackInteractiveHarness(
       {

@@ -2,6 +2,11 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli } from "../../../src/command";
+import { buildHeaderSuggestionFollowUpCommand } from "../../../src/cli/data-workflows/header-mapping-flow";
+import {
+  buildSourceShapeFollowUpCommand,
+  buildSourceShapeHeaderSuggestionFollowUpCommand,
+} from "../../../src/cli/data-workflows/source-shape-flow";
 import * as interactive from "../../../src/cli/interactive";
 import type { RunCliOptions } from "../../../src/cli/types";
 import { createCapturedRuntime, withTempFixtureDir } from "../../helpers/cli-test-utils";
@@ -28,6 +33,49 @@ async function invoke(
 
 const convert = ["data", "csv-to-json", "-i", "rows.csv"];
 const selected = "--config=prefs.toml";
+
+test("absolute output escapes terminal controls without changing file operations", () =>
+  withTempFixtureDir("display-control", async (root) => {
+    const cwd = join(root, "data\x1b[31m");
+    await mkdir(cwd);
+    await writeFile(join(cwd, "rows.csv"), "name\nsample\n");
+    await writeFile(join(cwd, "prefs.toml"), '[cli]\npath-style="absolute"\nno-color=true');
+    for (const args of [convert, ["data", "preview", "rows.csv"]]) {
+      const result = await invoke(cwd, [selected, ...args]);
+      expect(result.status).toBe(0);
+      expect(result.out).toContain("data\\u001b[31m");
+      expect(result.out).not.toContain("\x1b");
+    }
+    expect(JSON.parse(await readFile(join(cwd, "rows.json"), "utf8"))).toEqual([
+      { name: "sample" },
+    ]);
+  }));
+
+test("follow-up commands quote absolute paths as literal shell arguments", () => {
+  const cwd = "/work/Team's $space";
+  const { runtime } = createCapturedRuntime({ cwd, displayPathStyle: "absolute" });
+  const options = {
+    runtime,
+    inputPath: cwd + "/book.xlsx",
+    artifactPath: cwd + "/saved.json",
+    format: "excel",
+  } as const;
+  const header = buildHeaderSuggestionFollowUpCommand({
+    ...options,
+    commandPath: ["data", "extract"],
+    shape: { source: "$sheet" },
+    tailArgs: [],
+  });
+  expect(header).toContain("--source '$sheet'");
+  for (const command of [
+    buildSourceShapeFollowUpCommand(options),
+    buildSourceShapeHeaderSuggestionFollowUpCommand(options),
+    header,
+  ]) {
+    expect(command).toContain("'/work/Team'\\''s $space/book.xlsx'");
+    expect(command).toContain("'/work/Team'\\''s $space/saved.json'");
+  }
+});
 
 test("path preferences change the displayed destination and preserve the input and output files", () =>
   withTempFixtureDir("display-output", async (cwd) => {
