@@ -89,10 +89,10 @@ Pass the resolved comparison to the [benchmark command](../../src/cli/commands/c
 
 Extend the [shared schema](../../src/configuration-schema.mjs), [runtime validators](../../src/cli/configuration/schema.ts) and [editor schema generator](../../scripts/generate-config-schema.mjs) together. Apply resolved preferences before rendering output.
 
-- [ ] Accept native booleans for `no-color` and normalize `relative` and `absolute` for `path-style` in `[cli]` across TOML, JSONC and JSON. Reject incorrect types, abbreviations and misplaced keys. Keep the [existing editor validation limits](../guides/codex-execution-configuration.md#editor-schema).
-- [ ] Verify CLI overrides, omitted switches and explicit file values in direct commands, benchmarks and both Interactive entry points. Preserve palette selection, `NO_COLOR`, runtime styling controls and independent stdout and stderr eligibility.
-- [ ] Apply path style only to existing display paths. Confirm file resolution, destinations and configuration masking stay unchanged.
-- [ ] Retain all three display settings for unaffected commands after a helper-only error. Suppress effective settings on global or file-wide failure.
+- [x] Accept native booleans for `no-color` and normalize `relative` and `absolute` for `path-style` in `[cli]` across TOML, JSONC and JSON. Reject incorrect types, abbreviations and misplaced keys. Keep the [existing editor validation limits](../guides/codex-execution-configuration.md#editor-schema).
+- [x] Verify CLI overrides, omitted switches and explicit file values in direct commands, benchmarks and both Interactive entry points. Preserve palette selection, `NO_COLOR`, runtime styling controls and independent stdout and stderr eligibility.
+- [x] Apply path style only to existing display paths. Confirm file resolution, destinations and configuration masking stay unchanged.
+- [x] Retain all three display settings for unaffected commands after a helper-only error. Suppress effective settings on global or file-wide failure.
 
 ## Phase 5. Doctor reporting and configuration diagnostics
 

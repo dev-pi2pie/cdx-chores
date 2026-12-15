@@ -107,3 +107,25 @@ At `8b101a5d`, `bun run build` and 17 built CLI checks on Node.js 26.15.0 passed
 Independent review of `8c2c7a80..42049ff5` and `9691b355..42049ff5` found that the [Doctor count tests](../../../test/codex-benchmark/benchmark-configuration.app.test.ts) could time out before their sequential launches finished. The affected benchmark tests now allow 15 seconds per launch, including cleanup. The process deadlines are unchanged. A six-second synthetic Doctor delay passed on both platforms.
 
 The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in Phase 3.2 (`8c2c7a80..8b101a5d`) or cumulative Phase 3 (`9691b355..8b101a5d`). The subsequent documentation commit records these results and marks all four outcomes complete.
+
+## Phase 4. Persistent display preferences
+
+The [shared schema](../../../src/configuration-schema.mjs) and [editor schema](../../../scripts/generate-config-schema.mjs) accept a boolean `no-color` and case-insensitive `relative` or `absolute` for `path-style` under `[cli]`. [Startup](../../../src/cli/program/configuration.ts) applies the resolved settings before execution. A helper-only error leaves all three display preferences available to unaffected commands. Global or file-wide errors suppress effective settings.
+
+### Verification
+
+At `b837456e`, `bun run test:unit` passed 2,859 cases on both macOS and Linux ARM64. `bun run test:integration:app` passed all 2,926 cases on macOS. Linux ARM64 passed 2,912 of 2,926 application cases. All 14 failures involved [managed shutdown cleanup](../../../test/codex-benchmark/shared-shutdown-cleanup.app.test.ts). Diagnostic runs at `4bd8cc05` and `b837456e` reproduced the [runner](../../../scripts/testing/reports/report-storage.ts) rejecting freshly written reports whose timestamps fell just outside its one-millisecond allowance. A separate Linux ARM64 rerun of 78 runner tests at `113f1e92` had three failures in cleanup and scheduling. The freshness check is unchanged.
+
+At `113f1e92`, focused `bun test` runs passed 67 unit cases and overlapping selections of 63 configuration, 118 path and command, and 27 prompt cases on each platform. Application selections used `--path-ignore-patterns '**/fixtures/**'`.
+
+`bun run build` and 38 Node.js 26.15.0 CLI checks passed on each platform across TOML, JSONC and JSON. Four Interactive Doctor sessions, four CSV conversions and 12 independent stdout and stderr checks passed on each platform. Taplo checked 11 TOML examples against the generated schema on macOS. Windows coverage used simulated inputs.
+
+An early [Project handoff test](../../../test/markdown-pdf/actions/project-codex/prepared-handoff.app.test.ts) started the real Codex helper with a synthetic document. The turn aborted without a recorded response or token usage. Provider-side processing could not be ruled out. The committed case injects synthetic Profile and Template runners. [Benchmark tests](../../../test/codex-benchmark/benchmark-configuration.app.test.ts) used a guarded synthetic server.
+
+`bun run lint`, `bun run format:check`, the scoped type check and `git diff --check` passed on macOS. The unrestricted `bunx tsc --noEmit` passed on Linux ARM64 and reproduced only the five baseline errors on macOS.
+
+### Review
+
+Review of `4bd8cc05..f03b3453` and `4bd8cc05..2d770fca` caught color in the Doctor chooser and nested prompts, and unsafe quoting in command hints. Reviews of `4bd8cc05..3a5f6f37` and `4bd8cc05..f0887dfa` identified nonprinting and flag-shaped operands. [Prompt presentation](../../../src/cli/prompts/inquirer.ts) now follows the active session. [Shell hints](../../../src/cli/terminal-text.ts) preserve argument boundaries or direct users to enter the command manually. Structured handoffs, destinations and configuration masking stay unchanged.
+
+Review of `4bd8cc05..b837456e` found Windows-incompatible fixtures and shell label expectations. The follow-up changed only tests. The implementation, independent, coverage, maintainability and security reviews found no remaining actionable issues in `4bd8cc05..113f1e92`. The subsequent documentation commit records the results and marks the four outcomes complete.
