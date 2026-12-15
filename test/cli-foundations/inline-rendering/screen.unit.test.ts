@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import {
   beep,
   clearCurrentLine,
-  dim,
   hideCursor,
   moveCursorDown,
   moveCursorLeft,
@@ -27,11 +26,6 @@ class CaptureWriteStream {
 }
 
 describe("cli tui screen", () => {
-  test("dim wraps non-empty text and preserves empty text", () => {
-    expect(dim("abc")).toBe("\x1b[2mabc\x1b[22m");
-    expect(dim("")).toBe("");
-  });
-
   test("screen helpers write the expected control sequences", () => {
     const stdout = new CaptureWriteStream();
 

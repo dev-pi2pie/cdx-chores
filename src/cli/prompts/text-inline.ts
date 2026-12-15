@@ -6,7 +6,6 @@ import type { CliPalette } from "../palette";
 import {
   beep,
   createInlinePromptRenderer,
-  dim,
   supportsRawSessionIO,
   type RawSessionKeypressInfo,
 } from "../tui";
@@ -122,7 +121,10 @@ export async function promptTextWithGhost(options: InlineTextPromptOptions): Pro
     !options.initialValue &&
     options.stdout
   ) {
-    options.stdout.write(`${dim(`${options.ghostHintLabel}: ${options.ghostText}`)}\n`);
+    createInlinePromptRenderer(options.stdout, options.colorEnabled).writeHint(
+      options.ghostHintLabel,
+      options.ghostText,
+    );
   }
   return await simpleInput(
     {
@@ -168,7 +170,7 @@ export async function promptTextInlineGhost(options: {
   let ghostText = "";
   let closed = false;
   let renderScheduled = false;
-  const inlineRenderer = createInlinePromptRenderer(stdout);
+  const inlineRenderer = createInlinePromptRenderer(stdout, options.colorEnabled);
   let templateCompletion: TemplateCompletionMatch | undefined;
   let templateCycleState:
     | {
@@ -240,7 +242,7 @@ export async function promptTextInlineGhost(options: {
     stdout.write(`${options.helpLines.join("\n")}\n`);
   }
   if (options.ghostHintLabel && options.ghostText.length > 0 && !suppressFullGhost) {
-    stdout.write(`${dim(`${options.ghostHintLabel}: ${options.ghostText}`)}\n`);
+    inlineRenderer.writeHint(options.ghostHintLabel, options.ghostText);
   }
 
   refreshGhostText();
