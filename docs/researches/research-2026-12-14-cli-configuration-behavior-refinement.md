@@ -67,6 +67,21 @@ For example, the automatic User file sets `runs = 2` and `session-retention = "a
 
 Selector order does not affect file selection. Reject a second occurrence of any selector, even if it names the same file or repeats a disabling flag. Reject duplicates, conflicts and a missing `--config` argument before discovery. Skipped scopes perform no file searches, reads or validation. Individual CLI flags, environment controls and Codex's own configuration remain available.
 
+### Discovery modes
+
+Choose `configuration.mode` from the validated selectors before inspecting the filesystem. The mode describes which searches the invocation requests. Missing files, unavailable roots, shared selections and validation failures do not change it.
+
+| Automatic search | Named file | JSON mode | Doctor text |
+| --- | --- | --- | --- |
+| Yes | No | `automatic` | `automatic` |
+| Yes | Yes | `combined` | `combined (automatic + explicit)` |
+| No | Yes | `explicit` | `explicit (automatic skipped)` |
+| No | No | `disabled` | `disabled` |
+
+For example, `--config benchmark.toml` selects `combined` even if neither automatic search finds a file. Adding `--no-auto-config` selects `explicit`. Both commands can load just the same Preset. In `explicit` and `disabled` modes, report User and Project as `skipped` in JSON. Reserve `missing` for a search that ran and found no file.
+
+Keep the full discovery label, file roles, masked paths and sharing notes at every terminal width. Measure visible text before styling. Move the explanation or sharing note to a continuation line when necessary, then stack and wrap fields on narrower terminals. JSON is independent of terminal width.[^layout]
+
 ### Global option placement and repetition
 
 Accept selectors and display options before the command, between nested command names and around complete command-specific options. These forms select the same configuration for inspection.
@@ -212,13 +227,33 @@ Keep `doctor config` focused on discovery, loaded files, effective preferences, 
 
 #### Source attribution and shared selections
 
-In text and JSON, distinguish automatic User and Project selections from Explicit User, Explicit Project and Preset selections. Keep the selection source (`user`, `project` or `explicit`) and identify the role of the named file in `configuration.sources`. Each shared selection must point to the selection that supplies the file, even when several paths have the same masked label.
+In `configuration.sources`, `source` identifies how a file was selected, `role` describes how that selection participates in resolution and `state` records the discovery outcome. Give each classified selection its own role, including shared selections. Omit `role` when there is no classified selection, such as a missing or skipped automatic source.
 
-For example, if the User and Project selections and a custom Preset all refer to one TOML file, show both automatic selections as shared with the Preset. Attribute the effective values to the explicit selection and report each issue once.
+| `source` | `role` | Doctor label |
+| --- | --- | --- |
+| `user` | `user` | User |
+| `project` | `project` | Project |
+| `explicit` | `explicit-user` | Explicit User |
+| `explicit` | `explicit-project` | Explicit Project |
+| `explicit` | `preset` | Preset |
+
+Keep a text row for every selected path. Annotate shared rows with the supplying role. In JSON, only entries with `state: "shared"` carry `sharedWith`. Its value is the supplying selection's `source` identifier. Point directly to the final owner, even when multiple paths have the same masked label. Shared entries reflect the owner's validation result and each issue appears once.
+
+For example, suppose the two automatic selections and a custom Preset all refer to the same TOML file. Both automatic entries have `sharedWith: "explicit"`. The Preset supplies the file once.
+
+```text
+Configuration
+  Discovery   combined (automatic + explicit)
+
+Loaded files
+  User        ~/.config/cdx-chores/cdx-chores.toml · shared with Preset
+  Project     ./cdx-chores.toml · shared with Preset
+  Preset      ./benchmark.toml
+```
 
 When benchmark execution rejects a conflict or an unsafe workload, identify every contributing setting and its source. If a Preset and CLI flags both supply cases, name both contributors to `case` and the source of the effective `runs` for a workload error. Keep these invocation details in the benchmark diagnostic. Doctor only sees the configured comparison.
 
-For file-supplied values, show the source and supplying section in text and preserve `source` and `sourceSection` in JSON. In this example, a Preset overrides the Project's color suppression setting and leaves its path style intact.
+For file-supplied values, show the supplying role and section in text. Keep `source` and `sourceSection` on effective values in JSON. Look up the role through `configuration.sources`. In this separate example with three distinct files, a Preset overrides the Project's color suppression setting and leaves its path style intact.
 
 ```text
 Loaded files
@@ -296,8 +331,11 @@ These checks describe expected behavior for the revision.
 | Conflicting selectors | Combine `--config FILE` with `--no-config` in either order. | Reject before discovery. Check all eight selector combinations against the selector table. |
 | Repeated global option | Supply `--absolute` and `--abs` in either order, repeat a theme or repeat a selector. | Reject each duplicate, including identical values across subcommands. |
 | Discovery | Vary Unix and Windows roots, valid and invalid XDG overrides, shadowed candidates and overlapping User and Project directories. | Select the expected files and roles. Never probe disabled scopes. |
+| Discovery modes | Name a file with both automatic files absent. Repeat with automatic discovery disabled, then omit the named file in both modes. | Report `combined`, `explicit`, `automatic` and `disabled`, respectively. Distinguish missing files from skipped searches. |
+| Reserved name in isolation | Name the working directory's `cdx-chores.toml` with and without `--no-auto-config`. | The isolated selection is a Preset. With automatic discovery enabled the named file is Explicit Project. |
 | File identity | Exercise three distinct files, pairwise and three-way overlaps, directory aliases, file links and POSIX parent traversal. | Apply each physical file once. Report conflicting formats once. |
-| Shared selections | Select one file through User, Project and a custom Preset. Repeat with a reserved explicit name. | Both Doctor formats link each shared selection to the winning role and attribute values and issues once. |
+| Shared selections | Select one file through User, Project and a custom Preset. Repeat with a reserved explicit name and exercise identical masked labels. | Keep every selection row. Both shared entries point directly to `explicit`. Attribute values and issues once. |
+| Terminal width | Render discovery explanations and sharing notes with long role labels and wide characters at several widths. | Text wraps without losing content or joining labels to paths. JSON stays unchanged. |
 | Benchmark preferences | Check all nine keys across file roles using separate case and matrix examples. | Each role accepts the same keys and value types. |
 | Benchmark flag placement | Move `--config FILE` around `codex-bench` and `--runs 1`. Also try `cdx-chores --runs 1 codex-bench`. | Accept the selector in all three positions. Reject `--runs` before `codex-bench`. |
 | Boolean overrides | Override Preset values with `--no-compact` and `--show-token-usage` on either side of `--config`. | Both CLI values win. Opposing CLI flags for the same key still conflict. |
@@ -315,6 +353,7 @@ These checks describe expected behavior for the revision.
 
 ## Related Plans
 
+- [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) covers the implementation phases and verification criteria for this revision.
 - [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) and its [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) document the original behavior.
 - [Adaptive CLI presentation](../plans/plan-2026-12-04-adaptive-cli-presentation.md) covers existing palette and terminal behavior.
 
@@ -330,3 +369,4 @@ These checks describe expected behavior for the revision.
 [^color]: [Stream eligibility](../guides/cli-output-and-color.md#when-color-appears) and [color controls](../../src/cli/colors.ts).
 [^counts]: [Workload arithmetic](../../src/cli/configuration/workload.ts) and [trial ordering](../../src/adapters/codex/benchmark/types.ts).
 [^doctor]: [Configuration inspection](../guides/cli-configuration.md#inspect-and-override-settings) and [Doctor report](../../src/cli/doctor/configuration/report.ts).
+[^layout]: [Doctor field layout](../../src/cli/doctor/configuration/output.ts) and [adaptive output checks](../../test/doctor/actions/configuration.unit.test.ts).
