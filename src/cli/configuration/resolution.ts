@@ -51,6 +51,8 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
   switch (key) {
     case "color-theme":
       return "auto";
+    case "path-style":
+      return "relative";
     case "codex-timeout":
       return DEFAULT_CODEX_REQUEST_TIMEOUT_MS;
     case "codex-reasoning-effort":
@@ -59,6 +61,7 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
       return resolveCodexSessionRetention(undefined);
     case "runs":
       return 3;
+    case "no-color":
     case "compact":
     case "show-token-usage":
       return false;
@@ -172,10 +175,14 @@ export function resolveConfiguration(
     const visible =
       section !== "codex-bench" || layers.some(({ values }) => values[section] !== undefined);
     if (issues.some((issue) => issue.section === section)) {
-      // A bad helper preference must not disable the palette for unrelated commands.
+      // Helper errors leave display preferences available to unrelated commands.
       const effective =
         section === "cli" && !blocked
-          ? { "color-theme": resolveSetting("cli", "color-theme", layers) }
+          ? {
+              "color-theme": resolveSetting("cli", "color-theme", layers),
+              "no-color": resolveSetting("cli", "no-color", layers),
+              "path-style": resolveSetting("cli", "path-style", layers),
+            }
           : null;
       results[section] = { visible, status: "invalid", effective };
     } else if (blocked || (helperError && section === "interactive")) {

@@ -119,6 +119,8 @@ function renderIssues(
 
 const settingOrder = [
   "color-theme",
+  "no-color",
+  "path-style",
   "case",
   "codex-model",
   "codex-provider",

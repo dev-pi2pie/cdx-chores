@@ -24,8 +24,34 @@ test("shared helper defaults and Interactive overrides use the same six scalar k
     "session-retention",
   ];
   expect(Object.keys(sections.interactive).sort()).toEqual(keys);
-  expect(Object.keys(sections.cli).sort()).toEqual([...keys, "color-theme"].sort());
+  expect(Object.keys(sections.cli).sort()).toEqual(
+    [...keys, "color-theme", "no-color", "path-style"].sort(),
+  );
 });
+
+test.each(["toml", "jsonc", "json"] as const)(
+  "display preferences in %s are CLI-only and strictly typed",
+  (format) => {
+    for (const flag of [true, false]) {
+      expect(preference(format, "cli", "no-color", String(flag))).toEqual({ value: flag });
+    }
+    for (const value of ['"true"', '"false"', "0", "1"]) {
+      expect(preference(format, "cli", "no-color", value)).toEqual({ error: "invalid" });
+    }
+    for (const style of ["Absolute", "RELATIVE"]) {
+      expect(preference(format, "cli", "path-style", JSON.stringify(style))).toEqual({
+        value: style.toLowerCase(),
+      });
+    }
+    for (const value of ['"abs"', '"rel"', '"absolute "', "false", "1"]) {
+      expect(preference(format, "cli", "path-style", value)).toEqual({ error: "invalid" });
+    }
+    for (const section of ["interactive", "codex-bench"] as const) {
+      expect(preference(format, section, "no-color", "true")).toEqual({ error: "unknown" });
+      expect(preference(format, section, "path-style", '"absolute"')).toEqual({ error: "unknown" });
+    }
+  },
+);
 
 test("only supported own keys are configurable", () => {
   for (const key of ["version", "constructor", "__proto__", "toString", "batch-rename"]) {

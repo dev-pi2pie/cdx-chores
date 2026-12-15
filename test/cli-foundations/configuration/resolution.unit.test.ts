@@ -70,6 +70,30 @@ compact=true`,
   });
 });
 
+test("display defaults and explicit false retain their independent sources", () => {
+  expect(resolveConfiguration(load()).sections.cli.effective).toMatchObject({
+    "no-color": { source: "default", value: false },
+    "path-style": { source: "default", value: "relative" },
+  });
+  const user = file("user", '[cli]\nno-color=true\npath-style="absolute"');
+  const project = file("project", "[cli]\nno-color=false");
+  expect(resolveConfiguration(load(user, project)).sections.cli.effective).toMatchObject({
+    "no-color": { source: "project", sourceSection: "cli", value: false },
+    "path-style": { source: "user", sourceSection: "cli", value: "absolute" },
+  });
+  const named = file("explicit", '[cli]\npath-style="Relative"');
+  const input = load(user, project, named);
+  expect(resolveConfiguration(input).sections.cli.effective).toMatchObject({
+    "no-color": { source: "project", value: false },
+    "path-style": { source: "explicit", value: "relative" },
+  });
+  const flags = { cli: { "no-color": true, "path-style": "absolute" } } as const;
+  expect(resolveConfiguration(input, flags).sections.cli.effective).toMatchObject({
+    "no-color": { source: "cli", value: true },
+    "path-style": { source: "cli", value: "absolute" },
+  });
+});
+
 test("named files supply only the settings not overridden by the command line", () => {
   const input = load(
     file(
@@ -175,13 +199,15 @@ test("helper errors survive overrides without blocking unrelated commands", () =
   const snapshot = resolveConfiguration(
     load(
       file("user", "[cli]\ncodex-speed=1"),
-      file("project", '[cli]\ncodex-speed="fast"\ncolor-theme="light"'),
+      file("project", '[cli]\ncodex-speed="fast"\ncolor-theme="light"\nno-color=true'),
     ),
     { interactive: { "codex-speed": "standard" } },
   );
-  expect(snapshot.sections.cli).toMatchObject({
-    status: "invalid",
-    effective: { "color-theme": { value: "light" } },
+  expect(snapshot.sections.cli.status).toBe("invalid");
+  expect(snapshot.sections.cli.effective).toEqual({
+    "color-theme": { value: "light", source: "project", sourceSection: "cli" },
+    "no-color": { value: true, source: "project", sourceSection: "cli" },
+    "path-style": { value: "relative", source: "default" },
   });
   expect(snapshot.sections.interactive.status).toBe("blocked");
   expect(blockingIssue(snapshot, "interactive")?.scope).toBe("helper");
@@ -193,14 +219,18 @@ test("helper errors survive overrides without blocking unrelated commands", () =
   expect(blockingIssue(menu, "interactive")?.scope).toBe("command");
 });
 
-test("an invalid global option suppresses all settings even with a CLI override", () => {
-  const snapshot = resolveConfiguration(load(file("user", '[cli]\ncolor-theme="bad"')), {
-    cli: { "color-theme": "auto" },
-  });
-  expect(snapshot.sections.cli.status).toBe("invalid");
-  expect(snapshot.sections.interactive.status).toBe("blocked");
-  expect(Object.values(snapshot.sections).every((s) => s.effective === null)).toBe(true);
-});
+test.each(['color-theme="bad"', 'path-style="abs"', 'no-color="false"'])(
+  "invalid global %s suppresses all settings even with CLI overrides",
+  (invalid) => {
+    const snapshot = resolveConfiguration(load(file("user", "[cli]\n" + invalid)), {
+      cli: { "color-theme": "auto", "path-style": "absolute", "no-color": true },
+    });
+    expect(blockingIssue(snapshot)?.scope).toBe("global");
+    expect(snapshot.sections.cli.status).toBe("invalid");
+    expect(snapshot.sections.interactive.status).toBe("blocked");
+    expect(Object.values(snapshot.sections).every((s) => s.effective === null)).toBe(true);
+  },
+);
 
 test("conflicts are diagnosed once per source and cannot be overridden", () => {
   const snapshot = resolveConfiguration(

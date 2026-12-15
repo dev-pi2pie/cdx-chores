@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   CLI_COLOR_THEMES,
+  CLI_PATH_STYLES,
   CODEX_REASONING_EFFORTS,
   CODEX_SPEEDS,
   SESSION_RETENTION_MODES,
@@ -30,6 +31,7 @@ const identifier = { type: "string", pattern: "\\S" };
 const speed = choice(CODEX_SPEEDS);
 const rules = {
   theme: choice(CLI_COLOR_THEMES),
+  pathStyle: choice(CLI_PATH_STYLES),
   model: identifier,
   provider: identifier,
   effort: choice(CODEX_REASONING_EFFORTS),
@@ -48,10 +50,13 @@ const rules = {
 };
 
 const descriptions = {
-  cli: "Global color theme and defaults for supported Codex helpers.",
+  cli: "Global display preferences and defaults for supported Codex helpers.",
   interactive: "Menu overrides for helper settings in this file.",
   "codex-bench": "Independent benchmark settings. Choose a matrix or explicit cases.",
   "color-theme": "Terminal theme. Use auto to detect the background.",
+  "no-color": "Disable ANSI colors. False allows normal terminal color detection.",
+  "path-style":
+    "Show relative or absolute paths in supported output. Does not change file locations.",
   "codex-model": "Case-sensitive model ID.",
   "codex-provider": "Case-sensitive provider ID used for requests.",
   "codex-speed": "Requested service tier.",

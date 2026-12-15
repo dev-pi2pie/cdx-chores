@@ -328,19 +328,21 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(conflict.config.sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(conflict.config.sections.interactive.status).toBe("valid");
     const helper = await report(
-      '[cli]\ncolor-theme="light"\ncodex-speed="bad"\n[codex-bench]\nruns=1',
+      '[cli]\ncolor-theme="dark"\nno-color=true\npath-style="absolute"\ncodex-speed="inherit"\n[codex-bench]\nruns=1',
     );
     expect(helper.issue.scope).toBe("helper");
     expect(helper.config.sections.cli).toEqual({
       status: "invalid",
       effective: {
-        "color-theme": { value: "light", source: "explicit", sourceSection: "cli" },
+        "color-theme": { value: "dark", source: "explicit", sourceSection: "cli" },
+        "no-color": { value: true, source: "explicit", sourceSection: "cli" },
+        "path-style": { value: "absolute", source: "explicit", sourceSection: "cli" },
       },
     });
     expect(helper.config.sections.interactive).toEqual({ status: "blocked", effective: null });
     expect(helper.config.sections["codex-bench"].status).toBe("valid");
     expect(helper.output).toMatch(
-      /\[cli\]  invalid\s+color-theme\s+light \(explicit \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+codex-model/,
+      /\[cli\]  invalid\s+color-theme\s+dark \(explicit \[cli\]\)\s+no-color\s+true \(explicit \[cli\]\)\s+path-style\s+absolute \(explicit \[cli\]\)\s+\[interactive\]  blocked\s+\[codex-bench\]\s+codex-model/,
     );
     const global = await report('[cli]\ncolor-theme="light"\nwrong=true');
     expect(global.config.sections.cli.effective).toBeNull();
