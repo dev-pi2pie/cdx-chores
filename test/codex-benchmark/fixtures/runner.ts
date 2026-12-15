@@ -210,6 +210,7 @@ export function startCliBenchmark(
 }
 
 // Accept the complete invocation for Doctor, leading selectors and file-supplied run counts.
+// Allow 15 s per sequential launch in tests for execution, termination, cleanup and fixture I/O.
 export function startFixtureCli(
   options: CliBenchmarkOptions,
   args: string[],

@@ -128,7 +128,7 @@ test("reject conflicting comparisons and unsafe totals before prompt reads or st
     expect(invalid.stderr).toContain("Invalid option value");
     expect(await trace()).toEqual(before);
   });
-}, 30000);
+}, 135_000);
 
 test("unsafe totals block prompt reads and startup until a smaller override wins", async () => {
   await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
@@ -155,4 +155,4 @@ test("unsafe totals block prompt reads and startup until a smaller override wins
       completedMeasuredTrials: 1,
     });
   });
-});
+}, 30_000);

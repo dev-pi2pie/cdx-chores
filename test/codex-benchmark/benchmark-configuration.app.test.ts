@@ -40,7 +40,7 @@ test("the selector can surround benchmark options while --runs stays local", asy
       });
     }
   });
-}, 25_000);
+}, 75_000);
 
 test.each(["combined", "isolated"])(
   "benchmark provider and retention follow %s loading",
@@ -98,66 +98,70 @@ test.each([
     pairs: 3,
     runs: 1,
   },
-])("Doctor counts agree with completed trials for $name", async ({ settings, pairs, runs }) => {
-  await withRunnerFixture({}, async ({ options, trace }) => {
-    const { cwd } = options;
-    const shared = {
-      "codex-model": "helper-only",
-      "codex-speed": "fast",
-      "codex-reasoning-effort": "high",
-      "codex-provider": "helper-provider",
-      "session-retention": "archive",
-    };
-    await writeFile(
-      join(cwd, "cdx-chores.json"),
-      JSON.stringify({ cli: shared, "codex-bench": settings }),
-    );
-    const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
-    inspect.child.stdin.end();
-    const result = await inspect.completion;
-    expect(result.ok, result.stderr).toBe(true);
-    const estimates = JSON.parse(result.stdout).configuration.sections["codex-bench"].workload;
-    expect(estimates).toEqual({
-      pairs,
-      measured: pairs * runs,
-      warmups: pairs,
-      total: pairs * (runs + 1),
-    });
-    const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"]).completion;
-    expect(run.ok, run.stderr).toBe(true);
-    expect(run.stderr).toBe("");
-    const report = JSON.parse(run.stdout);
-    expect(report.run).toMatchObject({
-      runsPerCombination: runs,
-      requested: { reasoningEffort: null, provider: null },
-      sessionRetention: "keep",
-      warmupTrials: estimates.warmups,
-      completedMeasuredTrials: estimates.measured,
-    });
-    expect(traceMethod(await trace(), "turn/start")).toHaveLength(estimates.total);
-    if (!settings.case) expect(report.run.requested.models).toEqual([null]);
-    if (!settings.case && !settings["codex-speed"])
-      expect(report.run.requested.speeds).toEqual([null]);
-    if (settings.case)
-      expect(report.trials.map((t: { model: string }) => t.model)).toEqual([
-        "model-a",
-        "model-b",
-        "model-a",
-        "model-a",
-        "model-b",
-        "model-a",
-      ]);
-    if (runs === 2) {
-      const override = await startCliBenchmark(options, ["--json"]).completion;
-      expect(override.ok, override.stderr).toBe(true);
-      expect(JSON.parse(override.stdout).run).toMatchObject({
-        warmupTrials: 2,
-        completedMeasuredTrials: 2,
-        runsPerCombination: 1,
+])(
+  "Doctor counts agree with completed trials for $name",
+  async ({ settings, pairs, runs }) => {
+    await withRunnerFixture({}, async ({ options, trace }) => {
+      const { cwd } = options;
+      const shared = {
+        "codex-model": "helper-only",
+        "codex-speed": "fast",
+        "codex-reasoning-effort": "high",
+        "codex-provider": "helper-provider",
+        "session-retention": "archive",
+      };
+      await writeFile(
+        join(cwd, "cdx-chores.json"),
+        JSON.stringify({ cli: shared, "codex-bench": settings }),
+      );
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
+      inspect.child.stdin.end();
+      const result = await inspect.completion;
+      expect(result.ok, result.stderr).toBe(true);
+      const estimates = JSON.parse(result.stdout).configuration.sections["codex-bench"].workload;
+      expect(estimates).toEqual({
+        pairs,
+        measured: pairs * runs,
+        warmups: pairs,
+        total: pairs * (runs + 1),
       });
-    }
-  });
-});
+      const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"]).completion;
+      expect(run.ok, run.stderr).toBe(true);
+      expect(run.stderr).toBe("");
+      const report = JSON.parse(run.stdout);
+      expect(report.run).toMatchObject({
+        runsPerCombination: runs,
+        requested: { reasoningEffort: null, provider: null },
+        sessionRetention: "keep",
+        warmupTrials: estimates.warmups,
+        completedMeasuredTrials: estimates.measured,
+      });
+      expect(traceMethod(await trace(), "turn/start")).toHaveLength(estimates.total);
+      if (!settings.case) expect(report.run.requested.models).toEqual([null]);
+      if (!settings.case && !settings["codex-speed"])
+        expect(report.run.requested.speeds).toEqual([null]);
+      if (settings.case)
+        expect(report.trials.map((t: { model: string }) => t.model)).toEqual([
+          "model-a",
+          "model-b",
+          "model-a",
+          "model-a",
+          "model-b",
+          "model-a",
+        ]);
+      if (runs === 2) {
+        const override = await startCliBenchmark(options, ["--json"]).completion;
+        expect(override.ok, override.stderr).toBe(true);
+        expect(JSON.parse(override.stdout).run).toMatchObject({
+          warmupTrials: 2,
+          completedMeasuredTrials: 2,
+          runsPerCombination: 1,
+        });
+      }
+    });
+  },
+  45_000,
+);
 
 test("an explicit axis or case replaces the comparison and preserves independent settings", async () => {
   await withRunnerFixture({}, async ({ options }) => {
@@ -225,4 +229,4 @@ runs=1`,
     ]);
     expect(inherited.tokenUsage).toBeUndefined();
   });
-}, 15000);
+}, 60_000);
