@@ -2,7 +2,7 @@
 title: "CLI configuration behavior refinement"
 created-date: 2026-12-14
 modified-date: 2026-12-15
-status: draft
+status: in-progress
 agent: codex
 ---
 
@@ -10,7 +10,7 @@ agent: codex
 
 Let users keep personal and project defaults, select a higher-priority configuration or reuse a group of options in one command. A user should be able to predict which files contribute, how many benchmark comparisons they request and which display preferences apply.
 
-This draft extends the [unified CLI configuration design](research-2026-12-13-unified-cli-configuration.md). The observations below describe the existing CLI. The settled decisions describe the proposed behavior.
+This research extends the [unified CLI configuration design](research-2026-12-13-unified-cli-configuration.md). The observations below describe the CLI before this revision. The settled decisions describe the target behavior.
 
 ## Scope
 
@@ -353,7 +353,7 @@ These checks describe expected behavior for the revision.
 
 ## Related Plans
 
-- [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) covers the implementation phases and verification criteria for this revision.
+- [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) covers the implementation phases and verification criteria for this revision. The [implementation record](../plans/jobs/2026-12-15-cli-configuration-behavior-refinement.md) tracks verification and review results.
 - [Unified CLI configuration and Doctor inspection](../plans/plan-2026-12-13-unified-cli-configuration.md) and its [implementation record](../plans/jobs/2026-12-13-unified-cli-configuration.md) document the original behavior.
 - [Adaptive CLI presentation](../plans/plan-2026-12-04-adaptive-cli-presentation.md) covers existing palette and terminal behavior.
 

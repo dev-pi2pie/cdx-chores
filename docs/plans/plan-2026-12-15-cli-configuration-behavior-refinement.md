@@ -2,7 +2,7 @@
 title: "CLI configuration behavior refinement"
 created-date: 2026-12-15
 modified-date: 2026-12-15
-status: draft
+status: active
 agent: codex
 ---
 
@@ -33,7 +33,7 @@ Preserve the existing `automatic`, `explicit` and `disabled` mode meanings. Docu
 
 ## Unified job record
 
-When implementation starts, mark this plan `active`, move the research to `in-progress` and create one linked [job record](../../DOCUMENTATION_POLICY.md#job-records) covering all implementation phases and subsequent adjustments to the plan. Keep the previous implementation record intact.
+Use the [implementation record](jobs/2026-12-15-cli-configuration-behavior-refinement.md) for all phases and subsequent adjustments to this plan. Keep the previous implementation record intact.
 
 For each phase, record the changes, tested revision, commands, results, limitations and exact reviewed `base..tip` range using eight-character commit IDs. Run targeted checks before the implementation checkpoint and review that range before checking off the corresponding outcomes. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later documentation updates from the revision tested.
 
