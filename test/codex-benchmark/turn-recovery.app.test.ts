@@ -330,8 +330,8 @@ const tooLarge = {
 };
 
 describe.each(["benchmark", "live check"] as const)("%s ownership and rejection", (caller) => {
-  // Each row uses its own caller, fixture directory, trace and app-server.
-  test.concurrent.each([
+  // Run one caller and its app-server at a time to keep startup within the test deadline.
+  test.each([
     { label: "structured refusal", error: tooLarge, continues: true },
     { label: "structured refusal with a late start", error: tooLarge, late: true },
     { label: "same code and message", error: { code: tooLarge.code, message: tooLarge.message } },
