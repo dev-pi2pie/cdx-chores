@@ -41,10 +41,12 @@ For each phase, record the changes, tested revision, commands, results, limitati
 
 Use [argument normalization](../../src/cli/program/argv.ts) and [CLI startup](../../src/command.ts) to validate selectors before discovery. Retain explicit display overrides separately from runtime defaults. Preserve the position of `--config` relative to repeatable benchmark arguments before removing global options.
 
-- [ ] Resolve all eight [selector combinations](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#file-selectors) to the four [discovery modes](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#discovery-modes) or a usage error. Reject missing paths, conflicts and duplicate logical options before file access, including both orders of `--abs` and `--absolute`.
-- [ ] Accept global options around complete local options and nested command names. Exercise all documented Doctor placements and both `--config` spellings. Keep `doctor --json config` and `--runs 1 codex-bench` invalid.
-- [ ] Preserve current handling of flag-shaped local values, the positional tail after `--` and discovery-free help and version requests. Verify `--no-auto-config` follows `--no-config` in local value positions.
-- [ ] Show that moving the selector before, between or after CLI list entries preserves enough ordering information to insert the Preset exactly once in Phase 3.
+- [x] Resolve all eight [selector combinations](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#file-selectors) to the four [discovery modes](../researches/research-2026-12-14-cli-configuration-behavior-refinement.md#discovery-modes) or a usage error. Reject missing paths, conflicts and duplicate logical options before file access, including both orders of `--abs` and `--absolute`.
+- [x] Accept global options around complete local options and nested command names. Exercise all documented Doctor placements and both `--config` spellings. Keep `doctor --json config` and `--runs 1 codex-bench` invalid.
+- [x] Preserve current handling of flag-shaped local values, the positional tail after `--` and discovery-free help and version requests. Verify `--no-auto-config` follows `--no-config` in local value positions.
+- [x] Show that moving the selector before, between or after CLI list entries preserves enough ordering information to insert the Preset exactly once in Phase 3.
+
+See [Phase 1 verification and review](jobs/2026-12-15-cli-configuration-behavior-refinement.md#phase-1-global-option-parsing-and-selector-resolution) for the temporary loading behavior until Phase 2.
 
 ## Phase 2. Configuration discovery, file roles and identity
 
