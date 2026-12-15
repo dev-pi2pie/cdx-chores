@@ -16,6 +16,9 @@ export interface ReportTicket {
   readonly relativePath: string;
   readonly earliestMtimeMs: number;
   readonly reference: Pick<BigIntStats, "dev" | "mtimeNs">;
+  /** In-process producers can prove exclusive creation even on a shared clock tick. */
+  readonly write: (xml: string) => Promise<void>;
+  readonly written?: ReportSnapshot;
 }
 
 // Sample the filesystem clock before the final absence check. The run owns this
@@ -41,23 +44,47 @@ export async function prepareReport(context: RunContext, suite: Suite): Promise<
   assertRunParent(context, path);
   try {
     await lstat(path);
+    throw new Error("Refusing a pre-existing test report: " + relativePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return Object.freeze({ path, relativePath, earliestMtimeMs: Date.now(), reference });
   }
-  throw new Error("Refusing a pre-existing test report: " + relativePath);
+  let written: ReportSnapshot | undefined;
+  return Object.freeze({
+    path,
+    relativePath,
+    earliestMtimeMs: Date.now(),
+    reference,
+    get written() {
+      return written;
+    },
+    async write(xml: string) {
+      assertRunParent(context, path);
+      const file = await open(path, "wx", 0o600);
+      try {
+        await file.writeFile(xml);
+        written = Object.freeze(await file.stat({ bigint: true }));
+      } finally {
+        await file.close();
+      }
+    },
+  });
 }
 
 export function isReportFresh(
-  { earliestMtimeMs, reference }: Pick<ReportTicket, "earliestMtimeMs" | "reference">,
-  file: Pick<BigIntStats, "dev" | "birthtimeNs" | "ctimeNs" | "mtimeNs">,
+  {
+    earliestMtimeMs,
+    reference,
+    written,
+  }: Pick<ReportTicket, "earliestMtimeMs" | "reference" | "written">,
+  file: ReportSnapshot & Pick<BigIntStats, "birthtimeNs">,
 ): boolean {
+  if (written) return isUnchangedReport(written, file);
   if (file.mtimeNs >= BigInt(earliestMtimeMs - 1) * 1_000_000n) return true;
-  // A coarse filesystem clock can trail Date.now(). Require a new file on
-  // that clock and a write whose mtime still matches its status change time.
+  // Without a producer snapshot, a file moved into place in the same clock
+  // tick as the marker cannot be distinguished from a new report.
   return (
     file.dev === reference.dev &&
-    file.birthtimeNs >= reference.mtimeNs &&
+    file.birthtimeNs > reference.mtimeNs &&
     file.birthtimeNs <= file.mtimeNs &&
     file.ctimeNs === file.mtimeNs
   );

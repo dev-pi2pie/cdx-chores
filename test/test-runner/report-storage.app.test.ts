@@ -25,7 +25,7 @@ describe("owned JUnit report storage", () => {
     await withTempFixtureDir("report-storage", async (root) => {
       const run = await allocateRun(root, ["unit"], false);
       const ticket = await prepareReport(run, "unit");
-      await writeFile(ticket.path, xml, { flag: "wx" });
+      await ticket.write(xml);
       expect(await readReport(run, ticket, selected)).toMatchObject({
         tests: 1,
         assertions: 1,
@@ -38,11 +38,43 @@ describe("owned JUnit report storage", () => {
     await withTempFixtureDir("report-storage", async (root) => {
       const run = await allocateRun(root, ["unit"], false);
       const ticket = await prepareReport(run, "unit");
-      await writeFile(ticket.path, xml, { flag: "wx" });
+      await ticket.write(xml);
       // Reproduce the observed clock difference without changing the file's timestamps.
       const { mtimeMs } = await stat(ticket.path);
       const skewed = { ...ticket, earliestMtimeMs: Math.floor(mtimeMs) + 2 };
       expect(await readReport(run, skewed, selected)).toMatchObject({ tests: 1 });
+    });
+  });
+
+  test("accepts an external write created strictly after the filesystem reference", async () => {
+    await withTempFixtureDir("report-storage", async (root) => {
+      const run = await allocateRun(root, ["unit"], false);
+      const ticket = await prepareReport(run, "unit");
+      await writeFile(ticket.path, xml, { flag: "wx" });
+      const file = await stat(ticket.path, { bigint: true });
+      const skewed = {
+        ...ticket,
+        earliestMtimeMs: Number(file.mtimeMs) + 2,
+        reference: { dev: file.dev, mtimeNs: file.birthtimeNs - 1n },
+      };
+      expect(await readReport(run, skewed, selected)).toMatchObject({ tests: 1 });
+    });
+  });
+
+  test("rejects a report moved into place on the same clock tick as the marker", async () => {
+    await withTempFixtureDir("report-storage", async (root) => {
+      const run = await allocateRun(root, ["unit"], false);
+      const previous = join(run.root, "previous.xml");
+      await writeFile(previous, xml, { flag: "wx" });
+      const ticket = await prepareReport(run, "unit");
+      await rename(previous, ticket.path);
+      const file = await stat(ticket.path, { bigint: true });
+      const sameTick = {
+        ...ticket,
+        earliestMtimeMs: Number(file.mtimeMs) + 2,
+        reference: { dev: file.dev, mtimeNs: file.birthtimeNs },
+      };
+      await expect(readReport(run, sameTick, selected)).rejects.toThrow("stale");
     });
   });
 

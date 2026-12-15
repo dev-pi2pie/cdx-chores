@@ -49,15 +49,15 @@ export function reportPath(options: OwnedProcessOptions): string {
 }
 
 export async function writeReport(
-  options: OwnedProcessOptions,
+  options: Parameters<RunnerDependencies["execute"]>[0],
   cases = '<testcase name="one" assertions="1"/>',
   file?: string,
 ): Promise<void> {
   const selected = options.args.find((arg) => arg.endsWith(".test.ts"));
-  await writeFile(
-    reportPath(options),
+  const { run, suite } = readFixtureContext(options.env)!;
+  expect(reportPath(options)).toBe(join(run.root, "results", suite + ".junit.xml"));
+  await options.writeReport(
     `<testsuites><testsuite file="${file ?? selected}">${cases}</testsuite></testsuites>`,
-    { flag: "wx" },
   );
 }
 
