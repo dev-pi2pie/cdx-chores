@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-12-14
+modified-date: 2026-12-15
 status: completed
 agent: codex
 ---
@@ -40,9 +40,32 @@ session-retention = "archive"
 
 To use a matrix, replace `case` with `codex-model = ["model-a", "model-b"]` and `codex-speed = ["standard", "fast"]`. Combining cases and matrix settings in one file or one command is an error.
 
-The first comparison found in CLI flags, the project file or the user file wins as a whole. With the example above, `cdx-chores codex-bench --codex-speed fast` runs Fast with the inherited model and keeps the two measured trials, compact output, token counts and archive policy. Use `cdx-chores --config ./alternative.toml codex-bench --runs 1` to load only the named file and override its run count.
+User and Project comparisons compete as a whole, including explicitly selected reserved files. The highest-priority file containing `case`, `codex-model` or `codex-speed` supplies the comparison. A missing axis inherits from Codex. With the example above, `cdx-chores codex-bench --codex-speed fast` selects Fast with the inherited model and keeps the two measured trials, compact output, token counts and archive policy.
 
 Other preferences resolve independently. Use `--no-compact` or `--no-show-token-usage` to turn off a file setting. Supplying both forms of the same switch is an error. Prompt selection, prompt disclosure and JSON output remain CLI-only.
+
+#### Combine a Preset with flags
+
+A [Preset](cli-configuration.md#named-files-and-shared-selections) and individual comparison flags together replace the inherited comparison. Each repeatable list enters at the position of `--config`. The CLI preserves duplicates and orders each matrix axis separately. A scalar flag such as `--runs` wins on either side of the file.
+
+Save this as `benchmark.toml`. Replace the example IDs with available models before running a benchmark.
+
+```toml
+[codex-bench]
+case = ["A=fast", "B=standard"]
+runs = 3
+session-retention = "archive"
+```
+
+```sh
+cdx-chores doctor config --config benchmark.toml
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores codex-bench --case C=fast --runs 1 --config benchmark.toml --case D=standard
+```
+
+Doctor counts configured pairs and defaults before individual benchmark flags apply. The first inspection includes automatic preferences such as a saved provider. The second isolates the file. Both reports show two pairs, two warm-ups and six measured trials. The benchmark adds two CLI cases and applies `--runs 1`, giving four pairs, four warm-ups and four measured trials. Both workloads total eight trials. Each benchmark round runs **C → A → B → D**. Moving the file to the end changes only the order to **C → D → A → B**.
+
+A Preset with cases conflicts with either matrix flag, and a Preset with a matrix conflicts with `--case`. To specify the entire comparison on the CLI, omit all three comparison keys from the Preset or bypass files with `--no-config`. Use `--no-auto-config --config FILE` for isolation. Even a reserved filename acts as a Preset in isolation.
 
 ### Compare A Model And Speed Matrix
 
@@ -133,7 +156,7 @@ cdx-chores codex-bench --prompt-file ./task.txt --runs 1 \
 
 If the prompt file is unreadable or invalid, the CLI exits with status 2 before the benchmark starts. It writes an error to stderr and leaves stdout empty.
 
-Terminal stderr shows trial position and elapsed time as soon as a trial starts. While waiting for output, Braille appears after 250 ms where the row fits. The first matching text removes the glyph and changes the status to `Streaming` where there is room. Narrow terminals prioritize the count and elapsed time. The row clears before the report, including JSON. Redirected stderr carries diagnostics only in JSON mode. Detailed output with usage enabled adds per-request token totals to stderr. `--no-color` and `NO_COLOR` disable color styling and keep terminal progress active.
+Terminal stderr shows trial position and elapsed time as soon as a trial starts. While waiting for output, Braille appears after 250 ms where the row fits. The first matching text removes the glyph and changes the status to `Streaming` where there is room. Narrow terminals prioritize the count and elapsed time. The row clears before the report, including JSON. Redirected stderr carries diagnostics only in JSON mode. Detailed output with usage enabled adds per-request token totals to stderr. `--no-color`, `[cli]` `no-color = true` and `NO_COLOR` disable color styling and keep terminal progress active.
 
 JSON request fields use `null` for inherited selections.
 
@@ -148,7 +171,7 @@ If the write fails before acceptance, such as with an immediate closed-pipe erro
 
 JSON timing values use milliseconds. If conflicting start evidence invalidates a turn ID, the benchmark clears the ID, first-token and duration fields, excludes that trial from timing summaries, and reports null throughput. It keeps attributable token counts as partial.
 
-Both report formats preserve a relative prompt path as supplied and abbreviate paths inside the user's home as `~` on macOS and Unix-like systems or `%USERPROFILE%` on Windows. Use the global `--absolute` or `--abs` option before `codex-bench` to show literal absolute paths, resolving a relative prompt path from the invocation directory.
+Both report formats preserve a relative prompt path as supplied and abbreviate paths inside the user's home as `~` on macOS and Unix-like systems or `%USERPROFILE%` on Windows. Use `--absolute` (alias `--abs`) once anywhere around complete options, or set `path-style = "absolute"` in `[cli]`, to show literal absolute paths. The CLI resolves relative prompt paths from the invocation directory.
 
 ## Manage Benchmark Sessions
 

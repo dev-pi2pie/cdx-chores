@@ -51,7 +51,7 @@ In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` o
 
 ## CLI configuration
 
-Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. The [configuration guide](docs/guides/cli-configuration.md) covers file locations, precedence, editor setup and recovery.
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. See the [migration note](docs/guides/cli-configuration.md#migrating-to-023-canary5) before reusing benchmark commands.
 
 ## Command Overview
 
@@ -91,7 +91,7 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 
 The Codex SDK baseline for `v0.2.3-canary.5` is `@openai/codex-sdk` `0.177.4`.
 
-Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides them for the menu. Explicit flags override file preferences. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
+Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides helper defaults for the menu. Scalar flags win. Repeatable benchmark selections combine with Preset entries in argument order. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
 
 Inspect the configuration and reported catalog without drafting a helper result:
 
@@ -143,14 +143,15 @@ Machine-readable evidence:
 cdx-chores doctor --json
 ```
 
-Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Put global options before `doctor`. The report covers all configured sections in one invocation.
+Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Each global selector or display option can appear once, before, between or after the command names. Put the local `--json` option after `config`.
 
 ```bash
 cdx-chores doctor config
 cdx-chores doctor config --json
 cdx-chores doctor config --help
-cdx-chores --config ./alternative.toml doctor config
-cdx-chores --no-config doctor config
+cdx-chores doctor config --config benchmark.toml
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores doctor config --no-config
 ```
 
 Standalone `doctor config` exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the original startup settings, including explicit Interactive flags, and leaves the session exit status unchanged.
