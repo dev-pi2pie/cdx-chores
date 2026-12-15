@@ -25,7 +25,7 @@ function renderDetails({ line, heading }: ConfigurationOutput, report: Configura
       source.source,
       source.selected?.alias,
       source.selected?.format,
-      source.state,
+      source.sharedWith ? "shared with " + source.sharedWith : source.state,
       source.validation,
     ];
     line("  " + parts.filter(Boolean).join(" · "));
@@ -54,7 +54,8 @@ export function renderConfigurationHealth(
     if (showEmptyProject) line("  Project: no config file");
     for (const { label, path, note } of loaded)
       line("  " + label + ": " + path + (note ? " · " + note : ""));
-    for (const { label, path } of failed) line("  " + label + ": " + path + " · failed");
+    for (const { label, path, note } of failed)
+      line("  " + label + ": " + path + " · failed" + (note ? " · " + note : ""));
   }
   for (const issue of report.issues) {
     output.diagnostic(issue.code, issue.scope + " · " + issue.message);

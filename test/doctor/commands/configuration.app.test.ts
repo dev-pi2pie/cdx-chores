@@ -1,8 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
-import { link, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCli } from "../../../src/command";
 import * as loader from "../../../src/cli/configuration/loader";
+import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import { configurationReport } from "../../../src/cli/doctor/configuration/report";
+import { describeDiscovery } from "../../../src/cli/doctor/configuration/discovery";
 import * as inspection from "../../../src/cli/doctor/inspect";
 import * as menu from "../../../src/cli/interactive/menu";
 import * as doctor from "../../../src/cli/interactive/doctor";
@@ -359,3 +362,67 @@ test("dedicated views agree on conflicts, definition sites and failures without 
     expect(decode.issue).not.toHaveProperty("locations");
     expect(decode.output).not.toContain("1:1");
   }));
+
+test.skipIf(process.platform === "win32")(
+  "shared selections follow the explicit owner across links and retain a single masked conflict",
+  () =>
+    withTempFixtureDir("doctor-owners", async (root) => {
+      const cwd = join(root, "work");
+      const user = join(cwd, "profile");
+      await mkdir(user, { recursive: true });
+      const project = join(cwd, "cdx-chores.json");
+      await writeFile(project, '{"cli":{"color-theme":"dark"}}');
+      await link(project, join(user, "cdx-chores.json"));
+      await symlink(project, join(cwd, "preset.json"));
+      const input = { cwd, mode: "combined", env: { XDG_CONFIG_HOME: user } } as const;
+      const inspect = async (path: string) => {
+        const load = await loader.loadConfiguration({ ...input, path });
+        return resolveConfiguration(load);
+      };
+      const shared = await inspect("preset.json");
+      const { sources } = configurationReport(shared, "json");
+      expect(sources).toMatchObject([
+        {
+          source: "user",
+          state: "shared",
+          sharedWith: "explicit",
+          role: "user",
+          validation: "valid",
+        },
+        {
+          source: "project",
+          state: "shared",
+          sharedWith: "explicit",
+          role: "project",
+          validation: "valid",
+        },
+        { source: "explicit", state: "selected", role: "preset", validation: "valid" },
+      ]);
+      expect(sources[2]).not.toHaveProperty("sharedWith");
+      const rows = describeDiscovery(configurationReport(shared, "text")).loaded;
+      expect(rows.map((row) => row.note)).toEqual([
+        "shared with explicit",
+        "shared with explicit",
+        "",
+      ]);
+
+      await link(project, join(user, "cdx-chores.jsonc"));
+      await link(project, join(root, "private.toml"));
+      const conflict = await inspect("../private.toml");
+      const report = configurationReport(conflict, "json");
+      expect(report.sources.map((s) => s.validation)).toEqual(["invalid", "invalid", "invalid"]);
+      expect(report.issueCount).toBe(1);
+      expect(report.issues[0]).toMatchObject({
+        code: "CONFIG_FORMAT_CONFLICT",
+        scope: "file",
+        source: "explicit",
+      });
+      expect(report.issues[0]?.message).toContain("<external> (toml)");
+      expect(report.issues[0]?.message).toContain("cdx-chores.jsonc (jsonc)");
+      expect(report.issues[0]?.message).toContain("cdx-chores.json (json)");
+      expect(JSON.stringify(report)).not.toMatch(/private\.toml|doctor-owners/);
+      const text = describeDiscovery(configurationReport(conflict, "text"));
+      expect(text.loaded).toHaveLength(0);
+      expect(text.failed).toHaveLength(3);
+    }),
+);

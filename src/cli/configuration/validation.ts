@@ -22,6 +22,7 @@ export type Preferences = Partial<Record<Preference, PreferenceValue>>;
 export type Settings = Partial<Record<Section, Preferences>>;
 export type Source = FileSource | "cli" | "default" | "inherited";
 type Failure = Extract<LoadedFile, { failure: unknown }>["failure"];
+type FormatConflict = Extract<Failure, { code: "format-conflict" }>;
 
 export interface Issue {
   code:
@@ -43,7 +44,8 @@ export interface Issue {
   locations?: Position[];
   limit?: string;
   maximum?: number;
-  other?: Extract<Failure, { code: "format-conflict" }>["other"];
+  other?: FormatConflict["other"];
+  selections?: FormatConflict["selections"];
   contributors?: { key: Preference; source: Source; location?: Position }[];
 }
 
@@ -84,7 +86,10 @@ export function validateFile(file: LoadedFile) {
       scope: "file",
       code: failure.code,
       ...(failure.code === "bytes" && { limit: "bytes", maximum: failure.maximum }),
-      ...(failure.code === "format-conflict" && { other: failure.other }),
+      ...(failure.code === "format-conflict" && {
+        other: failure.other,
+        selections: failure.selections,
+      }),
     });
     return validated;
   }

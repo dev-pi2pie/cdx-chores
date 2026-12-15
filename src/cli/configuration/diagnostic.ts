@@ -29,7 +29,9 @@ const problems: Record<Issue["code"], string> = {
 };
 
 export function describeIssue(issue: Issue) {
-  const where = [issue.path, issue.other?.alias, issue.section].filter(Boolean).join(" · ");
+  const where = issue.selections
+    ? issue.selections.map(({ alias, format }) => `${alias} (${format})`).join(" · ")
+    : [issue.path, issue.section].filter(Boolean).join(" · ");
   const keys = issue.keys?.join(issue.code === "unknown-section" ? "." : ", ");
   const locations = issue.locations?.map(({ line, column }) => line + ":" + column).join(", ");
   const limit = issue.maximum === undefined ? undefined : issue.limit + " maximum " + issue.maximum;

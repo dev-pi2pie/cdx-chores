@@ -14,10 +14,9 @@ export function describeDiscovery(report: ConfigurationHealth) {
     for (const candidate of source.shadowed) shadowed.push({ label, path: candidate.alias });
     if (!source.selected) continue;
 
-    const shared = source.state === "shared";
     const path = source.selected.alias;
     const notes: string[] = [];
-    if (shared) notes.push("shared with project");
+    if (source.sharedWith) notes.push("shared with " + source.sharedWith);
     const failure = source.parsed === false || source.state === "inaccessible";
     if (!failure && source.validation === "invalid") notes.push("validation errors");
     const rows = failure ? failed : loaded;
@@ -30,7 +29,7 @@ export function describeDiscovery(report: ConfigurationHealth) {
   const userState = report.sources.find((source) => source.source === "user")?.state;
   const empty = report.mode === "automatic" && projectMissing && userState === "missing";
   const xdg =
-    report.mode === "automatic" &&
+    (report.mode === "automatic" || report.mode === "combined") &&
     report.roots.some((root) => root.variable === "XDG_CONFIG_HOME" && root.state === "available");
   return {
     loaded,
