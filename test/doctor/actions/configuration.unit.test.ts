@@ -204,16 +204,53 @@ test("discovery keeps fields intact before moving notes and stacking long roles"
     const base = row.slice(0, row.indexOf(value) + value.length);
     expect(row).toBe(base + (note ? " " + note : ""));
     expect(render(getDisplayWidth(row))).toContain(row + "\n");
+    const compact = "  " + key + " " + value;
     if (note) {
-      expect(render(getDisplayWidth(row) - 1)).toContain(base + "\n    " + note);
-      expect(render(getDisplayWidth(base))).toContain(base + "\n");
+      const full = compact + " " + note;
+      expect(render(getDisplayWidth(full))).toContain(full + "\n");
+      expect(render(getDisplayWidth(full) - 1)).toContain(base + "\n    " + note);
     }
-    expect(render(getDisplayWidth(base) - 1)).toContain("  " + key + "\n    " + value);
+    expect(render(getDisplayWidth(compact))).toContain(compact + "\n");
+    expect(render(getDisplayWidth(compact) - 1)).toContain("  " + key + "\n    " + value);
   }
   for (const width of [34, 21, 8]) {
     const lines = render(width).split("\n");
     expect(lines.every((line) => getDisplayWidth(line) <= width)).toBe(true);
     expect(lines.join("").replace(/\s/g, "")).toBe(wide.replace(/\s/g, ""));
+  }
+
+  // Stress the renderer separately from the reserved filenames used by discovery.
+  const health = configurationHealth(snapshot, "text");
+  health.sources[1]!.selected = { alias: "./測試-\u001b.toml", format: "toml" };
+  for (const view of ["summary", "details"] as const) {
+    const display = (columns: number) => {
+      const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+      Object.assign(stdout, { isTTY: true, columns });
+      renderConfigurationHealth(runtime, health, view);
+      const output = stripVTControlCharacters(stdout.text);
+      expect(output.split("\n").every((line) => getDisplayWidth(line) <= columns)).toBe(true);
+      return output;
+    };
+    const path = "./測試-\\u001b.toml";
+    const label = view === "summary" ? "Project:" : "Project ·";
+    const base = "  " + label + " " + path;
+    const note =
+      view === "summary"
+        ? "· shared with Explicit Project"
+        : "· toml · shared with Explicit Project · valid";
+    const row = base + " " + note;
+    expect(display(getDisplayWidth(row))).toContain(row + "\n");
+    expect(display(getDisplayWidth(row) - 1)).toContain(base + "\n    " + note);
+    expect(display(getDisplayWidth(base))).toContain(base + "\n");
+    expect(display(getDisplayWidth(base) - 1)).toContain("  " + label + "\n    " + path);
+    if (view === "details") {
+      const heading = "Configuration  healthy · combined";
+      const explanation = "(automatic + explicit)";
+      const full = heading + " " + explanation;
+      expect(display(getDisplayWidth(full))).toContain(full + "\n");
+      expect(display(getDisplayWidth(full) - 1)).toContain(full.replace("  ", " ") + "\n");
+      expect(display(getDisplayWidth(full) - 2)).toContain(heading + "\n    " + explanation);
+    }
   }
 });
 
@@ -258,6 +295,10 @@ test("compact discovery distinguishes empty searches, unavailable roots and disa
     } else if (mode === "disabled") {
       expect(text).toMatch(/Files\s+skipped/);
       expect(summary).toContain("discovery disabled");
+      const { runtime, stdout } = capture();
+      Object.assign(stdout, { isTTY: true, columns: 26 });
+      renderConfigurationHealth(runtime, configurationHealth(snapshot, "text"), "summary");
+      expect(stdout.text).toContain("Configuration: healthy\n    · discovery disabled");
     } else {
       expect(text).toMatch(/Files\s+none/);
       expect(summary).toContain("healthy · no config files");

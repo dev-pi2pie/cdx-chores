@@ -2,7 +2,7 @@ import { printLine } from "../../actions/shared";
 import { getCliColors } from "../../colors";
 import { styleCliDiagnosticLabel } from "../../diagnostic-color";
 import { safeTerminalText } from "../../terminal-text";
-import { getDisplayWidth, padToDisplayWidth, wrapToDisplayWidth } from "../../text-display-width";
+import { getDisplayWidth, wrapToDisplayWidth } from "../../text-display-width";
 import type { CliRuntime } from "../../types";
 
 export function configurationOutput(runtime: CliRuntime) {
@@ -27,19 +27,41 @@ export function configurationOutput(runtime: CliRuntime) {
     write(safeTerminalText(text));
   }
 
-  function heading(label: string, status = "", note = "") {
-    const style = status.startsWith("invalid") || status === "blocked" ? error : plain;
-    const gap = label.endsWith(":") ? " " : "  ";
-    if (!status || !fits(label + gap + status)) {
-      write(label, pc.bold);
-      if (status) write(status, style, "  ");
-    } else if (note && fits(label + gap + status + " " + note)) {
-      printLine(stdout, pc.bold(label) + gap + style(status) + pc.dim(" " + note));
-      return;
+  function pair(
+    label: string,
+    text: string,
+    note: string,
+    indent: string,
+    gap: string,
+    labelStyle: typeof plain,
+    valueStyle: typeof plain,
+  ) {
+    // Give up alignment padding before moving a note or splitting the field.
+    const prefix = indent + label;
+    const suffix = note ? " " + note : "";
+    const inline = fits(prefix + " " + text + suffix);
+    const tail = text + (inline ? suffix : "");
+    if (inline || fits(prefix + " " + text)) {
+      const spacing = fits(prefix + gap + tail) ? gap : " ";
+      printLine(
+        stdout,
+        indent +
+          labelStyle(label) +
+          spacing +
+          valueStyle(text) +
+          (inline && note ? pc.dim(suffix) : ""),
+      );
     } else {
-      printLine(stdout, pc.bold(label) + gap + style(status));
+      write(label, labelStyle, indent);
+      write(text, valueStyle, indent + "  ");
     }
-    if (note) write(note, pc.dim, "    ");
+    if (note && !inline) write(note, pc.dim, "    ");
+  }
+
+  function heading(label: string, status = "", note = "") {
+    if (!status) return write(label, pc.bold);
+    const style = status.startsWith("invalid") || status === "blocked" ? error : plain;
+    pair(label, status, note, "", label.endsWith(":") ? " " : "  ", pc.bold, style);
   }
 
   function diagnostic(code: string, detail: string) {
@@ -53,21 +75,10 @@ export function configurationOutput(runtime: CliRuntime) {
   }
 
   function field(key: string, value: string, note = "", width = 12) {
-    const label = "  " + (width ? padToDisplayWidth(key, width) : key + " ");
     const text = safeTerminalText(value);
-    const suffix = note ? " " + note : "";
     const style = text === "inherited" && !note ? pc.dim : plain;
-    if (fits(label + text + suffix)) {
-      printLine(stdout, label + style(text) + (note ? pc.dim(suffix) : ""));
-      return;
-    }
-    if (fits(label + text)) {
-      printLine(stdout, label + style(text));
-    } else {
-      write(key, plain, "  ");
-      write(text, style, "    ");
-    }
-    if (note) write(note, pc.dim, "    ");
+    const gap = " ".repeat(Math.max(1, width - getDisplayWidth(key)));
+    pair(key, text, note, "  ", gap, plain, style);
   }
 
   return { line, heading, field, diagnostic };

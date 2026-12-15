@@ -51,8 +51,8 @@ export function renderConfigurationHealth(
   else {
     const { loaded, failed, unavailable, showEmptyProject, empty } = describeDiscovery(report);
     const context =
-      report.mode === "disabled" ? " · discovery disabled" : empty ? " · no config files" : "";
-    heading("Configuration:", report.status + context);
+      report.mode === "disabled" ? "· discovery disabled" : empty ? "· no config files" : "";
+    heading("Configuration:", report.status, context);
     for (const label of unavailable) line("  " + label + " discovery unavailable");
     if (showEmptyProject) line("  Project: no config file");
     for (const { label, path, note } of loaded)
