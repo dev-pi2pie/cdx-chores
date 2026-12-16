@@ -31,7 +31,7 @@ See [CLI configuration](cli-configuration.md) for file locations, supported keys
 
 Run `cdx-chores doctor config` to inspect the active files and the source of each preference. Explicit flags override the matching file settings. Use `--config ./alternative.toml` to supplement User and Project preferences, `--no-auto-config --config ./alternative.toml` to isolate that file or `--no-config` to skip file preferences. These switches leave Codex's own configuration in place.
 
-Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. For each key, Interactive checks `[interactive]` and then `[cli]` in each file, starting with the named file and continuing through Project and User when enabled. Settings never activate assistance or grant consent.
+Set shared helper defaults in `[cli]`. Direct helpers and aliases read only the options they support. Both `cdx-chores` and `cdx-chores interactive` use one set of helper preferences throughout the menu. The optional `[interactive]` section overrides individual keys. See [how Interactive inherits settings within and across files](cli-configuration.md#shared-and-interactive-helper-preferences). Settings never activate assistance or grant consent.
 
 ```toml
 [cli]
