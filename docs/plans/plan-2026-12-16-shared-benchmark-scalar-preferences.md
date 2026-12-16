@@ -2,7 +2,7 @@
 title: "Shared CLI settings for Codex benchmarks"
 created-date: 2026-12-16
 modified-date: 2026-12-16
-status: active
+status: completed
 agent: codex
 ---
 
@@ -14,7 +14,7 @@ Target `0.2.3-canary.7`. Keep the existing file discovery, configuration syntax,
 
 ## Related Research
 
-- [Shared CLI settings for Codex benchmarks](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md) defines the [field precedence matrix](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#field-precedence-matrix-proposed), [error scopes](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#which-commands-are-affected-by-errors) and [verification scenarios](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#verification-scenarios).
+- [Shared CLI settings for Codex benchmarks](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md) defines the [field precedence matrix](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#field-precedence-matrix), [error scopes](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#which-commands-are-affected-by-errors) and [verification scenarios](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#verification-scenarios).
 
 ## Implementation principles
 
@@ -24,7 +24,7 @@ Target `0.2.3-canary.7`. Keep the existing file discovery, configuration syntax,
 
 ## Unified job record
 
-Use the [implementation record](jobs/2026-12-16-shared-benchmark-scalar-preferences.md) for the baseline, all three phases and final verification.
+The [implementation record](jobs/2026-12-16-shared-benchmark-scalar-preferences.md) covers the baseline, all three phases and the [final outcome](jobs/2026-12-16-shared-benchmark-scalar-preferences.md#final-outcome).
 
 For each phase, record changes, tested revision, commands, results, limitations and findings. Review the exact `base..tip` range using eight-character commit IDs before checking off outcomes. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later evidence updates from the tested revision.
 
@@ -53,8 +53,8 @@ Recheck the original examples in [Doctor text and JSON](../../test/doctor/comman
 
 ## Phase 3. Documentation, migration and final verification
 
-- [ ] Add the precedence matrix and worked example beside the [supported settings table](../guides/cli-configuration.md#supported-settings). Append a canary migration note explaining how Project `[cli]` can override User `[codex-bench]`, change provider or timing, or request permanent deletion. Cover Doctor visibility and the new `shared` value in `configuration.issues[].scope`.
-- [ ] Show `--session-retention keep` for one run and distinguish the selected policy from cleanup outcomes. Use `--no-auto-config --config benchmark.toml` for both Doctor and the benchmark to leave provider and effort to Codex. Explain that isolation skips automatic display settings too.
-- [ ] Align the [README](../../README.md), [execution guide](../guides/codex-execution-configuration.md), [benchmark guide](../guides/codex-benchmark.md), [editor schema descriptions](../../scripts/generate-config-schema.mjs) and [test catalog](../references/test-suite-case-matrices.md#cli-configuration). Keep accepted schema keys and values unchanged.
-- [ ] Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit`, `bun run build` and `bun run test:all`. Follow the [built-package checks](../guides/testing.md#source-checks-and-built-package-verification) on supported Node.js versions. Compare TOML, JSONC and JSON in both Doctor formats and run the packaged benchmark against the simulated server. Record versions, coverage gaps and separate results for simulated and installed Codex checks.
-- [ ] Review the full implementation range, examples, links and metadata. Link final evidence from the research and reconcile tested revisions, review ranges and checklists before closing each document under the [documentation policy](../../DOCUMENTATION_POLICY.md).
+- [x] Add the precedence matrix and worked example beside the [supported settings table](../guides/cli-configuration.md#supported-settings). Append a canary migration note explaining how Project `[cli]` can override User `[codex-bench]`, change provider or timing, or request permanent deletion. Cover Doctor visibility and the new `shared` value in `configuration.issues[].scope`.
+- [x] Show `--session-retention keep` for one run and distinguish the selected policy from cleanup outcomes. Use `--no-auto-config --config benchmark.toml` for both Doctor and the benchmark to leave provider and effort to Codex. Explain that isolation skips automatic display settings too.
+- [x] Align the [README](../../README.md), [execution guide](../guides/codex-execution-configuration.md), [benchmark guide](../guides/codex-benchmark.md), [editor schema descriptions](../../scripts/generate-config-schema.mjs) and [test catalog](../references/test-suite-case-matrices.md#cli-configuration). Keep accepted schema keys and values unchanged.
+- [x] Run `bun run lint`, `bun run format:check`, `bunx tsc --noEmit`, `bun run build` and `bun run test:all`. Follow the [built-package checks](../guides/testing.md#source-checks-and-built-package-verification) on supported Node.js versions. Compare TOML, JSONC and JSON in both Doctor formats and run the packaged benchmark against the simulated server. Record versions, coverage gaps and separate results for simulated and installed Codex checks.
+- [x] Review the full implementation range, examples, links and metadata. Link final evidence from the research and reconcile tested revisions, review ranges and checklists before closing each document under the [documentation policy](../../DOCUMENTATION_POLICY.md).

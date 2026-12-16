@@ -2,7 +2,7 @@
 title: "Shared CLI settings for Codex benchmarks"
 created-date: 2026-12-16
 modified-date: 2026-12-16
-status: in-progress
+status: completed
 agent: codex
 ---
 
@@ -10,7 +10,7 @@ agent: codex
 
 Set the provider, reasoning effort and session retention once in `[cli]`. Interactive and benchmarks can override each setting independently. Benchmark models and speeds stay separate.
 
-## Current behavior
+## Previous behavior
 
 Before this change, the schema grouped these settings together. Interactive checked `[cli]` for missing values. Benchmarks checked only `[codex-bench]`. [Phase 1](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-1-shared-settings-and-validation) introduced shared lookup and validation. [Phase 2](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-2-benchmark-execution-and-doctor-reporting) made shared settings visible in Doctor and verified them against simulated benchmark requests.[^schema][^resolution][^tests]
 
@@ -28,7 +28,7 @@ cdx-chores doctor config --no-auto-config --config sample.toml --json
 
 ## Settled Decisions
 
-### Field precedence matrix (proposed)
+### Field precedence matrix
 
 Read each cell from left to right **within one file**. The first section that defines the setting wins. A dash means the setting is unsupported. The direct helper column applies where the command accepts the option.[^guide]
 
@@ -88,7 +88,7 @@ codex-reasoning-effort = "high"
 runs = 3
 ```
 
-| Proposed setting | Direct helpers | Interactive | Codex Bench |
+| Setting | Direct helpers | Interactive | Codex Bench |
 | --- | --- | --- | --- |
 | Model and speed | `gpt-6-luna` at `fast` | `gpt-6-luna` at `fast` | Both listed cases |
 | Provider | `openai` | `openai` | `openai` |
@@ -116,13 +116,13 @@ Validate every loaded file, even if a flag or another file overrides the value. 
 
 For example, if `[cli]` sets invalid retention and `[codex-bench]` sets `keep`, Doctor reports one `shared` issue in `[cli]`. Both Interactive and the benchmark are `blocked`. The benchmark override cannot repair the file.
 
-## Implementation Direction
+## Implementation
 
-Use the schema’s `sharedExecution` keys for lookup and validation. Check each file before applying defaults. Reusing the final `[cli]` settings would ignore file priority and copy helper defaults. Keep the existing syntax, flag scope and comparison rules.[^schema][^resolution]
+Resolution and validation use the schema’s `sharedExecution` keys. The resolver checks each file before applying defaults. Reusing the final `[cli]` settings would ignore file priority and copy helper defaults. Syntax, flag scope and comparison rules are unchanged.[^schema][^resolution]
 
 ### How Doctor reports settings
 
-Show `[codex-bench]` in text and JSON if a file declares it or sets a shared `[cli]` key, even if that key is invalid. Otherwise, hide it. With only a valid `[cli]` retention setting, show one inherited pair, one warm-up and three measured trials.[^doctor]
+Doctor shows `[codex-bench]` in text and JSON if a file declares it or sets a shared `[cli]` key, even if that key is invalid. Otherwise, Doctor hides it. With only valid shared retention, Doctor shows one inherited pair, one warm-up and three measured trials.[^doctor]
 
 When you load the example as a Preset, Doctor reports `source: "explicit"` for both settings below.
 
@@ -135,13 +135,13 @@ Use `inherited` only when Codex supplies the value. Standalone `doctor config` s
 
 ## Compatibility and migration
 
-Test this change in `0.2.3-canary.7` before releasing `0.2.3`. Settings that earlier canary users intended only for helpers could send benchmark prompts to a different provider, change timings or permanently delete new sessions.
+In `0.2.3-canary.7`, settings that earlier canary users intended only for helpers could send benchmark prompts to a different provider, change timings or permanently delete new sessions.
 
 Run `doctor config` before benchmarking. Override shared settings in the highest-priority file or use flags such as `--session-retention keep`. To let Codex choose the provider or effort, omit that key from `[cli]` and `[codex-bench]` in every loaded file.
 
 Consumers of `doctor config --json` should accept `shared` in `configuration.issues[].scope`. The three shared `[cli]` keys previously reported `helper` for invalid values. The existing discovery fields `state: "shared"` and `sharedWith` still describe selections that refer to the same file.
 
-When this ships, add the matrix and example beside the CLI guide’s supported settings table. Append a canary migration note and update the README, execution guide and benchmark guide. Cover shared defaults in the stable release notes.[^guide][^comparison]
+See the [field precedence matrix](../guides/cli-configuration.md#field-precedence-matrix), [canary migration note](../guides/cli-configuration.md#migrating-to-023-canary7) and [isolated Preset example](../guides/codex-benchmark.md#isolate-a-benchmark-preset). Stable release notes and publishing are separate work.[^guide][^comparison]
 
 ### Keep helper settings and let Codex choose benchmark defaults
 
@@ -165,6 +165,8 @@ cdx-chores codex-bench --no-auto-config --config benchmark.toml
 
 ## Verification Scenarios
 
+The [implementation record](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#final-outcome) links the completed plan and summarizes the source, package and review evidence for these scenarios.
+
 - Recheck the three original examples in Doctor text and JSON. Verify visible sections, status, workload and sources. An explicit `keep` must show its file source even though it matches the default.
 - Let the named file, Project and User each supply one shared setting. Check that `--no-auto-config` isolates the named file, `--no-config` skips all files and scalar flags win on either side of `--config`.
 - Compare the benchmark-only Preset with and without automatic files that set provider and effort in `[cli]`. Only the isolated run should leave both to Codex. Both runs should keep the same comparison, run count and explicit `keep` policy.
@@ -176,7 +178,7 @@ cdx-chores codex-bench --no-auto-config --config benchmark.toml
 ## Related Plans
 
 - [Shared CLI settings for Codex benchmarks](../plans/plan-2026-12-16-shared-benchmark-scalar-preferences.md) covers implementation and verification for this change.
-  - The [implementation record](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md) tracks verification and review by phase.
+  - The [implementation record](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md) lists checks and findings by phase.
 - [Unified CLI configuration](../plans/plan-2026-12-13-unified-cli-configuration.md) established the original separation of helper and benchmark settings.
 - [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) established the current file selection and Preset rules.
 
