@@ -173,10 +173,16 @@ export function resolveConfiguration(
   }
 
   const blocked = issues.some((issue) => blocksSection(issue));
+  // Invalid shared settings have an issue instead of a normalized value.
+  const hasSharedSettings =
+    files.some(({ values }) => Object.keys(values.cli ?? {}).some(isSharedExecutionKey)) ||
+    issues.some((issue) => issue.scope === "shared");
   const results = {} as Record<Section, SectionResult>;
   for (const section of sectionNames) {
     const visible =
-      section !== "codex-bench" || layers.some(({ values }) => values[section] !== undefined);
+      section !== "codex-bench" ||
+      hasSharedSettings ||
+      layers.some(({ values }) => values[section] !== undefined);
     if (issues.some((issue) => issue.section === section)) {
       // Execution errors leave display preferences available to unrelated commands.
       const effective =
