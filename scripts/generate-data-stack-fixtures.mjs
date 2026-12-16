@@ -54,9 +54,12 @@ function parseArgs(argv) {
 
 function escapeDelimitedCell(value, delimiter) {
   const text = String(value ?? "");
-  if (
-    !(text.includes('"') || text.includes("\n") || text.includes("\r") || text.includes(delimiter))
-  ) {
+  if (!(
+    text.includes('"') ||
+    text.includes("\n") ||
+    text.includes("\r") ||
+    text.includes(delimiter)
+  )) {
     return text;
   }
   return `"${text.replaceAll('"', '""')}"`;

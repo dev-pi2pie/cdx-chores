@@ -1,4 +1,4 @@
-import { confirm } from "@inquirer/prompts";
+import { confirm } from "../../../prompts/inquirer";
 
 import {
   bindResolvedMarkdownPdfRenderOutput,

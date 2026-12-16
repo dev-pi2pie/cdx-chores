@@ -1,62 +1,49 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { chmod, writeFile } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 
-import { REPO_ROOT, withTempFixtureDir } from "../../helpers/cli-test-utils";
+import { sdkRecorderPreload, withSdkRecorder, type SdkRecorder } from "./fixtures/sdk-recorder";
 
 // A fresh process prevents another suite's SDK module mock from hiding transport bugs.
-function captureArguments(
-  executable: string,
-  requests: unknown[],
-  explicitPath = false,
-): string[][] {
-  const source = `
-    import { startCodexReadOnlyThread } from "./src/adapters/codex/shared.ts";
-    const results = [];
-    for (const codexExecution of ${JSON.stringify(requests)}) {
-      const thread = await startCodexReadOnlyThread(process.cwd(), {
-        codexExecution: codexExecution === null ? undefined : codexExecution,
-        ${explicitPath ? `codexPathOverride: ${JSON.stringify(executable)},` : ""}
-      });
-      const result = await thread.run("synthetic transport check");
-      results.push(JSON.parse(result.finalResponse));
-    }
-    process.stdout.write(JSON.stringify(results));
-  `;
-  return JSON.parse(
-    execFileSync(process.execPath, ["--eval", source], {
-      cwd: REPO_ROOT,
-      env: {
-        ...process.env,
-        CDX_CHORES_CODEX_PATH: explicitPath ? join(executable, "missing") : executable,
+function runTransportProbe(
+  recorder: SdkRecorder,
+  mode: "capture" | "mismatch" | "invalid",
+  requests?: unknown[],
+  explicitPath?: string,
+) {
+  const probe = join(import.meta.dir, "fixtures/transport-probe.ts");
+  const previous = process.env.CODEX_API_KEY;
+  try {
+    process.env.CODEX_API_KEY = "synthetic-caller-secret";
+    return execFileSync(
+      process.execPath,
+      [
+        "--no-env-file",
+        "--preload",
+        sdkRecorderPreload,
+        probe,
+        JSON.stringify({ mode, requests, explicitPath }),
+      ],
+      {
+        cwd: recorder.cwd,
+        env: recorder.env(explicitPath),
+        encoding: "utf8",
+        timeout: 10_000,
       },
-      encoding: "utf8",
-      timeout: 10_000,
-    }),
-  );
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_API_KEY;
+    else process.env.CODEX_API_KEY = previous;
+  }
 }
 
-async function withArgumentRecorder(run: (executable: string) => void): Promise<void> {
-  await withTempFixtureDir("codex-execution-transport", async (directory) => {
-    const executable = join(directory, "codex-recorder.cjs");
-    await writeFile(
-      executable,
-      `#!/usr/bin/env node
-process.stdin.resume();
-process.stdin.on("end", () => {
-  console.log(JSON.stringify({ type: "item.completed", item: {
-    id: "synthetic", type: "agent_message", text: JSON.stringify(process.argv.slice(2))
-  }}));
-  console.log(JSON.stringify({ type: "turn.completed", usage: {
-    input_tokens: 0, cached_input_tokens: 0, output_tokens: 0
-  }}));
-});
-`,
-    );
-    await chmod(executable, 0o755);
-    run(executable);
-  });
+function captureArguments(
+  recorder: SdkRecorder,
+  requests: unknown[],
+  explicitPath?: string,
+): string[][] {
+  return JSON.parse(runTransportProbe(recorder, "capture", requests, explicitPath));
 }
 
 function configArguments(args: string[]): string[] {
@@ -65,8 +52,8 @@ function configArguments(args: string[]): string[] {
 
 describe("Codex execution SDK transport", () => {
   test("preserves defaults, factory protections, and inherited service tier", async () => {
-    await withArgumentRecorder((executable) => {
-      const [args] = captureArguments(executable, [null]);
+    await withSdkRecorder((recorder) => {
+      const [args] = captureArguments(recorder, [null]);
       expect(args).toBeDefined();
       expect(args!.slice(0, 2)).toEqual(["exec", "--experimental-json"]);
       expect(args).not.toContain("--model");
@@ -74,7 +61,7 @@ describe("Codex execution SDK transport", () => {
         "--sandbox",
         "read-only",
       ]);
-      expect(args![args!.indexOf("--cd") + 1]).toBe(REPO_ROOT);
+      expect(args![args!.indexOf("--cd") + 1]).toBe(recorder.cwd);
       expect(configArguments(args!)).toEqual([
         'model_reasoning_effort="low"',
         "sandbox_workspace_write.network_access=true",
@@ -85,17 +72,17 @@ describe("Codex execution SDK transport", () => {
   });
 
   test("maps individual and combined overrides without leaking into later invocations", async () => {
-    await withArgumentRecorder((executable) => {
+    await withSdkRecorder((recorder) => {
       const provider = 'Company_"quoted"\\provider';
       const results = captureArguments(
-        executable,
+        recorder,
         [
           { model: "Custom/Model" },
           { provider },
           { model: "Other Model", provider: "company", reasoningEffort: "high" },
           null,
         ],
-        true,
+        recorder.executable,
       );
       expect(results[0]![results[0]!.indexOf("--model") + 1]).toBe("Custom/Model");
       expect(configArguments(results[0]!)).not.toContainEqual(
@@ -117,23 +104,25 @@ describe("Codex execution SDK transport", () => {
     });
   });
 
-  test("rejects invalid direct factory inputs before SDK startup", () => {
-    const source = `
-      import { startCodexReadOnlyThread } from "./src/adapters/codex/shared.ts";
-      try {
-        await startCodexReadOnlyThread(process.cwd(), {
-          codexPathOverride: "/missing-synthetic-codex",
-          codexExecution: { reasoningEffort: "unsupported" },
-        });
-        process.exitCode = 1;
-      } catch (error) { process.stdout.write(error.message); }
-    `;
-    const message = execFileSync(process.execPath, ["--eval", source], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      timeout: 10_000,
+  test("rejects mismatched or missing recorders before launch", async () => {
+    await withSdkRecorder(async (recorder) => {
+      // Simulate the SDK receiving the wrong path after the parent already validated the fixture.
+      const message = runTransportProbe(recorder, "mismatch");
+      expect(message).toContain("Refusing a launch outside the synthetic SDK recorder");
+      expect(() => captureArguments(recorder, [null], process.execPath)).toThrow(
+        "synthetic SDK recorder",
+      );
+      await unlink(recorder.executable);
+      expect(() => captureArguments(recorder, [null])).toThrow("ENOENT");
+      expect(recorder.readArgs()).toEqual([]);
     });
-    expect(message).toContain("reasoning");
-    expect(message).not.toContain("ENOENT");
+  });
+
+  test("rejects invalid direct factory inputs before SDK startup", async () => {
+    await withSdkRecorder((recorder) => {
+      const message = runTransportProbe(recorder, "invalid");
+      expect(message).toContain("reasoning");
+      expect(recorder.readArgs()).toEqual([]);
+    });
   });
 });

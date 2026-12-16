@@ -229,7 +229,9 @@ describe("cli action modules: data query codex single-source", () => {
   });
 
   test("actionDataQueryCodex shows transient tty progress and clears it before final output", async () => {
-    const { runtime, stdout, stderr, expectNoStderr } = createActionTestRuntime();
+    const { runtime, stdout, stderr, expectNoStderr } = createActionTestRuntime({
+      colorEnabled: false,
+    });
     Object.assign(runtime.stdout as object, { isTTY: true });
 
     await actionDataQueryCodex(runtime, {
@@ -246,8 +248,10 @@ describe("cli action modules: data query codex single-source", () => {
     expect(stderr.text).toBe("");
     expect(stdout.text).toContain("Introspecting data source...");
     expect(stdout.text).toContain("Thinking");
-    expect(stdout.text).toContain("Drafting SQL with Codex");
-    expect(stdout.text).toContain("\r\x1b[2K");
+    expect(stdout.text).not.toContain("Drafting SQL with Codex");
+    expect(stdout.text).not.toMatch(/[\u2800-\u28ff]/u);
+    expect(stdout.text).toContain("\r\x1b[2K\rIntent:");
+    expect(stdout.listenerCount("resize")).toBe(0);
     const normalized = stripAnsi(stdout.text);
     expect(normalized).toContain("Intent: show id and name ordered by id");
     expect(normalized).toContain("SQL:\nselect id, name from file order by id");

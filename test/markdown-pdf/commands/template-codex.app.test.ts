@@ -1,9 +1,15 @@
+import { runCodexCli } from "../../helpers/codex-fixture-environment";
 import { describe, expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { runCli, toRepoRelativePath, withTempFixtureDir } from "../../helpers/cli-test-utils";
-import { createTemplateCodexStub, minimalPng } from "./fixtures";
+import {
+  EXPECTED_SHELL_LABEL,
+  runCli,
+  toRepoRelativePath,
+  withTempFixtureDir,
+} from "../../helpers/cli-test-utils";
+import { templateCodexResponse, minimalPng } from "./fixtures";
 import { pathExists } from "../support/path-fixtures";
 
 describe("cli command: md pdf-template codex", () => {
@@ -138,7 +144,9 @@ describe("cli command: md pdf-template codex", () => {
       expect(result.stdout).toContain("Stylesheet: style.css");
       expect(result.stdout).toContain("Managed assets: 0");
       expect(result.stdout).toContain(`Codex report: ${toRepoRelativePath(reportPath)}`);
-      expect(result.stdout).toContain("Follow-up render: cdx-chores md to-pdf");
+      expect(result.stdout).toContain(
+        `Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores md to-pdf`,
+      );
       expect(result.stdout).toContain(`--bundle '${toRepoRelativePath(outputPath)}'`);
       expect(result.stdout).toContain(`--profile '${toRepoRelativePath(baseProfilePath)}'`);
       expect(result.stdout).not.toContain("--template");
@@ -172,9 +180,8 @@ describe("cli command: md pdf-template codex", () => {
       const outputPath = join(fixtureDir, "pdf-template");
       await writeFile(baseProfilePath, "page:\n  size: Letter\n", "utf8");
       await writeFile(coverImagePath, minimalPng(1600, 900));
-      const codexStubPath = await createTemplateCodexStub(fixtureDir);
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "md",
           "pdf-template",
@@ -190,12 +197,7 @@ describe("cli command: md pdf-template codex", () => {
           "--output",
           toRepoRelativePath(outputPath),
         ],
-        undefined,
-        {
-          CDX_CHORES_CODEX_PATH: codexStubPath,
-          CODEX_API_KEY: "",
-          OPENAI_API_KEY: "",
-        },
+        { response: templateCodexResponse },
       );
 
       expect(result.exitCode).toBe(1);

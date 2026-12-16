@@ -108,7 +108,7 @@ async function handleRenameBatchAction(
   options: RenameBatchCommandOptions,
   action: typeof actionRenameBatch,
 ): Promise<void> {
-  const timeouts = prepareRenameCodexTimeouts(runtime, options);
+  const timeouts = await prepareRenameCodexTimeouts(runtime, options);
   await action(runtime, {
     directory,
     prefix: options.prefix,
@@ -150,7 +150,7 @@ export function registerRenameCommands(
 
   configureRenameFileCommand(renameCommand).action(
     async (path: string, options: RenameFileCommandOptions) => {
-      const timeouts = prepareRenameCodexTimeouts(runtime, options);
+      const timeouts = await prepareRenameCodexTimeouts(runtime, options);
       await actions.actionRenameFile(runtime, {
         path,
         prefix: options.prefix,

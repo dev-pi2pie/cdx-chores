@@ -1,6 +1,7 @@
 import type { CodexExecutionOptions } from "../../../utils/codex-execution";
+import { showInteractiveRetention } from "../session-retention";
 import type { DuckDBConnection } from "@duckdb/node-api";
-import { confirm, input, select } from "@inquirer/prompts";
+import { confirm, input, select } from "../../prompts/inquirer";
 
 import { printLine } from "../../actions/shared";
 import {
@@ -91,23 +92,17 @@ export async function reviewInteractiveHeaderMappings(options: {
     };
   }
 
-  const status = createInteractiveAnalyzerStatus(
-    options.runtime.stdout,
-    options.runtime.colorEnabled,
-  );
-  let suggestionResult;
-  try {
-    status.wait("Waiting for Codex header suggestions");
-    suggestionResult = await suggestDataHeaderMappingsWithCodex({
+  showInteractiveRetention(options.runtime, options.codexExecution);
+  const status = createInteractiveAnalyzerStatus(options.runtime);
+  const suggestionResult = await status.wait("Waiting for Codex header suggestions", () =>
+    suggestDataHeaderMappingsWithCodex({
       format: options.format,
       introspection: options.introspection,
       codexExecution: options.codexExecution,
       timeoutMs: options.timeoutMs,
       workingDirectory: options.runtime.cwd,
-    });
-  } finally {
-    status.stop();
-  }
+    }),
+  );
 
   if (suggestionResult.errorMessage) {
     printLine(

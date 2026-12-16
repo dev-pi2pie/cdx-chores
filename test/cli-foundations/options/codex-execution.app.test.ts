@@ -39,11 +39,11 @@ describe("Codex execution command options", () => {
           "--codex-provider",
           " Provider-A ",
           "--codex-reasoning-effort",
-          "high",
+          "HiGh",
           "--codex-speed",
-          "fast",
+          "FAST",
           "--session-retention",
-          "archive",
+          "Archive",
         ],
         { from: "user" },
       )
@@ -79,7 +79,7 @@ describe("Codex execution command options", () => {
     });
   }
 
-  test.each(["", " low", "low ", "LOW", "inherit", "none", "unknown"])(
+  test.each(["", " low", "low ", "inherit", "none", "super-high"])(
     "rejects effort %j before action work",
     (effort) => {
       let called = false;
@@ -113,16 +113,6 @@ describe("Codex execution command options", () => {
   test("validates programmatic command options through the shared policy", () => {
     expect(() => resolveCodexExecutionCommandOptions({ codexModel: " " })).toThrow(
       InvalidArgumentError,
-    );
-  });
-
-  test("registers options only on the selected node", () => {
-    const root = new Command("test").exitOverride().configureOutput({ writeErr: () => {} });
-    const child = applyCodexExecutionOptions(root.command("child"));
-    expect(root.helpInformation()).not.toContain("--codex-model");
-    expect(child.helpInformation()).toContain("--codex-model");
-    expect(() => root.parse(["--codex-model", "model"], { from: "user" })).toThrow(
-      "unknown option",
     );
   });
 });

@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -16,6 +17,7 @@ import type { CliRuntime } from "../../src/cli/types";
 
 export const REPO_ROOT = resolve(import.meta.dir, "../..");
 export const TMP_ROOT = join(REPO_ROOT, "examples", "playground", ".tmp-tests");
+export const EXPECTED_SHELL_LABEL = process.platform === "win32" ? "POSIX shell: " : "";
 
 export function toRepoRelativePath(absolutePath: string): string {
   return absolutePath.slice(REPO_ROOT.length + 1);
@@ -89,12 +91,25 @@ export async function withTempFixtureDir<T>(
   return value as T;
 }
 
-export class CaptureStream {
+export class CaptureStream extends EventEmitter {
   public text = "";
 
   write(chunk: string | Uint8Array): boolean {
-    this.text += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    this.text += text;
+    this.emit("write", text);
     return true;
+  }
+}
+
+export async function withAnsiTerminal<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env.TERM;
+  process.env.TERM = "xterm-256color";
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.TERM;
+    else process.env.TERM = previous;
   }
 }
 

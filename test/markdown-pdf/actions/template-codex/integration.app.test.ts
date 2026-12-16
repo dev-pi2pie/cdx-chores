@@ -13,7 +13,11 @@ import {
   writePreparedMdPdfTemplateCodexBundle,
 } from "../../../../src/cli/markdown-pdf/template-codex";
 import { createActionTestRuntime, expectCliError } from "../../../helpers/cli-action-test-utils";
-import { toRepoRelativePath, withTempFixtureDir } from "../../../helpers/cli-test-utils";
+import {
+  toRepoRelativePath,
+  withAnsiTerminal,
+  withTempFixtureDir,
+} from "../../../helpers/cli-test-utils";
 import { pathExists } from "../../support/path-fixtures";
 import { createPdfRunner } from "../rendering/render-support";
 import { minimalJpeg, minimalPng, minimalWebpVp8x1200By800 } from "./fixtures";
@@ -725,18 +729,21 @@ describe("cli action modules: md pdf-template codex integration", () => {
 
       const { runtime, stderr, stdout } = createActionTestRuntime();
       (runtime.stderr as NodeJS.WritableStream & { isTTY?: boolean }).isTTY = true;
-      await actionMdPdfTemplateCodex(runtime, {
-        input: toRepoRelativePath(inputPath),
-        intent: "make headings quieter",
-        output: toRepoRelativePath(outputPath),
-        codexRunner: stubCodexRunner(codexTemplateResponse()),
-      });
-
-      expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... -",
+      await withAnsiTerminal(() =>
+        actionMdPdfTemplateCodex(runtime, {
+          input: toRepoRelativePath(inputPath),
+          intent: "make headings quieter",
+          output: toRepoRelativePath(outputPath),
+          codexRunner: async () => {
+            await Bun.sleep(420);
+            return codexTemplateResponse();
+          },
+        }),
       );
+
+      expect(stderr.text).toContain("⠋ Requesting Codex Markdown PDF template recommendation");
       expect(stderr.text).toContain(
-        "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... done\n",
+        "\r\x1b[2K\rRequesting Codex Markdown PDF template recommendation... done\n",
       );
       expect(stdout.text).toContain("Decision mode: adapted");
     });
@@ -841,10 +848,10 @@ describe("cli action modules: md pdf-template codex integration", () => {
         });
 
         expect(stderr.text).toContain(
-          "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... fallback\n",
+          "Requesting Codex Markdown PDF template recommendation... fallback\n",
         );
         expect(stderr.text).not.toContain(
-          "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... error\n",
+          "Requesting Codex Markdown PDF template recommendation... error\n",
         );
         expect(stdout.text).toContain("Decision mode: conservative-fallback");
       },
@@ -988,8 +995,7 @@ describe("cli action modules: md pdf-template codex integration", () => {
           },
         );
 
-        const errorStop =
-          "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... error\n";
+        const errorStop = "Requesting Codex Markdown PDF template recommendation... error\n";
         const errorStops = stderr.text.split(errorStop).length - 1;
         expect(errorStops).toBe(1);
         expect(stdout.text).toContain("Decision mode: no-usable-template");
@@ -1025,7 +1031,7 @@ describe("cli action modules: md pdf-template codex integration", () => {
         );
 
         expect(stderr.text).toContain(
-          "\r\u001b[2KRequesting Codex Markdown PDF template recommendation... error\n",
+          "Requesting Codex Markdown PDF template recommendation... error\n",
         );
         expect(stdout.text).toContain("Decision mode: no-usable-template");
         expect(stdout.text).toContain(

@@ -1,4 +1,4 @@
-import { confirm, editor, input, select } from "@inquirer/prompts";
+import { confirm, editor, input, select } from "../../prompts/inquirer";
 
 import { displayPath, printLine } from "../../actions/shared";
 import { promptRequiredPathWithConfig } from "../../prompts/path";

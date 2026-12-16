@@ -1,4 +1,4 @@
-import { constants } from "node:fs";
+import { constants, type BigIntStats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 
 import {
@@ -14,6 +14,9 @@ export interface ReportTicket {
   readonly path: string;
   readonly relativePath: string;
   readonly earliestMtimeMs: number;
+  /** In-process producers can prove exclusive creation even on a shared clock tick. */
+  readonly write: (xml: string) => Promise<void>;
+  readonly written?: ReportSnapshot;
 }
 
 /** A report must be absent immediately before its test process is launched. */
@@ -24,11 +27,52 @@ export async function prepareReport(context: RunContext, suite: Suite): Promise<
   assertRunParent(context, path);
   try {
     await lstat(path);
+    throw new Error("Refusing a pre-existing test report: " + relativePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return Object.freeze({ path, relativePath, earliestMtimeMs: Date.now() });
   }
-  throw new Error("Refusing a pre-existing test report: " + relativePath);
+  let written: ReportSnapshot | undefined;
+  return Object.freeze({
+    path,
+    relativePath,
+    earliestMtimeMs: Date.now(),
+    get written() {
+      return written;
+    },
+    async write(xml: string) {
+      assertRunParent(context, path);
+      const file = await open(path, "wx", 0o600);
+      try {
+        await file.writeFile(xml);
+        written = Object.freeze(await file.stat({ bigint: true }));
+      } finally {
+        await file.close();
+      }
+    },
+  });
+}
+
+export function isReportFresh(
+  { earliestMtimeMs, written }: Pick<ReportTicket, "earliestMtimeMs" | "written">,
+  file: ReportSnapshot,
+): boolean {
+  // Only an exclusive write through this ticket proves creation independently
+  // of the wall clock. External reports still need to meet the original cutoff.
+  if (written) return isUnchangedReport(written, file);
+  return file.mtimeNs >= BigInt(earliestMtimeMs - 1) * 1_000_000n;
+}
+
+type ReportSnapshot = Pick<BigIntStats, "dev" | "ino" | "nlink" | "size" | "mtimeNs" | "ctimeNs">;
+
+export function isUnchangedReport(before: ReportSnapshot, current: ReportSnapshot): boolean {
+  return (
+    current.dev === before.dev &&
+    current.ino === before.ino &&
+    current.nlink === 1n &&
+    current.size === before.size &&
+    current.mtimeNs === before.mtimeNs &&
+    current.ctimeNs === before.ctimeNs
+  );
 }
 
 /** Consume one bounded, fresh, stable regular file without following symbolic links. */
@@ -42,31 +86,21 @@ export async function readReport(
   assertRunPath(context, ticket.relativePath);
   const file = await open(ticket.path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    const before = await file.stat();
+    const before = await file.stat({ bigint: true });
     if (
       !before.isFile() ||
-      before.nlink !== 1 ||
-      before.size <= 0 ||
-      before.size > 64 * 1024 * 1024
+      before.nlink !== 1n ||
+      before.size <= 0n ||
+      before.size > 64n * 1024n * 1024n
     ) {
       throw new Error("Test report must be a nonempty, bounded independent regular file.");
     }
-    // Allow only sub-millisecond timestamp rounding, not an older invocation's report.
-    if (before.mtimeMs < ticket.earliestMtimeMs - 1) throw new Error("Test report is stale.");
+    if (!isReportFresh(ticket, before)) throw new Error("Test report is stale.");
     const xml = await file.readFile("utf8");
-    const after = await file.stat();
+    const after = await file.stat({ bigint: true });
     assertRunPath(context, ticket.relativePath);
-    const current = await lstat(ticket.path);
-    if (
-      before.dev !== current.dev ||
-      before.ino !== current.ino ||
-      after.nlink !== 1 ||
-      current.nlink !== 1 ||
-      before.size !== after.size ||
-      before.mtimeMs !== after.mtimeMs ||
-      after.size !== current.size ||
-      after.mtimeMs !== current.mtimeMs
-    ) {
+    const current = await lstat(ticket.path, { bigint: true });
+    if (!isUnchangedReport(before, after) || !isUnchangedReport(before, current)) {
       throw new Error("Test report changed while being consumed.");
     }
     return validateJUnitReport(xml, selected);

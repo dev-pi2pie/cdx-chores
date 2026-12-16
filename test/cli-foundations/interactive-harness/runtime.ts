@@ -1,12 +1,8 @@
-export class CaptureStream {
-  public text = "";
+import { CaptureStream } from "../../helpers/cli-test-utils";
+
+class TerminalCaptureStream extends CaptureStream {
   public columns?: number;
   public isTTY?: boolean;
-
-  public write(chunk: string | Uint8Array): boolean {
-    this.text += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
-    return true;
-  }
 }
 
 export function createHarnessRuntime(
@@ -17,8 +13,8 @@ export function createHarnessRuntime(
     stdoutIsTTY?: boolean;
   } = {},
 ) {
-  const stdout = new CaptureStream();
-  const stderr = new CaptureStream();
+  const stdout = new TerminalCaptureStream();
+  const stderr = new TerminalCaptureStream();
   stdout.columns = options.stdoutColumns;
   stdout.isTTY = options.stdoutIsTTY;
   stderr.isTTY = options.stderrIsTTY;

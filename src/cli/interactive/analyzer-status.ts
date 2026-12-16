@@ -1,118 +1,70 @@
-import { createColors } from "picocolors";
 import { printLine } from "../actions/shared";
+import { getCliColors, getCliPalette, getCliPaletteAccent } from "../colors";
+import { createReflowingTerminalBlock } from "../tui/reflowing-block";
+import { startWaitingIndicator } from "../tui/waiting-indicator";
+import type { CliRuntime } from "../types";
 
-const ANALYZER_WAITING_FRAMES = [".  ", ".. ", "...", ".. ", ".  "] as const;
-const ANALYZER_WAITING_INTERVAL_MS = 360;
-
-interface TtyWritableStream extends NodeJS.WritableStream {
-  isTTY?: boolean;
-}
-
-export interface InteractiveAnalyzerStatus {
+interface InteractiveAnalyzerStatus {
   start(message: string): void;
   update(message: string): void;
-  wait(message: string): void;
+  wait<T>(message: string, request: () => Promise<T>): Promise<T>;
   stop(): void;
 }
 
-function clearStatusLine(stream: NodeJS.WritableStream): void {
-  stream.write("\r\x1b[2K");
-}
-
-function normalizeAnalyzerStatusMessage(message: string): string {
-  if (message.includes("Sampling filenames")) {
-    return "sampling";
-  }
-  if (message.includes("Grouping filename patterns")) {
-    return "grouping";
-  }
-  if (message.includes("Waiting for Codex cleanup suggestions")) {
-    return "waiting";
-  }
+function normalizePreparationMessage(message: string): string {
+  if (message.includes("Sampling filenames")) return "sampling";
+  if (message.includes("Grouping filename patterns")) return "grouping";
   return message;
 }
 
-function renderStatusLine(
-  stream: NodeJS.WritableStream,
-  message: string,
-  colorEnabled: boolean,
-): void {
-  const pc = createColors(colorEnabled);
-  const normalizedMessage = normalizeAnalyzerStatusMessage(message);
-  const content = ` ${pc.dim("Codex")} ${pc.white("Thinking...")} ${pc.dim(normalizedMessage)} `;
-  stream.write(`\r\x1b[2K${pc.bgBlack(content)}`);
-}
-
-function renderWaitingStatusLine(
-  stream: NodeJS.WritableStream,
-  message: string,
-  tick: number,
-  colorEnabled: boolean,
-): void {
-  const pc = createColors(colorEnabled);
-  const normalizedMessage = normalizeAnalyzerStatusMessage(message);
-  const dots = ANALYZER_WAITING_FRAMES[tick % ANALYZER_WAITING_FRAMES.length] ?? "...";
-  const content = ` ${pc.dim("Codex")} ${pc.white("Thinking")} ${pc.dim(normalizedMessage)} ${pc.gray(dots)} `;
-  stream.write(`\r\x1b[2K${pc.bgBlack(content)}`);
-}
-
 export function createInteractiveAnalyzerStatus(
-  stream: NodeJS.WritableStream,
-  colorEnabled = true,
+  runtime: Pick<CliRuntime, "stdout" | "colorEnabled" | "palette" | "colorTheme">,
+  options: {
+    logWhenRedirected?: boolean;
+    startIndicator?: typeof startWaitingIndicator;
+  } = {},
 ): InteractiveAnalyzerStatus {
-  const ttyStream = stream as TtyWritableStream;
+  const terminal = runtime.stdout as NodeJS.WriteStream;
 
-  if (!ttyStream.isTTY) {
+  if (!terminal.isTTY) {
+    function log(message: string) {
+      if (options.logWhenRedirected !== false) printLine(terminal, message);
+    }
     return {
-      start(message) {
-        printLine(stream, message);
-      },
-      update(message) {
-        printLine(stream, message);
-      },
-      wait(message) {
-        printLine(stream, message);
+      start: log,
+      update: log,
+      async wait(message, request) {
+        log(message);
+        return await request();
       },
       stop() {},
     };
   }
 
-  let currentMessage = "";
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let tick = 0;
+  const preparation = createReflowingTerminalBlock(terminal);
+  const colors = getCliColors(runtime, terminal);
+  const accent = getCliPaletteAccent(getCliPalette(runtime), colors);
+  const startIndicator = options.startIndicator ?? startWaitingIndicator;
 
-  const stopTimer = () => {
-    if (!timer) {
-      return;
-    }
-    clearInterval(timer);
-    timer = undefined;
-  };
+  function prepare(message: string) {
+    const label = normalizePreparationMessage(message);
+    const line = ` Codex Thinking... ${label} `;
+    const styled = ` ${colors.dim("Codex")} ${colors.white("Thinking...")} ${colors.dim(label)} `;
+    preparation.render([line], colors.bgBlack(styled));
+  }
 
   return {
-    start(message) {
-      stopTimer();
-      currentMessage = message;
-      renderStatusLine(stream, currentMessage, colorEnabled);
+    start: prepare,
+    update: prepare,
+    async wait(message, request) {
+      preparation.clear();
+      const indicator = startIndicator(terminal, message, { accent });
+      try {
+        return await request();
+      } finally {
+        indicator.stop();
+      }
     },
-    update(message) {
-      stopTimer();
-      currentMessage = message;
-      renderStatusLine(stream, currentMessage, colorEnabled);
-    },
-    wait(message) {
-      stopTimer();
-      currentMessage = message;
-      tick = 0;
-      renderWaitingStatusLine(stream, currentMessage, tick, colorEnabled);
-      timer = setInterval(() => {
-        tick += 1;
-        renderWaitingStatusLine(stream, currentMessage, tick, colorEnabled);
-      }, ANALYZER_WAITING_INTERVAL_MS);
-    },
-    stop() {
-      stopTimer();
-      clearStatusLine(stream);
-    },
+    stop: preparation.clear,
   };
 }

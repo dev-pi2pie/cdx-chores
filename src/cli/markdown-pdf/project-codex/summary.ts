@@ -1,4 +1,5 @@
 import { printLine } from "../../actions/shared";
+import { displayShellCommand } from "../../terminal-text";
 import type { CliRuntime } from "../../types";
 import { publicPathBasename, publicPathDisplay } from "../codex-path-display";
 import {
@@ -29,6 +30,7 @@ function safeCodexResultText(value: string): string {
 }
 
 export function formatMdPdfProjectCodexHandoffReview(input: {
+  platform: NodeJS.Platform;
   finalProfile: Record<string, unknown>;
   hasExplicitPageInformation?: boolean;
   includeRepeatingContent?: boolean;
@@ -140,7 +142,7 @@ export function formatMdPdfProjectCodexHandoffReview(input: {
   }
   if (handoff.render.usability !== "unavailable") {
     lines.push(
-      `Follow-up render: ${escapeMdPdfProjectCodexTerminalText(handoff.render.command.display)}`,
+      `Follow-up render: ${displayShellCommand(input.platform, handoff.render.command.display)}`,
     );
   }
   return lines;
@@ -157,6 +159,7 @@ export function printMdPdfProjectCodexSummary(
 ): void {
   const noUsableProject = input.reportArtifact.handoff.artifacts.availability === "unavailable";
   for (const line of formatMdPdfProjectCodexHandoffReview({
+    platform: runtime.platform,
     finalProfile: input.profilePhase.finalProfile,
     reportArtifact: input.reportArtifact,
   })) {

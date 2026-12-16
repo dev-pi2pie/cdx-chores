@@ -47,8 +47,8 @@ export const SUITE_POLICIES: Readonly<Record<Suite, SuitePolicy>> = Object.freez
     execution: limits(420_000),
   }),
   codex: Object.freeze({
-    prerequisites: Object.freeze([...common, "Node.js", "Installed repository Codex CLI"]),
-    versionKeys: Object.freeze(["bun", "node", "codex"]),
+    prerequisites: Object.freeze([...common, "Node.js", "Git", "Installed repository Codex CLI"]),
+    versionKeys: Object.freeze(["bun", "node", "git", "codex"]),
     preflight: limits(10_000),
     execution: limits(120_000),
   }),

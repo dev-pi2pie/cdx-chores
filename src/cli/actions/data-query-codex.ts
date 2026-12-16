@@ -109,15 +109,8 @@ export async function actionDataQueryCodex(
   const relations = options.relations ?? [];
   const mode = options.mode ?? (relations.length > 0 ? "workspace" : "single-source");
   const source = options.source?.trim() || undefined;
-  const statusStream = runtime.stdout as NodeJS.WritableStream & { isTTY?: boolean };
-  const status = statusStream.isTTY
-    ? createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled)
-    : {
-        start() {},
-        update() {},
-        wait() {},
-        stop() {},
-      };
+  await runtime.preparePalette?.(runtime.stdout);
+  const status = createInteractiveAnalyzerStatus(runtime, { logWhenRedirected: false });
 
   let connection;
   try {
@@ -144,16 +137,17 @@ export async function actionDataQueryCodex(
             },
             DATA_QUERY_CODEX_SAMPLE_ROWS,
           );
-    status.wait("Drafting SQL with Codex");
-    const draftResult = await draftDataQueryWithCodex({
-      codexExecution,
-      format,
-      intent,
-      introspection,
-      runner: options.runner,
-      timeoutMs: options.timeoutMs,
-      workingDirectory: runtime.cwd,
-    });
+    const draftResult = await status.wait("Drafting SQL with Codex", () =>
+      draftDataQueryWithCodex({
+        codexExecution,
+        format,
+        intent,
+        introspection,
+        runner: options.runner,
+        timeoutMs: options.timeoutMs,
+        workingDirectory: runtime.cwd,
+      }),
+    );
 
     if (!draftResult.draft) {
       if (draftResult.failureKind === "timeout") {
@@ -176,8 +170,6 @@ export async function actionDataQueryCodex(
         exitCode: 2,
       });
     }
-
-    status.stop();
 
     if (options.printSql) {
       printLine(runtime.stdout, draftResult.draft.sql);

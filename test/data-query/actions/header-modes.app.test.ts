@@ -1,3 +1,4 @@
+import { withAnsiTerminal } from "../../helpers/cli-test-utils";
 import {
   describe,
   expect,
@@ -153,45 +154,59 @@ describe("cli action modules: data query header modes", () => {
     });
   });
 
-  test("actionDataQuery shows tty Codex thinking status while reviewing headers", async () => {
-    await withTempFixtureDir("data-query", async (fixtureDir) => {
-      const inputPath = join(fixtureDir, "generic.csv");
-      const artifactPath = join(fixtureDir, "header-map.json");
-      await writeFile(inputPath, "column_1,column_2\n1001,active\n1002,paused\n", "utf8");
-      const stdout = new TtyCaptureStream();
-      const stderr = new TtyCaptureStream();
-      const runtime = {
-        colorEnabled: true,
-        cwd: REPO_ROOT,
-        displayPathStyle: "relative" as const,
-        now: () => new Date("2026-02-25T00:00:00.000Z"),
-        platform: process.platform,
-        stderr: stderr as unknown as NodeJS.WritableStream,
-        stdin: process.stdin,
-        stdout: stdout as unknown as NodeJS.WritableStream,
-      };
+  test.each([0, 420])(
+    "actionDataQuery clears shaped-source preparation for a %d ms reply",
+    (delayMs) =>
+      withAnsiTerminal(async () => {
+        await withTempFixtureDir("data-query", async (fixtureDir) => {
+          const inputPath = join(fixtureDir, "generic.csv");
+          const artifactPath = join(fixtureDir, "header-map.json");
+          await writeFile(inputPath, "column_1,column_2\n1001,active\n1002,paused\n", "utf8");
+          const stdout = new TtyCaptureStream();
+          const stderr = new TtyCaptureStream();
+          const runtime = {
+            colorEnabled: true,
+            cwd: REPO_ROOT,
+            displayPathStyle: "relative" as const,
+            now: () => new Date("2026-02-25T00:00:00.000Z"),
+            platform: process.platform,
+            stderr: stderr as unknown as NodeJS.WritableStream,
+            stdin: process.stdin,
+            stdout: stdout as unknown as NodeJS.WritableStream,
+          };
 
-      await actionDataQuery(runtime, {
-        codexSuggestHeaders: true,
-        headerSuggestionRunner: async () => {
-          await Bun.sleep(420);
-          return JSON.stringify({
-            suggestions: [
-              { from: "column_1", to: "id" },
-              { from: "column_2", to: "status" },
-            ],
+          await actionDataQuery(runtime, {
+            codexSuggestHeaders: true,
+            headerSuggestionRunner: async () => {
+              expect(stdout.text).toContain("Inspecting shaped source");
+              expect(stdout.text.endsWith("\r\x1b[2K\r")).toBe(true);
+              expect(stdout.text).not.toContain("Waiting for Codex header suggestions");
+              if (delayMs > 0) await Bun.sleep(delayMs);
+              return JSON.stringify({
+                suggestions: [
+                  { from: "column_1", to: "id" },
+                  { from: "column_2", to: "status" },
+                ],
+              });
+            },
+            input: toRepoRelativePath(inputPath),
+            overwrite: true,
+            writeHeaderMapping: toRepoRelativePath(artifactPath),
           });
-        },
-        input: toRepoRelativePath(inputPath),
-        overwrite: true,
-        writeHeaderMapping: toRepoRelativePath(artifactPath),
-      });
 
-      expect(stdout.text).toContain("Thinking");
-      expect(stdout.text).toContain("Inspecting shaped source");
-      expect(stdout.text).toContain("Waiting for Codex header suggestions");
-      expect(stdout.text).toContain("Suggested headers");
-      expect(stdout.text).toContain("\r\x1b[2K");
-    });
-  });
+          expect(stdout.text).toContain("\r\x1b[2K\rSuggested headers");
+          expect(stdout.text).toContain("column_1 -> id");
+          expect(JSON.parse(await readFile(artifactPath, "utf8")).mappings).toHaveLength(2);
+          expect(stdout.listenerCount("resize")).toBe(0);
+          if (delayMs === 0) {
+            expect(stdout.text).not.toMatch(/[\u2800-\u28ff]/u);
+            const completed = stdout.text;
+            await Bun.sleep(300);
+            expect(stdout.text).toBe(completed);
+          } else {
+            expect(stdout.text).toContain("⠋ Waiting for Codex header suggestions");
+          }
+        });
+      }),
+  );
 });

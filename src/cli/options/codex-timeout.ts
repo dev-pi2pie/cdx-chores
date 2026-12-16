@@ -3,6 +3,7 @@ import { InvalidArgumentError } from "commander";
 import {
   DEFAULT_CODEX_REQUEST_TIMEOUT_MS,
   formatCodexTimeoutDuration,
+  parseTimeoutMilliseconds,
   MAX_CODEX_REQUEST_TIMEOUT_MS,
 } from "../../utils/codex-timeout";
 
@@ -10,8 +11,6 @@ export {
   DEFAULT_CODEX_REQUEST_TIMEOUT_MS,
   MAX_CODEX_REQUEST_TIMEOUT_MS,
 } from "../../utils/codex-timeout";
-
-const CODEX_TIMEOUT_DURATION_PATTERN = /^([1-9][0-9]*)(ms|s|m)$/u;
 
 export type CodexTimeoutSource = "scoped" | "legacy-scoped" | "shared" | "default";
 
@@ -44,24 +43,8 @@ function durationError(optionName: string): InvalidArgumentError {
 }
 
 export function parseCodexTimeoutDuration(value: string, optionName: string): number {
-  const match = CODEX_TIMEOUT_DURATION_PATTERN.exec(value);
-  if (!match) {
-    throw durationError(optionName);
-  }
-
-  const amount = Number(match[1]);
-  const unit = match[2];
-  const multiplier = unit === "ms" ? 1 : unit === "s" ? 1_000 : 60_000;
-  const timeoutMs = amount * multiplier;
-
-  if (
-    !Number.isSafeInteger(amount) ||
-    !Number.isSafeInteger(timeoutMs) ||
-    timeoutMs > MAX_CODEX_REQUEST_TIMEOUT_MS
-  ) {
-    throw durationError(optionName);
-  }
-
+  const timeoutMs = parseTimeoutMilliseconds(value);
+  if (timeoutMs === undefined) throw durationError(optionName);
   return timeoutMs;
 }
 

@@ -30,6 +30,11 @@ describe("interactive Markdown PDF Codex authoring", () => {
       confirmQueue: [false, false, false, true],
     });
 
+    const retention = "Codex session retention: archive (CLI)";
+    expect(result.stderr.split(retention)).toHaveLength(2);
+    expect(result.stderr.indexOf(retention)).toBeLessThan(
+      result.stderr.indexOf("Codex Assistant preparation"),
+    );
     expect(result.markdownPdfCodexPrepareCalls).toEqual([
       expect.objectContaining({ intent: "Revised direction", codexExecution }),
     ]);

@@ -19,13 +19,14 @@ const scenario = JSON.parse(readFileSync(join(home, "scenario.json"), "utf8"));
 const threads = new Map();
 const send = (message) => console.log(JSON.stringify(message));
 const trace = (event) => appendFileSync(join(home, "events.jsonl"), `${JSON.stringify(event)}\n`);
+if (scenario.traceStartup) trace({ method: "fixture/start" });
 const traceLifecycle = (method, params) => {
   if (scenario.traceLifecycle) trace({ method, params });
 };
 const notification = (method, params) => send({ method, params });
-async function waitForReceipt(name) {
+async function waitForReceipt(name, timeoutMs = 2_000) {
   const path = join(home, name);
-  const deadline = performance.now() + 2_000;
+  const deadline = performance.now() + timeoutMs;
   while (!existsSync(path)) {
     if (performance.now() >= deadline) throw new Error(`Fixture did not receive ${name}`);
     await delay(10);
@@ -49,6 +50,12 @@ const tokenCount = {
   total_tokens: 230,
 };
 
+function sendMatchingText(thread) {
+  const text = { threadId: thread.id, turnId: thread.turnId, itemId: "reply" };
+  notification("item/agentMessage/delta", { ...text, delta: "private fixture chunk" });
+  notification("item/agentMessage/delta", { ...text, delta: "next chunk" });
+}
+
 function openTurn(thread) {
   thread.turnId = `turn-${thread.id}`;
   const snapshot = scenario.usageSnapshots?.[threads.size - 1];
@@ -71,9 +78,11 @@ function openTurn(thread) {
       turnId: "unrelated-turn",
       delta: "ignored",
     });
-    if (scenario.streamText === "matching") {
-      notification("item/agentMessage/delta", { ...text, delta: "private fixture chunk" });
-      notification("item/agentMessage/delta", { ...text, delta: "next chunk" });
+    if (
+      scenario.streamText === "matching" &&
+      !(scenario.holdWarmupText && thread.id === "thread-1")
+    ) {
+      sendMatchingText(thread);
     }
   }
 }
@@ -187,7 +196,7 @@ async function run() {
         break;
       case "model/list":
         reply({
-          data: ["model-a", "model-b"].map((model) => ({
+          data: (scenario.catalogModels ?? ["model-a", "model-b"]).map((model) => ({
             model,
             isDefault: model === "model-a",
             supportedReasoningEfforts: [{ reasoningEffort: "low" }],
@@ -346,6 +355,11 @@ async function run() {
         if (thread.id === `thread-${scenario.endStdoutDuringThread}`) {
           process.stdout.end(() => trace({ method: "stdout-ended" }));
           break;
+        }
+        if (scenario.holdWarmupText && thread.id === "thread-1") {
+          await waitForReceipt("release-first-text", 4_000);
+          sendMatchingText(thread);
+          await waitForReceipt("release-streaming-turn", 4_000);
         }
         if (
           scenario.waitForInterruptThread !== undefined

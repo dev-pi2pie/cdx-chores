@@ -25,6 +25,19 @@ async function runHarnessScenario(
     stdoutColumns: scenario.stdoutColumns,
     stdoutIsTTY: scenario.stdoutIsTTY,
   });
+  let outputTranscript = "";
+  if (scenario.captureOutputOrder) {
+    const append = (text: string) => {
+      outputTranscript += text;
+    };
+    stdout.on("write", append);
+    stderr.on("write", append);
+  }
+  const captureOutput = () => ({
+    stdout: stdout.text,
+    stderr: stderr.text,
+    ...(scenario.captureOutputOrder ? { outputTranscript } : {}),
+  });
 
   try {
     const interactiveModule = await import(interactiveIndexUrl);
@@ -35,15 +48,13 @@ async function runHarnessScenario(
 
     return {
       ...context.result,
-      stdout: stdout.text,
-      stderr: stderr.text,
+      ...captureOutput(),
     };
   } catch (error) {
     process.exitCode = 1;
     return {
       ...context.result,
-      stdout: stdout.text,
-      stderr: stderr.text,
+      ...captureOutput(),
       error: error instanceof Error ? error.message : String(error),
     };
   }

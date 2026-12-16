@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { runInteractiveHarness } from "../../../cli-foundations/interactive-harness";
+import { EXPECTED_SHELL_LABEL } from "../../../helpers/cli-test-utils";
 import { TO_PDF_ENTRY, recipesCodexSelections } from "../codex-authoring-fixtures";
 
 describe("interactive Markdown PDF Codex Project handoff", () => {
@@ -189,7 +190,7 @@ describe("interactive Markdown PDF Codex Project handoff", () => {
     expect(result.stderr.match(/MARKDOWN_PDF_PAGE_NUMBER_SLOT_OCCUPIED/g)).toHaveLength(1);
     expect(result.stderr).toContain("MARKDOWN_PDF_LEGACY_PAGES_TOKEN_MIGRATION");
     expect(result.stderr.match(/MARKDOWN_PDF_LEGACY_PAGES_TOKEN_MIGRATION/g)).toHaveLength(1);
-    expect(result.stderr).toContain("Follow-up render: cdx-chores");
+    expect(result.stderr).toContain(`Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores`);
     expect(result.stderr).not.toContain("--enable-page-numbers");
     expect(result.stderr).not.toContain("--disable-page-numbers");
     expect(result.stderr).toContain("[redacted-path]");

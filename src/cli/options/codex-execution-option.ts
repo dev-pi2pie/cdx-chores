@@ -3,12 +3,12 @@ import { Command, InvalidArgumentError, Option } from "commander";
 
 import {
   resolveCodexExecution,
-  resolveCodexSelectors,
   type CodexExecutionOptions,
   type CodexSpeed,
   type ResolvedCodexExecution,
 } from "../../utils/codex-execution";
 import type { CodexSessionRetention } from "../../utils/codex-session-retention";
+import { parseExecutionValue } from "../configuration/values";
 
 export interface CodexExecutionCommandOptions {
   codexModel?: string;
@@ -36,8 +36,7 @@ function executionOption(
   repeatable = false,
 ): Option {
   const option = new Option(flags, description);
-  const parse = (value: string) =>
-    validateOption(() => resolveCodexSelectors({ [field]: value })[field]!);
+  const parse = (value: string) => validateOption(() => parseExecutionValue(field, value));
   if (repeatable) {
     return option.argParser<string[]>((value, previous) => [...(previous ?? []), parse(value)]);
   }
@@ -50,31 +49,20 @@ function executionOption(
 }
 
 export function applyCodexExecutionOptions(command: Command, benchmark = false): Command {
-  if (!benchmark) {
-    command.addHelpText(
-      "after",
-      "\nPass Codex options after this command. Model, provider, and speed inherit from Codex when omitted.\n" +
-        "Session retention applies to threads this command creates after their final use.\n",
-    );
-  }
   return command
     .addOption(
       executionOption(
         "--codex-model <model>",
-        benchmark ? "Codex model override (repeatable)" : "Codex model override",
+        benchmark ? "Model override (repeatable)" : "Model override",
         "model",
         benchmark,
       ),
     )
-    .addOption(
-      executionOption("--codex-provider <provider-id>", "Codex provider override", "provider"),
-    )
+    .addOption(executionOption("--codex-provider <provider-id>", "Provider override", "provider"))
     .addOption(
       executionOption(
         "--codex-reasoning-effort <effort>",
-        benchmark
-          ? "Codex reasoning effort (default: inherit)"
-          : "Codex reasoning effort (default: low)",
+        benchmark ? "Reasoning effort (default: inherit)" : "Reasoning effort (default: low)",
         "reasoningEffort",
       ),
     )
@@ -82,8 +70,8 @@ export function applyCodexExecutionOptions(command: Command, benchmark = false):
       executionOption(
         "--codex-speed <speed>",
         benchmark
-          ? "Codex speed: standard, fast, or ultrafast (repeatable, default: inherit)"
-          : "Codex speed: standard, fast, or ultrafast (default: inherit)",
+          ? "standard, fast, ultrafast (repeatable, default: inherit)"
+          : "standard, fast, ultrafast (default: inherit)",
         "speed",
         benchmark,
       ),
@@ -91,7 +79,7 @@ export function applyCodexExecutionOptions(command: Command, benchmark = false):
     .addOption(
       executionOption(
         "--session-retention <mode>",
-        "Codex sessions: keep (default), archive, or permanently delete",
+        "keep (default), archive, permanently delete",
         "sessionRetention",
       ),
     );

@@ -25,6 +25,7 @@ export interface InteractiveHarnessScenario
   codexExecution?: CodexExecutionOptions;
   captureCodexExecution?: boolean;
   captureCodexTimeouts?: boolean;
+  captureOutputOrder?: boolean;
   selectQueue?: unknown[];
   /** Opt in to skipping the optional Profile prompt before a queued setup Continue. */
   pageInformationInitialChoice?: "skip";
@@ -72,5 +73,6 @@ export interface InteractiveHarnessResult
   removedPaths: string[];
   stdout: string;
   stderr: string;
+  outputTranscript?: string;
   error?: string;
 }

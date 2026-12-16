@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Template Helper"
 created-date: 2026-06-25
-modified-date: 2026-11-23
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -32,9 +32,11 @@ Common options:
 - `--codex-report-output <path>`: explicit diagnostic report JSON path.
 - `--overwrite`: allow selected generated artifacts to be replaced.
 - `--codex-timeout <duration>`: command-local deadline for each Codex template request attempt.
-- `--codex-model <model>`: override the inherited Codex model.
-- `--codex-provider <provider-id>`: override the inherited Codex provider.
-- `--codex-reasoning-effort <effort>`: requested effort; defaults to `low`.
+- `--codex-model <model>` selects the model for this invocation.
+- `--codex-provider <provider-id>` selects the provider for this invocation.
+- `--codex-reasoning-effort <effort>` selects the requested effort.
+
+Explicit flags override `[cli]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 The initial request and any application-repair request use the same execution selection. Settings are not saved in generated artifacts and do not enable an additional Codex path. See [Codex Execution Configuration](codex-execution-configuration.md) for accepted efforts, inheritance, and failure behavior.
 
@@ -130,6 +132,8 @@ Low-signal runs fail before output planning; use `md pdf-template init` when you
 When a Markdown sample is available, the helper uses the same [bounded source summaries](markdown-pdf-usage.md#codex-helper-choice) as Profile and Project preparation.
 
 ## Preview Then Decide
+
+On an eligible stderr TTY, a Codex request still active at 250 ms shows a Braille wait. It clears before the outcome line. Redirected stderr keeps the plain request stage line, and the preview summary remains on stdout.
 
 Use `--dry-run` to preview the decision without writing bundle files:
 

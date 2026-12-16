@@ -5,7 +5,9 @@ import { InvalidArgumentError, Option, type Command } from "commander";
 
 import type { BenchmarkCase, BenchmarkWorkloadOptions } from "../../adapters/codex/benchmark/types";
 import { handleBenchmarkSignals } from "../../adapters/codex/benchmark/signals";
-import { resolveCodexSpeed, type CodexSpeed } from "../../utils/codex-execution";
+import type { CodexSpeed } from "../../utils/codex-execution";
+import { isRunCount, parseBenchmarkCase } from "../configuration/values";
+import { checkedBenchmarkCounts } from "../configuration/workload";
 import { resolveCodexSessionRetention } from "../../utils/codex-session-retention";
 import { formatBenchmarkReportPath } from "../codex-bench/paths";
 import { buildBenchmarkReport, type BenchmarkPrompt } from "../codex-bench/report";
@@ -40,27 +42,33 @@ interface BenchmarkCommandOptions extends Omit<
 }
 
 function parseCase(value: string, previous: BenchmarkCase[] = []): BenchmarkCase[] {
-  const separator = value.lastIndexOf("=");
-  const model = separator < 0 ? "" : value.slice(0, separator).trim();
-  if (!model) throw new InvalidArgumentError("Use MODEL=SPEED with a nonempty model.");
-
-  const speed = value.slice(separator + 1);
-  let requestedSpeed: BenchmarkCase["requestedSpeed"] = null;
-  if (speed !== "inherit") {
-    try {
-      requestedSpeed = resolveCodexSpeed(speed);
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      throw new InvalidArgumentError("SPEED must be standard, fast, ultrafast, or inherit.");
-    }
+  try {
+    return [...previous, parseBenchmarkCase(value)];
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new InvalidArgumentError(error.message);
   }
-  return [...previous, { model, requestedSpeed }];
+}
+
+// Commander stores positive and negative spellings under the same option name.
+function toggle(flags: string, description: string) {
+  const enabled = !flags.startsWith("--no-");
+  return new Option(flags, description).argParser<boolean>((_, previous) => {
+    if (previous !== undefined && previous !== enabled) {
+      const name = flags.replace(/^--(no-)?/, "");
+      throw new CliError(`--${name} cannot be used with --no-${name}.`, {
+        exitCode: 2,
+        code: "INVALID_INPUT",
+      });
+    }
+    return enabled;
+  });
 }
 
 function parseRuns(value: string, previous: number | undefined): number {
   if (previous !== undefined) throw new InvalidArgumentError("--runs may only be specified once.");
   const count = Number(value);
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(count) || count <= 0) {
+  if (!/^\d+$/.test(value) || !isRunCount(count)) {
     throw new InvalidArgumentError("--runs must be a positive integer.");
   }
   return count;
@@ -83,9 +91,6 @@ async function loadPrompt(cwd: string, path?: string): Promise<BenchmarkPrompt> 
 }
 
 async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkCommandOptions) {
-  const prompt = await loadPrompt(runtime.cwd, options.promptFile);
-  const { runCodexBenchmark } = await import("../../adapters/codex/benchmark");
-  const cancellation = new AbortController();
   const workload: BenchmarkWorkloadOptions = {
     ...(options.case
       ? { cases: options.case }
@@ -94,11 +99,20 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
     reasoningEffort: options.codexReasoningEffort,
     runs: options.runs ?? 3,
   };
+  const section = runtime.configuration?.sections["codex-bench"];
+  const counts =
+    (section?.status === "valid" && section.workload) || checkedBenchmarkCounts(workload);
+  const prompt = await loadPrompt(runtime.cwd, options.promptFile);
+  const { runCodexBenchmark } = await import("../../adapters/codex/benchmark");
+  const cancellation = new AbortController();
   const sessionRetention = resolveCodexSessionRetention(options.sessionRetention);
+  if (!options.json) await runtime.preparePalette?.(runtime.stderr);
   const progress =
     options.json && !(runtime.stderr as NodeJS.WriteStream).isTTY
       ? undefined
       : createBenchmarkProgress(runtime, workload, {
+          counts,
+          sessionRetention,
           transient: options.json,
           showTokenUsage: options.showTokenUsage && !options.compact,
         });
@@ -193,32 +207,31 @@ async function actionCodexBenchmark(runtime: CliRuntime, options: BenchmarkComma
 
 export function registerCodexBenchCommand(program: Command, runtime: CliRuntime): void {
   applyCodexExecutionOptions(
-    program.command("codex-bench").description("Run fresh Codex trials to compare model speeds"),
+    program
+      .command("codex-bench")
+      .description("Compare Codex models and speeds using fresh trials"),
     true,
   )
     .addOption(
-      new Option("--case <MODEL=SPEED>", "Model/speed pair (repeatable, speed may be inherit)")
+      new Option("--case <MODEL=SPEED>", "Pair (repeatable, SPEED may be inherit)")
         .argParser(parseCase)
         .conflicts(["codexModel", "codexSpeed"]),
     )
-    .option(
-      "--runs <count>",
-      "Measured trials per combination or case occurrence (default: 3)",
-      parseRuns,
-    )
-    .option("--prompt-file <path>", "UTF-8 prompt file (default: built-in sample)")
-    .option("--compact", "Show medians and optional token totals")
-    .option("--json", "Write one JSON report to stdout")
+    .option("--runs <count>", "Measured trials per pair (default: 3)", parseRuns)
+    .option("--prompt-file <path>", "UTF-8 prompt file (default: built-in)")
+    .addOption(toggle("--compact", "Show medians and optional token totals"))
+    .addOption(toggle("--no-compact", "Show detailed results"))
+    .option("--json", "Output JSON")
     .option("--show-prompt", "Include the submitted prompt")
-    .option("--show-token-usage", "Include token usage and warm-up totals")
+    .addOption(toggle("--show-token-usage", "Include token usage and warm-up totals"))
+    .addOption(toggle("--no-show-token-usage", "Omit token usage"))
     .addHelpText(
       "after",
-      "\nChoose either a model/speed matrix or explicit --case pairs. Omitted Codex settings are inherited.\n" +
-        "Each combination or case occurrence gets one warm-up before its measured trials.\n" +
-        "Cases run in input order each round. Repeated pairs share a summary row.\n\n" +
+      "\nUse either --case or a model/speed matrix.\n" +
+        "Each pair occurrence gets one warm-up before measured trials.\n\n" +
         "Examples\n" +
-        "  cdx-chores codex-bench --codex-model MODEL --codex-speed standard --codex-speed fast\n" +
-        "  cdx-chores codex-bench --case MODEL=fast --case OTHER_MODEL=ultrafast --runs 1\n",
+        "  cdx-chores codex-bench --codex-speed standard --codex-speed fast\n" +
+        "  cdx-chores codex-bench --case A=fast --case B=standard --runs 1",
     )
     .action(async (options: BenchmarkCommandOptions) => actionCodexBenchmark(runtime, options));
 }

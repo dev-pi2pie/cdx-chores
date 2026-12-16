@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Project Helper"
 created-date: 2026-07-05
-modified-date: 2026-11-23
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -32,9 +32,11 @@ Common options:
 - `--codex-report-output <path>`: explicit diagnostic report JSON path.
 - `--overwrite`: allow selected project-generated outputs to be replaced when safe.
 - `--codex-timeout <duration>`: command-local deadline for each Codex project request attempt.
-- `--codex-model <model>`: override the inherited Codex model.
-- `--codex-provider <provider-id>`: override the inherited Codex provider.
-- `--codex-reasoning-effort <effort>`: requested effort; defaults to `low`.
+- `--codex-model <model>` selects the model for this invocation.
+- `--codex-provider <provider-id>` selects the provider for this invocation.
+- `--codex-reasoning-effort <effort>` selects the requested effort.
+
+Explicit flags override `[cli]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 One execution selection applies to the Profile, Template, and application-repair requests. Settings are not saved in the project bundle and do not enable an additional Codex path. See [Codex Execution Configuration](codex-execution-configuration.md) for accepted efforts, inheritance, and failure behavior.
 
@@ -166,6 +168,8 @@ Language-specific hints do not annotate or classify the input Markdown. See [Pro
 Recipe flags such as `--preset`, `--page-size`, `--orientation`, `--margin*`, `--toc`, `--toc-depth`, and `--toc-page-break` are not part of the project Codex helper surface. Use direct profile/init flows or the final `md to-pdf` render command for exact recipe controls. The saved Project `style.css` also declares its prepared `@page` size and margins after Profile-derived CSS. A later render flag alone does not change that final page shape; edit or regenerate the stylesheet for a different layout and inspect the PDF.
 
 ## Preview And Diagnostics
+
+When Project runs consecutive Profile and Template requests, the TTY wait on stderr keeps the first request's 250 ms deadline as the label changes to Template. The presenter clears the wait before one overall outcome line and the summary follows on stdout. Redirected stderr keeps the plain stage line for each request that runs.
 
 Use `--dry-run` to preview project signal collection, phase decisions, synthesis, validation, and planned paths without writing project bundle files:
 

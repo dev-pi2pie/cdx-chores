@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 
 import { runInteractiveMode } from "../../../src/cli/interactive";
+import { selectInteractiveDoctorOutput } from "../../../src/cli/interactive/doctor";
 import type { CliRuntime } from "../../../src/cli/types";
 
 class FakePromptReadStream extends EventEmitter {
@@ -46,10 +48,7 @@ function createRuntime(): {
 describe("doctor interactive menu routing", () => {
   test("runInteractiveMode passes runtime streams into the doctor output selector", async () => {
     const { runtime, stdin, stdout } = createRuntime();
-    const selectCalls: Array<{
-      input: NodeJS.ReadStream;
-      output: NodeJS.WritableStream;
-    }> = [];
+    const selectCalls: Parameters<typeof selectInteractiveDoctorOutput>[0][] = [];
     const callOrder: string[] = [];
 
     await runInteractiveMode(runtime, {
@@ -68,8 +67,38 @@ describe("doctor interactive menu routing", () => {
       {
         input: stdin as unknown as NodeJS.ReadStream,
         output: stdout as unknown as NodeJS.WritableStream,
+        presentation: runtime,
       },
     ]);
     expect(callOrder).toEqual(["select", "action"]);
   });
+
+  test.each([true, false])(
+    "the rendered Doctor chooser follows colorEnabled=%s",
+    async (colorEnabled) => {
+      const input = Object.assign(new PassThrough(), {
+        isTTY: true,
+        setRawMode() {
+          return this;
+        },
+      });
+      const output = Object.assign(new PassThrough(), { isTTY: true, columns: 100 });
+      let rendered = "";
+      output.on("data", (chunk) => {
+        rendered += chunk.toString();
+      });
+      const selection = selectInteractiveDoctorOutput({
+        input: input as unknown as NodeJS.ReadStream,
+        output,
+        presentation: { colorEnabled, colorTheme: "dark" },
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      input.write("\r");
+      expect(await selection).toBe("summary");
+      expect(rendered).toContain("Choose doctor output");
+      expect(rendered).toContain("Summary");
+      const styling = new RegExp(String.raw`\u001B\[[0-9;]*m`);
+      expect(styling.test(rendered)).toBe(colorEnabled);
+    },
+  );
 });

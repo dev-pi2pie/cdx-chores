@@ -3,10 +3,47 @@ import { relative } from "node:path";
 import { readFile } from "node:fs/promises";
 
 import { actionRenameFile } from "../../../src/cli/actions";
-import { createCapturedRuntime } from "../../helpers/cli-test-utils";
+import { createCapturedRuntime, withAnsiTerminal } from "../../helpers/cli-test-utils";
 import { createRenameFileFixture, withRenameWorkspace } from "./file-support";
 
 describe("rename file Codex image actions", () => {
+  test.each(["fallback", "error"] as const)(
+    "writes one fast TTY %s outcome without cursor controls",
+    (outcome) =>
+      withAnsiTerminal(() =>
+        withRenameWorkspace(async (fixtureDir, trackPlanCsv) => {
+          const { runtime, stdout } = createCapturedRuntime({ cwd: fixtureDir });
+          Object.assign(stdout, { isTTY: true });
+          const { filePath } = await createRenameFileFixture(
+            fixtureDir,
+            "rename-file-codex-progress",
+            "single.png",
+            { content: "fakepng" },
+          );
+          const failure = new Error("Synthetic analyzer rejection");
+          const run = actionRenameFile(runtime, {
+            path: relative(fixtureDir, filePath),
+            prefix: "img",
+            dryRun: true,
+            codexImages: true,
+            codexImagesTitleSuggester: async () => {
+              if (outcome === "error") throw failure;
+              return { suggestions: [], errorMessage: "Synthetic fallback" };
+            },
+          });
+
+          if (outcome === "error") {
+            await expect(run).rejects.toBe(failure);
+          } else {
+            trackPlanCsv((await run).planCsvPath);
+          }
+          expect(stdout.text).toContain(`Codex: analyzing 1 image file(s)... ${outcome}\n`);
+          expect(stdout.text).not.toMatch(/[\r\u2800-\u28ff]/u);
+          expect(stdout.listenerCount("resize")).toBe(0);
+        }),
+      ),
+  );
+
   test("actionRenameFile codex mode shows progress and fallback messaging when Codex returns an error", async () => {
     await withRenameWorkspace(async (fixtureDir, trackPlanCsv) => {
       const { runtime, stdout, stderr } = createCapturedRuntime({ cwd: fixtureDir });

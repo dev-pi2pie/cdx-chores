@@ -53,7 +53,8 @@ export async function runCodexSourceShapeSuggestionFlow(
   const artifactPath = options.writeSourceShape?.trim()
     ? resolveFromCwd(runtime, options.writeSourceShape.trim())
     : join(runtime.cwd, generateDataSourceShapeFileName());
-  const status = createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled);
+  await runtime.preparePalette?.(runtime.stdout);
+  const status = createInteractiveAnalyzerStatus(runtime);
 
   let connection;
   try {
@@ -71,19 +72,19 @@ export async function runCodexSourceShapeSuggestionFlow(
     const sheetSnapshot = await collectXlsxSheetSnapshot(options.inputPath, selectedSource, {
       maxRows: DATA_EXTRACT_SOURCE_SHAPE_SNAPSHOT_ROWS,
     });
-    status.wait("Waiting for Codex source-shape suggestions");
-    const suggestionResult = await suggestDataSourceShapeWithCodex({
-      context: {
-        currentIntrospection,
-        sheetSnapshot,
-      },
-      currentBodyStartRow: currentIntrospection.selectedBodyStartRow,
-      currentHeaderRow: currentIntrospection.selectedHeaderRow,
-      currentRange: currentIntrospection.selectedRange,
-      runner: options.sourceShapeSuggestionRunner,
-      workingDirectory: runtime.cwd,
-    });
-    status.stop();
+    const suggestionResult = await status.wait("Waiting for Codex source-shape suggestions", () =>
+      suggestDataSourceShapeWithCodex({
+        context: {
+          currentIntrospection,
+          sheetSnapshot,
+        },
+        currentBodyStartRow: currentIntrospection.selectedBodyStartRow,
+        currentHeaderRow: currentIntrospection.selectedHeaderRow,
+        currentRange: currentIntrospection.selectedRange,
+        runner: options.sourceShapeSuggestionRunner,
+        workingDirectory: runtime.cwd,
+      }),
+    );
 
     if (
       suggestionResult.errorMessage ||

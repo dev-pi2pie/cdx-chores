@@ -1,6 +1,7 @@
 import { getCliColors } from "../colors";
 import { getDisplayWidth, truncateToDisplayWidth } from "../text-display-width";
 import { createReflowingTerminalBlock } from "../tui/reflowing-block";
+import { BRAILLE_WAITING_FRAMES } from "../tui/waiting-indicator";
 import type { FrameExportProgress } from "../video-frames/export";
 import { printLine } from "./shared";
 
@@ -84,7 +85,9 @@ export function createFrameProgressPresenter(
       return;
     }
     const width = Math.max(1, frame.columns() - 1);
-    const activity = stopping ? "" : `${["-", "\\", "|", "/"][tick++ % 4]} `;
+    const activity = stopping
+      ? ""
+      : `${BRAILLE_WAITING_FRAMES[tick++ % BRAILLE_WAITING_FRAMES.length]} `;
     let first = truncateToDisplayWidth(activity + label, width);
     const primary =
       state.inspected !== undefined

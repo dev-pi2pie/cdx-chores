@@ -1,7 +1,7 @@
 ---
 title: "Interactive Markdown PDF Usage"
 created-date: 2026-07-22
-modified-date: 2026-11-23
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -30,7 +30,7 @@ To select execution settings for Codex-backed preparation in the session:
 cdx-chores interactive --codex-reasoning-effort medium
 ```
 
-The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. Omitted model/provider inherit Codex configuration; omitted effort requests `low`. One session selection applies to Profile, Template, Project, repair, and regeneration requests. Existing consent still controls whether Codex runs. Execution settings are not stored in recipes or recovery artifacts; rendering or saving prepared outputs needs no new Codex request. See [Codex Execution Configuration](codex-execution-configuration.md).
+The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. When neither flags nor file settings specify them, model and provider inherit from Codex and reasoning effort defaults to `low`. One session selection applies to Profile, Template, Project, repair, and regeneration requests. Existing consent still controls whether Codex runs. Execution settings are not stored in recipes or recovery artifacts; rendering or saving prepared outputs needs no new Codex request. See [Codex Execution Configuration](codex-execution-configuration.md).
 
 To use a longer per-attempt deadline for Codex-backed work throughout this Interactive session, pass the option to the `interactive` command.
 
@@ -46,7 +46,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and does not prompt for timeout configuration in the Markdown workflows.
 
 Choose `md`, then choose `to-pdf` or `pdf-recipes`.
 
@@ -195,7 +195,7 @@ Setup, consent, and candidate review escape terminal control characters in enter
 
 For Project covers, a selected image signals an image cover even without cover prose in the intent. Cover intent without an image produces a managed text cover whose content comes from the final Profile. See [Markdown PDF Usage](markdown-pdf-usage.md#cover-and-page-roles) for cover results and [Layout Options](markdown-pdf-usage.md#layout-options) for page shape.
 
-The setup review shows the signals before consent. During the request, Interactive mode presents one artifact-specific waiting status and clears it before the next prompt.
+The setup review shows the signals before consent. Once a Codex helper starts, an eligible terminal shows an artifact-specific Braille indicator on stderr if the wait reaches 250 ms. Project changes the label from Profile to Template within the same wait. The display clears before review or another prompt. Revising the setup starts a fresh delay only if a replacement request runs.
 
 The session timeout is passed to Profile, Template, and Project preparation. Each Profile, Template, or validation-driven application-repair request receives an independent per-attempt window using the same session value; a Project does not share one total timeout budget across its phases. Backtracking, revising the setup, and returning to an accepted candidate preserve the session value. User-triggered regeneration creates a new request with the same per-attempt window, but Interactive mode does not retry a failed request automatically. The timeout remains session state and is not written into saved recipe identity or generated artifacts.
 
@@ -214,7 +214,7 @@ Choosing a language-specific intended use records a preference for that Profile 
 
 Interactive searches a local fontconfig inventory only. It groups each primary family with its reported aliases and full names, ranks exact, prefix, token-prefix, substring, and ordered-subsequence matches deterministically, and returns at most six installed suggestions. An alias or styled full-name match still selects the primary family reported by fontconfig. Custom text remains the first choice and preserves what the user entered.
 
-Interactive waits automatically for up to three seconds. If discovery is still running, it offers one choice between continuing with custom input and waiting for installed fonts. Continued waiting reuses the same discovery attempt under one ten-second total safety ceiling measured from the original start. The result is cached for the Interactive session. Missing, empty, failed, cancelled, or timed-out discovery falls back to ordinary custom input.
+Interactive waits automatically for up to three seconds. If discovery is still running, it offers one choice between custom input and `Keep waiting for installed fonts`. Continued waiting reuses the same discovery attempt under a ten-second ceiling measured from the original start. Once you choose to keep waiting, an eligible TTY can show a delayed Braille indicator. It clears before font search or custom input takes over, and the continued wait stays quiet when redirected. The result is cached for the Interactive session. Missing, empty, failed, cancelled, or timed-out discovery falls back to ordinary custom input.
 
 There is no network catalogue, native platform fallback, or discovery-source prompt in this flow. Fonts visible only through Font Book or a third-party font manager—including some Adobe Fonts configurations—may therefore be absent when fontconfig cannot report them. The local inventory is never sent to Codex; only accepted hint text is included after the user reviews the setup and confirms the request.
 

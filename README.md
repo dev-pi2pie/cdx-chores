@@ -17,6 +17,12 @@ Current command scope:
 
 ## Quick Start
 
+Use the latest patch release in a supported Node.js line. The minimum versions include the [December 2026 security fixes](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+
+- Node.js 22.x starting at `22.24.0`
+- Node.js 24.x starting at `24.24.0`
+- Node.js `26.15.0` or later
+
 Install globally from npm:
 
 ```bash
@@ -41,21 +47,18 @@ Start interactive mode (default when no args are provided in a TTY):
 cdx-chores
 ```
 
-For doctor checks in Interactive mode, choose `doctor`, then select `Summary`,
-`Details`, or `JSON`.
+In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` or `Configuration`. Each choice prints its report and ends the session.
 
-Runtime requirement:
+## CLI configuration
 
-- Node.js `>= 22.23.5`
-
-Use an up-to-date Node.js 22, 24, or 26 release.
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. If you used an earlier `0.2.3` canary, check the [migration notes](docs/guides/cli-configuration.md#migration-notes) before reusing benchmark commands.
 
 ## Command Overview
 
 | Command group | Important subcommands                                                                                                                                         | Purpose                                                                                                         | Capability notes                                                                                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor`      | `doctor`, `doctor --details`, `doctor --json`                                                                                                                 | Inspect current tool and feature readiness                                                                      | Run this first on a new machine or after environment changes                                                                                                                                                                                                                                                    |
-| `codex-bench` | `codex-bench` | Compare Codex model and speed selections on the same prompt | Run `doctor` to check local app-server readiness |
+| `doctor`      | `doctor`, `doctor --details`, `doctor --json`, `doctor config`                                                                                                                 | Inspect configuration, tools and feature readiness                                                                      | Run this first on a new machine or after environment changes                                                                                                                                                                                                                                                    |
+| `codex-bench` | `codex-bench` | Compare models and speeds on the same prompt | Check app-server readiness with `doctor` and [review the workload](docs/guides/codex-benchmark.md#configure-a-comparison) before running |
 | `data`        | `preview`, `extract`, `query`, `query codex`, `stack`, `stack replay`, `parquet preview`, `duckdb doctor`, `duckdb extension install`, `(conversion actions)` | Tabular conversion, preview, extraction, multi-source stacking, DuckDB-backed SQL query, and Codex SQL drafting | lightweight `csv` / `tsv` / `json` preview and conversion stay on the in-memory PapaParse-backed path; `extract` is best suited to shaping one clean table, `stack` assembles many matching local sources before later work, and `query` is the expressive lane for filtering, projection, and output selection |
 | `md`          | `to-docx`, `to-pdf`, `pdf-profile init`, `pdf-profile codex`, `pdf-template init`, `pdf-template codex`, `pdf-project codex`, `frontmatter-to-json`           | Markdown conversion, PDF profile/template/project generation, and metadata extraction                           | `to-docx` requires Pandoc. See [WeasyPrint compatibility](docs/guides/markdown-pdf-usage.md#weasyprint-compatibility) for PDF rendering requirements. |
 | `rename`      | `file`, `batch`, `cleanup`, `apply`                                                                                                                           | Safe rename previews, cleanup flows, and replayable apply runs                                                  | Codex analyzer routes are optional, not required for standard rename usage                                                                                                                                                                                                                                      |
@@ -86,9 +89,9 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 | `data extract` reviewed suggestions, `data query codex`                 | Codex-assisted source shaping, semantic header review, and natural-language SQL drafting | Codex support must be configured and an auth/session signal must be available                                                 | Run `cdx-chores doctor`                                                                                            |
 | `md pdf-profile codex`, `md pdf-template codex`, `md pdf-project codex` | Codex-assisted Markdown PDF profile, template, and coordinated project drafting          | Codex support must be configured for Codex-assisted decisions; deterministic fallback paths remain available where documented | Run `cdx-chores doctor`                                                                                            |
 
-The Codex SDK baseline for `v0.2.2` is `@openai/codex-sdk` `0.172.0`.
+The Codex SDK baseline for `v0.2.3` is `@openai/codex-sdk` `0.178.0`.
 
-Adopted helper commands and explicit `interactive` sessions accept `--codex-model`, `--codex-provider`, `--codex-reasoning-effort`, and `--codex-speed`. Model, provider, and speed inherit Codex configuration when omitted, and helper reasoning defaults to `low`. Use `--session-retention` to keep, archive, or permanently delete sessions created by the command. See [Codex execution configuration](docs/guides/codex-execution-configuration.md) for command scope and failure behavior.
+Run `cdx-chores doctor config` before using Codex helpers or benchmarks in an unfamiliar project. A project file can change the provider or permanently delete new sessions. Supported direct helpers, Interactive and benchmarks share provider, reasoning effort and session retention from `[cli]`. Within each file, `[interactive]` and `[codex-bench]` override those settings for their respective commands. See the [field precedence matrix](docs/guides/cli-configuration.md#field-precedence-matrix) and [benchmark comparison rules](docs/guides/codex-benchmark.md#combine-a-preset-with-flags).
 
 Inspect the configuration and reported catalog without drafting a helper result:
 
@@ -106,9 +109,7 @@ helpers remain available as direct CLI flows. Interactive mode also provides
 `md -> to-pdf` for guided rendering and `md -> pdf-recipes` for durable recipe
 authoring with an optional render handoff.
 
-The default doctor view is a compact workflow summary with detected actions.
-Use `--details` for complete human-readable evidence and `--json` for
-automation or machine-readable checks.
+The default Doctor view summarizes workflow readiness and configuration health. Use `--details` for discovery order, selected files and dependency evidence. General `doctor --json` includes a `configuration` object and keeps its existing exit behavior.
 
 Video frames availability requires both FFmpeg and FFprobe. Doctor separately reports advertised PNG, JPG, still-WebP, and WebP lossless support; unknown assessments remain visible. These checks inspect encoder information without reading media or generating images. Successful export still depends on the source.
 
@@ -121,6 +122,8 @@ cdx-chores doctor --json
 ## Examples
 
 ### Doctor
+
+See [Inspect and override settings](docs/guides/cli-configuration.md#inspect-and-override-settings) for file selection and recovery examples.
 
 Compact workflow summary:
 
@@ -139,6 +142,31 @@ Machine-readable evidence:
 ```bash
 cdx-chores doctor --json
 ```
+
+Use `doctor config` to inspect file selection, settings and their sources without running dependency checks or starting Codex. Each global selector or display option can appear once, before, between or after the command names. Put the local `--json` option after `config`.
+
+```bash
+cdx-chores doctor config
+cdx-chores doctor config --json
+cdx-chores doctor config --help
+cdx-chores doctor config --config benchmark.toml
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores doctor config --no-config
+```
+
+Standalone `doctor config` exits with `0` for healthy configuration or `2` for any configuration error. With `--json`, both outcomes produce one JSON document on stdout. Interactive → Doctor → Configuration shows the original startup settings, including explicit Interactive flags, and leaves the session exit status unchanged.
+
+`Files  none` means the automatic search completed without finding either optional file. `Files  skipped` means discovery was disabled. A loaded file with validation errors can still supply settings to unaffected sections. Check the source beside each value to see which preference won. Use `doctor config --json` for the full discovery evidence without dependency checks.
+
+Startup applies the [color preference](docs/guides/cli-output-and-color.md) and validates the sections the selected command uses. See [Codex Helper preferences](docs/guides/codex-execution-configuration.md#helper-file-settings) and [benchmark comparisons](docs/guides/codex-benchmark.md#configure-a-comparison) for file settings and CLI overrides.
+
+Focused terminal theme inspection:
+
+```bash
+cdx-chores doctor --terminal-theme
+```
+
+Doctor shows the terminal theme and its source when available, along with the palette the CLI uses. [CLI output and color](docs/guides/cli-output-and-color.md#inspect-a-terminal-theme)
 
 ### Data
 

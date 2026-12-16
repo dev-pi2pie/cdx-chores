@@ -1,7 +1,7 @@
 ---
 title: "Data Stack Usage"
 created-date: 2026-04-24
-modified-date: 2026-09-05
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -142,8 +142,8 @@ Duplicate and unique-key behavior:
 Codex assist behavior:
 
 - direct `--codex-assist` is valid only with `--dry-run`
-- `--codex-model <model>` and `--codex-provider <provider-id>` override the corresponding inherited Codex selections for this invocation
-- `--codex-reasoning-effort <effort>` selects the requested effort; omission requests `low`
+- explicit flags override `[cli]` settings, including `--codex-model` and `--codex-provider`
+- reasoning effort defaults to `low` when neither `--codex-reasoning-effort` nor `codex-reasoning-effort` is set
 - execution options do not enable assist or remove its dry-run requirement; settings are not saved in the stack plan or advisory report
 - `--codex-timeout <duration>` changes the per-attempt limit for the direct Codex assist request
 - `--codex-timeout` alone does not enable `--codex-assist`; without assist, the deterministic stack flow remains unchanged
@@ -324,11 +324,12 @@ Interactive Codex review:
 - no-signal runs skip the checkpoint and go straight to `Stack plan action`
 - interactive review is not a materialized write; it produces an advisory report plus a reviewed deterministic plan when recommendations are accepted or edited
 - deterministic automatic schema checking is separate from Codex-powered suggestions and does not require Codex availability
+- on an eligible TTY, a slow request shows Braille beside `Waiting for Codex stack recommendations` and clears before recommendation review or failure output
 - recommendations are shown as patch-style changes with a short reason
 - each recommendation can be accepted, edited, skipped, or used to cancel review
 - accepted and edited recommendations create a new deterministic plan payload before write or dry-run save
 - the status preview is shown again after accepted or edited recommendations
-- if Codex fails, the interactive flow clears the thinking status, prints a concise unavailable message, keeps raw provider JSON out of normal output, and lets the user continue with the current deterministic setup
+- if Codex fails, the interactive flow prints a concise failure message and continues with the current deterministic setup. Raw provider JSON stays out of normal output
 
 Example:
 

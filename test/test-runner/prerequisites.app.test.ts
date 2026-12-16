@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, symlink, access } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -98,6 +99,22 @@ describe("bounded suite preflight", () => {
     expect(result.process.stderr).toBe("");
     expect(JSON.stringify(result)).not.toContain("private-token");
     expect(JSON.stringify(result)).not.toContain("/personal/path");
+  });
+
+  test("Codex preflight reports missing Git before checking the installed CLI", async () => {
+    await withTempFixtureDir("prerequisite-git", async (root) => {
+      const node = execFileSync("node", ["-p", "process.execPath"], { encoding: "utf8" }).trim();
+      await symlink(node, join(root, "node"));
+      const result = await runSuitePreflight({
+        ...options,
+        repoRoot: root,
+        suite: "codex",
+        env: { PATH: root, HOME: root },
+      });
+      expect(result.error).toBe("Required prerequisite is unavailable: Git.");
+      expect(result.versions).toBeUndefined();
+      expect(result.process.stopped).toBe(true);
+    });
   });
 
   test("missing Pandoc fails its leaf's preflight explicitly", async () => {

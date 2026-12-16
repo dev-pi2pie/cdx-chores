@@ -20,6 +20,7 @@ describe("interactive rename routing", () => {
       },
     });
 
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.actionCalls).toEqual([
       {
         name: "rename:cleanup",
@@ -47,6 +48,10 @@ describe("interactive rename routing", () => {
     expect(result.stdout).toContain("Analyzer families selected: timestamp, date, serial, uid");
     expect(result.stdout).toContain("Grouped analyzer review:");
     expect(result.stdout).toContain("Codex cleanup suggestion:");
+    expect(result.stdout.indexOf("Grouped analyzer review:")).toBeLessThan(
+      result.stdout.indexOf("Waiting for Codex cleanup suggestions..."),
+    );
+    expect(result.stdout).not.toContain("\x1b");
     expect(result.stdout).toContain("Deterministic cleanup settings (global):");
     expect(result.stdout).toContain("- hints: serial");
     expect(result.promptCalls).toContainEqual({
@@ -273,6 +278,7 @@ describe("interactive rename routing", () => {
       requiredPathQueue: ["README.md"],
       confirmQueue: [true, true],
       captureCleanupSuggestInput: true,
+      stdoutIsTTY: true,
     });
 
     expect(result.actionCalls).toEqual([
@@ -293,6 +299,9 @@ describe("interactive rename routing", () => {
     expect(result.stdout).toContain("Grouped analyzer review:");
     expect(result.stdout).toContain("- no grouped pattern evidence");
     expect(result.stdout).toContain("Falling back to manual cleanup settings.");
+    expect(result.stdout).not.toMatch(/[\u2800-\u28ff]/u);
+    expect(result.stdout).not.toContain("Waiting for Codex cleanup suggestions");
+    expect(result.stderr).not.toContain("session retention");
     expect(result.promptCalls).toContainEqual({
       kind: "select",
       message: "Cleanup output style",

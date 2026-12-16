@@ -3,13 +3,14 @@ import {
   type CodexExecutionOptions,
   type ResolvedCodexExecution,
 } from "../../../utils/codex-execution";
-import { select } from "@inquirer/prompts";
+import { select } from "../../prompts/inquirer";
 import { isDeepStrictEqual } from "node:util";
 
 import { printLine } from "../../actions/shared";
 import { CliError } from "../../errors";
 import type { CliRuntime } from "../../types";
 import type { InteractivePathPromptContext } from "../shared";
+import { createRetentionNotice } from "../session-retention";
 import {
   assertMdPdfProjectKnownCoverSetup,
   MD_PDF_PROJECT_COVER_CONFLICT_CODE,
@@ -111,8 +112,10 @@ export async function runMarkdownPdfCodexAuthoring(
   },
 ): Promise<MarkdownPdfCodexAuthoringOutcome> {
   const codexExecution = resolveCodexExecution(input.codexExecution);
+  const showRetention = createRetentionNotice(runtime, codexExecution);
   const pageInformationSession = createMarkdownPdfPageInformationPreparationSession(runtime, {
     codexExecution,
+    beforeConsent: showRetention,
     timeoutMs: input.codexTimeoutMs,
   });
   let setup: MarkdownPdfCodexSetup | undefined;
@@ -198,6 +201,7 @@ export async function runMarkdownPdfCodexAuthoring(
       }
     } else {
       try {
+        showRetention();
         prepared = await prepareWithConsent(runtime, setup, input.codexTimeoutMs, codexExecution);
       } catch (error) {
         if (!isProjectCoverConflict(error)) throw error;

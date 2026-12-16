@@ -1,4 +1,4 @@
-import { confirm, input } from "@inquirer/prompts";
+import { confirm, input } from "../../prompts/inquirer";
 
 import { actionDataParquetPreview, actionDataPreview, loadDataPreviewSource } from "../../actions";
 import {

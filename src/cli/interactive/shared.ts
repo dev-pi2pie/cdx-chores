@@ -7,6 +7,7 @@ export interface InteractivePathPromptContext {
   stdin: CliRuntime["stdin"];
   stdout: CliRuntime["stdout"];
   colorEnabled?: boolean;
+  palette?: CliRuntime["palette"];
 }
 
 export type InteractiveNavigationOutcome =

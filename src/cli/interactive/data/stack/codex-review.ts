@@ -1,5 +1,6 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
-import { editor, select } from "@inquirer/prompts";
+import { showInteractiveRetention } from "../../session-retention";
+import { editor, select } from "../../../prompts/inquirer";
 
 import {
   applyDataStackCodexRecommendationDecisions,
@@ -243,18 +244,21 @@ export async function requestInteractiveStackCodexReview(
     },
   });
 
-  const status = createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled);
+  const status = createInteractiveAnalyzerStatus(runtime);
   let report: DataStackCodexReportArtifact;
   try {
-    status.wait("Waiting for Codex stack recommendations");
-    report = await suggestDataStackWithCodex({
-      codexExecution,
-      diagnostics: diagnosticsWithReport,
-      now: runtime.now(),
-      plan,
-      timeoutMs: codexTimeoutMs,
-      workingDirectory: runtime.cwd,
-    });
+    const now = runtime.now();
+    showInteractiveRetention(runtime, codexExecution);
+    report = await status.wait("Waiting for Codex stack recommendations", () =>
+      suggestDataStackWithCodex({
+        codexExecution,
+        diagnostics: diagnosticsWithReport,
+        now,
+        plan,
+        timeoutMs: codexTimeoutMs,
+        workingDirectory: runtime.cwd,
+      }),
+    );
   } catch (error) {
     if (classifyCodexRequestFailure(error) === "timeout") {
       printLine(
@@ -274,8 +278,6 @@ export async function requestInteractiveStackCodexReview(
     }
     printLine(runtime.stderr, "Keeping current deterministic stack setup.");
     return undefined;
-  } finally {
-    status.stop();
   }
 
   printLine(

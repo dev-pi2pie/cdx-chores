@@ -46,23 +46,22 @@ async function warnOnFingerprintDrift(
     if (!source.fingerprint) {
       continue;
     }
+    let message: string;
     try {
       const sourceStats = await stat(source.path);
       if (
-        sourceStats.size !== source.fingerprint.sizeBytes ||
-        sourceStats.mtimeMs !== source.fingerprint.mtimeMs
+        sourceStats.size === source.fingerprint.sizeBytes &&
+        sourceStats.mtimeMs === source.fingerprint.mtimeMs
       ) {
-        printLine(
-          runtime.stderr,
-          `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} source fingerprint changed for ${displayPath(runtime, source.path)}`,
-        );
+        continue;
       }
+      message = "source fingerprint changed";
     } catch {
-      printLine(
-        runtime.stderr,
-        `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} source fingerprint could not be checked for ${displayPath(runtime, source.path)}`,
-      );
+      message = "source fingerprint could not be checked";
     }
+    await runtime.preparePalette?.(runtime.stderr);
+    const label = styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:");
+    printLine(runtime.stderr, `${label} ${message} for ${displayPath(runtime, source.path)}`);
   }
 }
 

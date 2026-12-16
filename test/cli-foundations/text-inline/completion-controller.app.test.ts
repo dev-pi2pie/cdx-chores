@@ -12,6 +12,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Template",
       ghostText: "{timestamp}-{stem}",
       completionKind: "rename-template",
@@ -80,6 +81,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Template",
       ghostText: "{timestamp}-{stem}",
       completionKind: "rename-template",
@@ -119,6 +121,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Template",
       ghostText: "{timestamp}-{stem}",
       completionKind: "rename-template",
@@ -152,6 +155,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Page-number label",
       ghostHintLabel: "Page-number label suggestion",
       ghostText: "Page {page} of {pages}",
@@ -179,6 +183,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Page-number label",
       ghostText: "Page {page} of {pages}",
       completionKind: "markdown-pdf-page-label",
@@ -222,6 +227,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Repeating content",
       ghostText: "{title}",
       completionKind: "markdown-pdf-repeating-content",
@@ -246,6 +252,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Page-number label",
       ghostText: "Page {page} of {pages}",
       completionKind: "markdown-pdf-page-label",
@@ -276,6 +283,7 @@ describe("text inline completion controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Page-number label",
       ghostHintLabel: "Page-number label suggestion",
       ghostText: "Page {page} of {pages}",

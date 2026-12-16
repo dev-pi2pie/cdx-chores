@@ -80,6 +80,7 @@ describe("interactive mode routing: data query headers", () => {
       "select:Header suggestion review",
     );
     expect(result.stdout).toContain("Waiting for Codex header suggestions");
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.stderr).toContain(
       "Accepted header mappings. Re-inspecting shaped source before SQL authoring.",
     );
@@ -157,6 +158,7 @@ describe("interactive mode routing: data query headers", () => {
   test("supports keeping generated names after interactive header suggestions are shown", () => {
     const result = runInteractiveHarness({
       mode: "run",
+      stdoutIsTTY: true,
       selectQueue: ["data", "data:query", "keep", "manual", "table"],
       requiredPathQueue: ["fixtures/query.csv"],
       inputQueue: ["select column_1, column_2 from file order by column_1", "10"],
@@ -176,6 +178,12 @@ describe("interactive mode routing: data query headers", () => {
       },
     });
 
+    expect(result.promptCalls).toContainEqual({
+      kind: "select",
+      message: "Header suggestion review",
+    });
+    expect(result.stdout).not.toContain("Waiting for Codex header suggestions");
+    expect(result.stdout).not.toMatch(/[\u2800-\u28ff]/u);
     expect(result.actionCalls).toEqual([
       {
         name: "data:query:header-suggest",

@@ -13,10 +13,12 @@ function setTty(stream: NodeJS.WritableStream, isTTY: boolean): void {
 
 function createRuntime(options: {
   colorEnabled?: boolean;
+  colorTheme?: CliRuntime["colorTheme"];
   stderrIsTTY: boolean;
   stdoutIsTTY: boolean;
 }): CliRuntime {
   const { runtime } = createCapturedRuntime({ colorEnabled: options.colorEnabled });
+  runtime.colorTheme = options.colorTheme;
   setTty(runtime.stdout, options.stdoutIsTTY);
   setTty(runtime.stderr, options.stderrIsTTY);
   return runtime;
@@ -24,14 +26,14 @@ function createRuntime(options: {
 
 describe("CLI diagnostic colors", () => {
   test("styles and emphasizes only known semantic labels on their eligible target stream", () => {
-    const runtime = createRuntime({ stderrIsTTY: true, stdoutIsTTY: true });
+    const runtime = createRuntime({ colorTheme: "dark", stderrIsTTY: true, stdoutIsTTY: true });
     const notice = styleCliDiagnosticLabel(runtime, runtime.stderr, "notice", "Tip:");
 
     expect(styleCliDiagnosticLabel(runtime, runtime.stderr, "error", "error:")).toBe(
-      "\u001b[1m\u001b[31merror:\u001b[39m\u001b[22m",
+      "\u001b[1m\u001b[97merror:\u001b[39m\u001b[22m",
     );
     expect(styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")).toBe(
-      "\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m",
+      "\u001b[4m\u001b[33mWarning:\u001b[39m\u001b[24m",
     );
     expect(notice).toBe("\u001b[36mTip:\u001b[39m");
     expect(notice).not.toContain("\u001b[1m");
@@ -41,10 +43,14 @@ describe("CLI diagnostic colors", () => {
   });
 
   test("checks stdout and stderr eligibility independently", () => {
-    const stdoutTtyRuntime = createRuntime({ stderrIsTTY: false, stdoutIsTTY: true });
+    const stdoutTtyRuntime = createRuntime({
+      colorTheme: "light",
+      stderrIsTTY: false,
+      stdoutIsTTY: true,
+    });
     expect(
       styleCliDiagnosticLabel(stdoutTtyRuntime, stdoutTtyRuntime.stdout, "notice", "Info:"),
-    ).toContain("\u001b[36m");
+    ).toBe("\u001b[30mInfo:\u001b[39m");
     expect(
       styleCliDiagnosticLabel(stdoutTtyRuntime, stdoutTtyRuntime.stderr, "warning", "Warning:"),
     ).toBe("Warning:");
@@ -55,7 +61,7 @@ describe("CLI diagnostic colors", () => {
     ).toBe("Info:");
     expect(
       styleCliDiagnosticLabel(stderrTtyRuntime, stderrTtyRuntime.stderr, "warning", "Warning:"),
-    ).toBe("\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m");
+    ).toBe("\u001b[4mWarning:\u001b[24m");
   });
 
   test("keeps labels plain when runtime color is disabled", () => {
@@ -93,7 +99,7 @@ describe("CLI diagnostic colors", () => {
     const body = " legacy option remains supported.";
     const rendered = `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")}${body}`;
 
-    expect(rendered).toBe(`\u001b[1m\u001b[33mWarning:\u001b[39m\u001b[22m${body}`);
+    expect(rendered).toBe(`\u001b[4mWarning:\u001b[24m${body}`);
     expect(rendered.replace(ANSI_PATTERN, "")).toBe(`Warning:${body}`);
     expect(body).not.toMatch(ANSI_PATTERN);
   });

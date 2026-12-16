@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { createInlinePromptRenderer } from "../../../src/cli/tui";
+import { stripAnsi } from "../../helpers/ansi";
 import { VirtualTerminal, wrapAscii } from "./virtual-terminal";
 
 class CaptureWriteStream {
@@ -23,6 +24,26 @@ class CaptureWriteStream {
 }
 
 describe("cli tui inline renderer", () => {
+  test.each([true, false])(
+    "ghost styling follows color=%s without moving the editing cursor",
+    (colorEnabled) => {
+      const stdout = new CaptureWriteStream(12);
+      const renderer = createInlinePromptRenderer(
+        stdout as unknown as NodeJS.WritableStream,
+        colorEnabled,
+      );
+      renderer.render({ prefixText: "Path ./", ghostText: "" });
+      expect(stripAnsi(stdout.text)).toBe(stdout.text);
+      renderer.render({ prefixText: "Path ./", ghostText: "folder/" });
+      const suffix = colorEnabled ? "\x1b[2mfolder/\x1b[22m" : "folder/";
+      expect(stdout.text).toContain("\x1b7" + suffix + "\x1b8");
+      renderer.clear();
+      const terminal = new VirtualTerminal(stdout.columns);
+      terminal.write(stdout.text);
+      expect(terminal.getVisibleLines()).toEqual([]);
+    },
+  );
+
   test("repainting a wrapped prompt clears stale rows before drawing the next frame", () => {
     const stdout = new CaptureWriteStream(20);
     const renderer = createInlinePromptRenderer(stdout as unknown as NodeJS.WritableStream);

@@ -1,18 +1,15 @@
-import { Command } from "commander";
+import { Command, CommanderError, Option } from "commander";
 
-import { resolveCliColorEnabled } from "./cli/colors";
+import { getCliColors, getCliPalette, resolveCliColorEnabled } from "./cli/colors";
 import { registerCliCommands } from "./cli/commands";
+import { collectTerminalTheme } from "./cli/terminal-theme/collect";
 import { toCliError } from "./cli/errors";
-import { runInteractiveMode } from "./cli/interactive";
+import { prepareConfiguration, setPalette } from "./cli/program/configuration";
+import { CLI_COLOR_THEMES, paletteFromReading } from "./cli/palette";
+import { normalizeCliArgv } from "./cli/program/argv";
 import { configureCliProgramOutput } from "./cli/program/output";
 import { getFormattedVersionLabel } from "./cli/program/version";
 import type { CliRuntime, RunCliOptions } from "./cli/types";
-
-interface NormalizedCliArgv {
-  argv: string[];
-  colorEnabled: boolean;
-  displayPathStyle: CliRuntime["displayPathStyle"];
-}
 
 function createRuntime(options: RunCliOptions): CliRuntime {
   return {
@@ -27,83 +24,90 @@ function createRuntime(options: RunCliOptions): CliRuntime {
   };
 }
 
-function normalizeCliArgv(argv: string[]): NormalizedCliArgv {
-  const normalized = argv.slice(0, 2);
-  let displayPathStyle: CliRuntime["displayPathStyle"] = "relative";
-  let noColorFlag = false;
-
-  for (const arg of argv.slice(2)) {
-    if (arg === "--absolute" || arg === "--abs") {
-      displayPathStyle = "absolute";
-      continue;
-    }
-
-    if (arg === "--no-color") {
-      noColorFlag = true;
-      continue;
-    }
-
-    if (arg === "-V") {
-      normalized.push("-v");
-      continue;
-    }
-
-    normalized.push(arg);
-  }
-
-  return {
-    argv: normalized,
-    colorEnabled: resolveCliColorEnabled({ noColorFlag }),
-    displayPathStyle,
-  };
-}
-
 export async function runCli(
   argv: string[] = process.argv,
   runtime: RunCliOptions = {},
 ): Promise<void> {
-  const normalized = normalizeCliArgv(argv);
   const cliRuntime = createRuntime(runtime);
-  cliRuntime.colorEnabled = normalized.colorEnabled && (runtime.colorEnabled ?? true);
-  cliRuntime.displayPathStyle = runtime.displayPathStyle ?? normalized.displayPathStyle;
-  const args = normalized.argv.slice(2);
+  try {
+    await runProgram(argv, cliRuntime, runtime);
+  } catch (error) {
+    const cliError = toCliError(error);
+    cliRuntime.stderr.write(`${cliError.message}\n`);
+    process.exitCode = cliError.exitCode;
+  }
+}
 
-  if (args.length === 0) {
-    if (!cliRuntime.stdin.isTTY) {
-      cliRuntime.stderr.write(
+async function runProgram(argv: string[], cliRuntime: CliRuntime, runtime: RunCliOptions) {
+  const program = new Command().exitOverride();
+  const { stdout, stderr } = cliRuntime;
+  let collected = false;
+  async function preparePalette(...streams: NodeJS.WritableStream[]) {
+    if (collected || cliRuntime.colorTheme !== "auto") return;
+    if (!streams.some((stream) => getCliColors(cliRuntime, stream).isColorSupported)) return;
+    collected = true;
+    const evidence = await collectTerminalTheme(cliRuntime, { stylingOnly: true });
+    if (evidence) cliRuntime.palette = paletteFromReading(getCliPalette(cliRuntime), evidence);
+  }
+  const flushDiagnostic = configureCliProgramOutput(program, cliRuntime, () =>
+    preparePalette(stderr),
+  );
+  cliRuntime.preparePalette = preparePalette;
+  program
+    .name("cdx-chores")
+    .description("CLI chores toolkit for file/media/document workflow helpers")
+    .addHelpText(
+      "after",
+      "\nUse each configuration or display option once, before or after command names.\n" +
+        "Inspect settings with 'cdx-chores doctor config'.",
+    )
+    .showHelpAfterError()
+    .option("--absolute, --abs", "Show absolute paths in CLI output", false)
+    .option("--no-color", "Disable ANSI colors", false)
+    .option("--config <path>", "Add a TOML, JSONC or JSON file")
+    .option("--no-auto-config", "Skip automatic User and Project discovery")
+    .option("--no-config", "Disable all configuration files")
+    .addOption(
+      new Option("--color-theme <theme>", "Select the terminal color palette")
+        .choices(CLI_COLOR_THEMES)
+        .default("auto"),
+    )
+    .option("-v, --version", "Show version information");
+  program.on("option:version", () => {
+    throw new CommanderError(0, "commander.version", "version");
+  });
+  registerCliCommands(program, cliRuntime);
+  try {
+    const normalized = normalizeCliArgv(argv, program);
+    // Parser diagnostics and version output are available without loading files.
+    setPalette(cliRuntime, normalized.colorTheme ?? "auto", runtime.terminalTheme);
+    cliRuntime.colorEnabled &&= resolveCliColorEnabled({ noColorFlag: normalized.noColor });
+    if (normalized.displayPathStyle && runtime.displayPathStyle === undefined)
+      cliRuntime.displayPathStyle = normalized.displayPathStyle;
+    if (normalized.themeError) program.error(`error: ${normalized.themeError}`);
+
+    const opensMenu = normalized.argv.length <= 2;
+    if (opensMenu && !cliRuntime.stdin.isTTY) {
+      stderr.write(
         "No arguments provided and interactive mode requires a TTY. Use --help for commands.\n",
       );
       process.exitCode = 2;
       return;
     }
 
-    try {
-      await runInteractiveMode(cliRuntime);
-    } catch (error) {
-      const cliError = toCliError(error);
-      cliRuntime.stderr.write(`${cliError.message}\n`);
-      process.exitCode = cliError.exitCode;
-    }
-    return;
-  }
-
-  const program = new Command();
-  configureCliProgramOutput(program, cliRuntime);
-  program
-    .name("cdx-chores")
-    .description("CLI chores toolkit for file/media/document workflow helpers")
-    .showHelpAfterError()
-    .option("--absolute, --abs", "Show absolute paths in CLI output", false)
-    .option("--no-color", "Disable ANSI colors", false)
-    .version(getFormattedVersionLabel(cliRuntime), "-v, --version", "Show version information");
-
-  registerCliCommands(program, cliRuntime);
-
-  try {
-    await program.parseAsync(normalized.argv);
+    program.hook("preAction", (_root, command) =>
+      prepareConfiguration(cliRuntime, command, normalized, runtime),
+    );
+    if (opensMenu) await program.parseAsync(["interactive"], { from: "user" });
+    else await program.parseAsync(normalized.argv);
   } catch (error) {
-    const cliError = toCliError(error);
-    cliRuntime.stderr.write(`${cliError.message}\n`);
-    process.exitCode = cliError.exitCode;
+    if (!(error instanceof CommanderError)) throw error;
+    if (error.code === "commander.version") {
+      await preparePalette(stdout);
+      stdout.write(`${getFormattedVersionLabel(cliRuntime)}\n`);
+    } else {
+      await flushDiagnostic();
+      if (error.exitCode) process.exitCode = error.exitCode;
+    }
   }
 }

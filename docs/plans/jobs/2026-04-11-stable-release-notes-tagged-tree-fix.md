@@ -1,7 +1,7 @@
 ---
 title: "Fix stable release notes override to read from tagged tree"
 created-date: 2026-04-11
-modified-date: 2026-04-11
+modified-date: 2026-12-12
 status: completed
 agent: codex
 ---
@@ -31,3 +31,7 @@ The review finding showed that `workflow_dispatch` releases can run with the bra
 - `docs/plans/jobs/2026-04-11-stable-release-notes-manual-override-implementation.md`
 - `docs/plans/archive/plan-2026-04-11-stable-release-notes-manual-override.md`
 - `RELEASE_NOTES_POLICY.md`
+
+## 2026-12-12 follow-up
+
+The generator now checks the tagged tree before reading the override. If the tree or the file content is unavailable offline, generation stops with a diagnostic. A missing path still permits fallback, and previews still work before tagging. See the [offline preview checks](2026-12-12-stable-release-notes-offline-preview.md#tagged-overrides).

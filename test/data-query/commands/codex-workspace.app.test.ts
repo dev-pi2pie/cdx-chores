@@ -1,17 +1,13 @@
 import { requireNativePrerequisites } from "../../helpers/native-prerequisites";
 import {
-  chmod,
   readFile,
-  writeFile,
   join,
   describe,
   expect,
   test,
-  seedDataExtractFixtures,
   seedDuckDbWorkspaceFixture,
-  runCli,
+  runCodexCli,
   withTempFixtureDir,
-  createCodexStub,
 } from "./codex-support";
 
 describe("CLI data query codex command workspace", () => {
@@ -20,14 +16,8 @@ describe("CLI data query codex command workspace", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "sqlite-workspace-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select users.name, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
-        summary: "Uses the selected SQLite workspace relations.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -40,8 +30,14 @@ describe("CLI data query codex command workspace", () => {
           "--intent",
           "join users with time entries",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "sqlite",
+          response: {
+            sql: "select users.name, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
+            reasoning_summary: "Uses the selected SQLite workspace relations.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -63,14 +59,8 @@ describe("CLI data query codex command workspace", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "sqlite-inline-workspace-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
-        summary: "Uses inline workspace relation bindings.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -81,8 +71,14 @@ describe("CLI data query codex command workspace", () => {
           "--intent",
           "join users with time entries",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "sqlite",
+          response: {
+            sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
+            reasoning_summary: "Uses inline workspace relation bindings.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -100,14 +96,8 @@ describe("CLI data query codex command workspace", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "sqlite-bundled-workspace-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
-        summary: "Uses bundled workspace relation bindings.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -118,8 +108,14 @@ describe("CLI data query codex command workspace", () => {
           "--intent",
           "join users with time entries",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "sqlite",
+          response: {
+            sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id order by users.id",
+            reasoning_summary: "Uses bundled workspace relation bindings.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -138,14 +134,8 @@ describe("CLI data query codex command workspace", () => {
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const inputPath = await seedDuckDbWorkspaceFixture(fixtureDir);
       const promptPath = join(fixtureDir, "duckdb-workspace-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select users.name, events.event_type from users join events on users.id = events.user_id order by events.id",
-        summary: "Uses DuckDB workspace relations.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -158,8 +148,13 @@ describe("CLI data query codex command workspace", () => {
           "--intent",
           "join users with analytics events",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          response: {
+            sql: "select users.name, events.event_type from users join events on users.id = events.user_id order by events.id",
+            reasoning_summary: "Uses DuckDB workspace relations.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -177,13 +172,8 @@ describe("CLI data query codex command workspace", () => {
     await requireNativePrerequisites("sqlite");
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
-      const stubPath = await createCodexStub({
-        sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id",
-        summary: "unused in print-sql mode",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -197,8 +187,13 @@ describe("CLI data query codex command workspace", () => {
           "join users with time entries",
           "--print-sql",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          extension: "sqlite",
+          response: {
+            sql: "select users.id, entries.hours from users join entries on users.id = entries.entry_id",
+            reasoning_summary: "unused in print-sql mode",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);
@@ -214,14 +209,8 @@ describe("CLI data query codex command workspace", () => {
 
     await withTempFixtureDir("query-codex-cli", async (fixtureDir) => {
       const promptPath = join(fixtureDir, "sqlite-file-workspace-prompt.txt");
-      const stubPath = await createCodexStub({
-        promptPath,
-        sql: "select id, name from file order by id",
-        summary: "Uses the explicit workspace alias file.",
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -232,8 +221,14 @@ describe("CLI data query codex command workspace", () => {
           "--intent",
           "list users",
         ],
-        undefined,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          extension: "sqlite",
+          response: {
+            sql: "select id, name from file order by id",
+            reasoning_summary: "Uses the explicit workspace alias file.",
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);

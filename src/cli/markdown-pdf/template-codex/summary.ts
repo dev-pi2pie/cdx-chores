@@ -1,5 +1,6 @@
 import { printLine } from "../../actions/shared";
-import { formatPathForDisplay } from "../../path-utils";
+import { formatPathForDisplay, pathForCommand } from "../../path-utils";
+import { displayShellCommand } from "../../terminal-text";
 import type { CliRuntime } from "../../types";
 import { createMdPdfTemplateCodexRenderCommand } from "./render-command";
 import type {
@@ -19,13 +20,13 @@ function renderFollowUpRenderCommand(input: {
     return undefined;
   }
   const inputPath = input.state.inputPath
-    ? formatPathForDisplay(input.runtime, input.state.inputPath)
+    ? pathForCommand(input.runtime, input.state.inputPath)
     : "<input.md>";
   return createMdPdfTemplateCodexRenderCommand({
-    bundlePath: formatPathForDisplay(input.runtime, input.outputPlan.outputDirectory),
+    bundlePath: pathForCommand(input.runtime, input.outputPlan.outputDirectory),
     inputPath,
     ...(input.state.baseProfilePath
-      ? { profilePath: formatPathForDisplay(input.runtime, input.state.baseProfilePath) }
+      ? { profilePath: pathForCommand(input.runtime, input.state.baseProfilePath) }
       : {}),
   });
 }
@@ -97,7 +98,10 @@ export function printMdPdfTemplateCodexSummary(
   }
   const followUpCommand = renderFollowUpRenderCommand({ ...input, runtime });
   if (followUpCommand) {
-    printLine(runtime.stdout, `Follow-up render: ${followUpCommand}`);
+    printLine(
+      runtime.stdout,
+      `Follow-up render: ${displayShellCommand(runtime.platform, followUpCommand)}`,
+    );
   }
   if (input.state.dryRun) {
     printLine(runtime.stdout, "Dry run only. No template bundle files were written.");

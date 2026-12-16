@@ -93,7 +93,7 @@ describe("interactive mode routing: data query source shape", () => {
       "input:Excel range (required, e.g. A1:Z99)",
     );
     expect(result.stderr).toContain(
-      "\u001b[1m\u001b[33mSheet shape warning:\u001b[39m\u001b[22m current Excel sheet shape looks suspicious.",
+      "\u001b[4mSheet shape warning:\u001b[24m current Excel sheet shape looks suspicious.",
     );
     expect(result.stderr.replace(ANSI_PATTERN, "")).toContain(
       "Sheet shape warning: current Excel sheet shape looks suspicious.",
@@ -173,6 +173,7 @@ describe("interactive mode routing: data query source shape", () => {
     );
     expect(result.stdout).toContain("Inspecting worksheet structure");
     expect(result.stdout).toContain("Waiting for Codex source-shape suggestions");
+    expect(result.stderr).toContain("Codex session retention: keep (default)\n");
     expect(result.stderr).toContain("Suggested source shape");
     expect(result.stderr).toContain("--header-row 7");
     expect(result.stderr).toContain("Accepted source shape: --range A1:B3 --header-row 7");

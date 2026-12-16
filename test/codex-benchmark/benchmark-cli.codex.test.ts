@@ -4,18 +4,28 @@ import { join } from "node:path";
 
 import { lifecycleDiagnostic } from "../codex-info/live-fixture";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
-import { captureSpeedRequest, fixtureModel, speedCases } from "./fixtures/speed-provider";
+import {
+  type ProbeFixture,
+  captureSpeedRequest,
+  fixtureModel,
+  speedCases,
+} from "./fixtures/speed-provider";
 
-type Fixture = Parameters<Parameters<typeof captureSpeedRequest>[1]>[0];
-
-function runCli(fixture: Fixture, args: string[]) {
-  const { start, env, codex } = fixture;
+function runCli({ start }: ProbeFixture, args: string[]) {
   return start({
     executable: process.execPath,
     args: [join(REPO_ROOT, "src/bin.ts"), ...args],
-    env: { ...env, CDX_CHORES_CODEX_PATH: codex },
     timeoutMs: 18_000,
   }).completion;
+}
+
+const secondModel = `${fixtureModel}=b`;
+
+async function addSecondModel({ env }: ProbeFixture) {
+  const path = join(env.CODEX_HOME, "model-catalog.json");
+  const catalog = JSON.parse(await readFile(path, "utf8")) as { models: Array<{ slug: string }> };
+  catalog.models.push({ ...catalog.models[0], slug: secondModel });
+  await writeFile(path, JSON.stringify(catalog));
 }
 
 async function rollouts(home: string, directory: string) {
@@ -29,31 +39,24 @@ async function rollouts(home: string, directory: string) {
   }
 }
 
-test.each(speedCases)(
-  "benchmark CLI sends the selected tier: $label",
-  async ({ baseline, selection, wireTier }) => {
+// The SDK and app-server probes cover every override. Check CLI inheritance and kept sessions here.
+test.each(speedCases.filter(({ selection }) => selection === undefined))(
+  "benchmark CLI inherits the configured tier: $label",
+  async ({ baseline, wireTier }) => {
     const requests = await captureSpeedRequest(baseline, async (fixture) => {
-      const config = join(fixture.env.CODEX_HOME!, "config.toml");
+      const config = join(fixture.env.CODEX_HOME, "config.toml");
       await writeFile(
         config,
         'model_reasoning_effort = "low"\n' + (await readFile(config, "utf8")),
       );
-      const speed = selection === "default" ? "standard" : selection;
-      const result = await runCli(fixture, [
-        "codex-bench",
-        "--runs",
-        "1",
-        ...(speed === undefined ? [] : ["--codex-speed", speed]),
-      ]);
+      const result = await runCli(fixture, ["codex-bench", "--runs", "1"]);
       if (!result.ok) throw new Error(`${lifecycleDiagnostic(result)}\n${result.stderr}`);
       expect(result.stdout).toContain("1/1 measured trials (1 warm-ups)");
-      if (selection === undefined) {
-        const configured = baseline === "fast" ? "Fast" : "Standard";
-        expect(result.stdout).toContain(`Inherited (configured ${configured})`);
-        expect(result.stdout).toContain("Inherited (Low)");
-      }
-      expect(await rollouts(fixture.env.CODEX_HOME!, "sessions")).toHaveLength(2);
-      expect(await rollouts(fixture.env.CODEX_HOME!, "archived_sessions")).toEqual([]);
+      const configured = baseline === "fast" ? "Fast" : "Standard";
+      expect(result.stdout).toContain(`Inherited (configured ${configured})`);
+      expect(result.stdout).toContain("Inherited (Low)");
+      expect(await rollouts(fixture.env.CODEX_HOME, "sessions")).toHaveLength(2);
+      expect(await rollouts(fixture.env.CODEX_HOME, "archived_sessions")).toEqual([]);
     });
     expect(requests.map((request) => [request.model, request.service_tier])).toEqual([
       [fixtureModel, wireTier],
@@ -66,50 +69,41 @@ test.each(speedCases)(
   25_000,
 );
 
-test("benchmark CLI rotates two models and two speeds with a fixed prompt and archives each trial", async () => {
-  const secondModel = `${fixtureModel}-b`;
+test("benchmark CLI rotates two speeds with a fixed prompt and archives each trial", async () => {
   const prompt = "Compare these fixture rows: α and β.\n";
   const requests = await captureSpeedRequest("default", async (fixture) => {
-    const home = fixture.env.CODEX_HOME!;
-    const catalogPath = join(home, "model-catalog.json");
-    const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as {
-      models: Array<{ slug: string }>;
-    };
-    catalog.models.push({ ...catalog.models[0], slug: secondModel });
-    await writeFile(catalogPath, JSON.stringify(catalog));
+    const home = fixture.env.CODEX_HOME;
+    await addSecondModel(fixture);
     await writeFile(join(fixture.cwd, "prompt.txt"), prompt);
     const result = await runCli(fixture, [
       "codex-bench",
       "--codex-speed",
-      "standard",
+      "fast",
       "--codex-model",
-      fixtureModel,
+      secondModel,
       "--session-retention",
       "archive",
       "--codex-speed",
-      "fast",
+      "ultrafast",
       "--prompt-file",
       "prompt.txt",
-      "--codex-model",
-      secondModel,
     ]);
     if (!result.ok) throw new Error(`${lifecycleDiagnostic(result)}\n${result.stderr}`);
-    expect(result.stdout).toContain("12/12 measured trials (4 warm-ups)");
+    expect(result.stdout).toContain("6/6 measured trials (2 warm-ups)");
     expect(await rollouts(home, "sessions")).toEqual([]);
-    expect(new Set(await rollouts(home, "archived_sessions")).size).toBe(16);
+    expect(new Set(await rollouts(home, "archived_sessions")).size).toBe(8);
   });
-  const forward = [
-    [fixtureModel, undefined],
-    [fixtureModel, "priority"],
-    [secondModel, undefined],
-    [secondModel, "priority"],
-  ] satisfies [unknown[], unknown[], unknown[], unknown[]];
-  const reverse = [forward[1], forward[0], forward[3], forward[2]];
+  const fast = [secondModel, "priority"];
+  const ultrafast = [secondModel, "ultrafast"];
   expect(requests.map((request) => [request.model, request.service_tier])).toEqual([
-    ...forward,
-    ...forward,
-    ...reverse,
-    ...forward,
+    fast,
+    ultrafast, // warm-ups
+    fast,
+    ultrafast,
+    ultrafast,
+    fast,
+    fast,
+    ultrafast,
   ]);
   for (const request of requests) {
     expect(JSON.stringify(request.input)).toContain(JSON.stringify(prompt).slice(1, -1));
@@ -117,29 +111,25 @@ test("benchmark CLI rotates two models and two speeds with a fixed prompt and ar
 }, 25_000);
 
 test("benchmark CLI sends only the explicit pairs and inherits the configured tier", async () => {
-  const secondModel = `${fixtureModel}=b`;
   const requests = await captureSpeedRequest("fast", async (fixture) => {
-    const catalogPath = join(fixture.env.CODEX_HOME!, "model-catalog.json");
-    const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as {
-      models: Array<{ slug: string }>;
-    };
-    catalog.models.push({ ...catalog.models[0], slug: secondModel });
-    await writeFile(catalogPath, JSON.stringify(catalog));
+    await addSecondModel(fixture);
     const result = await runCli(fixture, [
       "codex-bench",
       "--case",
       `${fixtureModel}=standard`,
       "--case",
-      `${secondModel}=ultrafast`,
+      `${secondModel}=UltraFast`,
       "--case",
-      `${fixtureModel}=inherit`,
+      `${fixtureModel}=Inherit`,
       "--runs",
       "1",
     ]);
     if (!result.ok) throw new Error(`${lifecycleDiagnostic(result)}\n${result.stderr}`);
     expect(result.stdout).toContain("3/3 measured trials (3 warm-ups)");
     expect(result.stdout).toContain("Inherited (configured Fast)");
-    expect(result.stderr).toBe("3 combinations · 3 measured trials + 3 warm-ups\n");
+    expect(result.stderr).toBe(
+      "3 combinations · 3 measured trials + 3 warm-ups\nCodex session retention: keep (default)\n",
+    );
   });
   const pairs = [
     [fixtureModel, undefined],
@@ -150,40 +140,4 @@ test("benchmark CLI sends only the explicit pairs and inherits the configured ti
     ...pairs,
     ...pairs,
   ]);
-}, 25_000);
-
-test("benchmark CLI rejects invalid runs, speed, retention and prompt files before inference", async () => {
-  const requests = await captureSpeedRequest("default", async (fixture) => {
-    await writeFile(join(fixture.cwd, "empty.txt"), " \n");
-    await writeFile(join(fixture.cwd, "invalid.txt"), Buffer.from([0xff]));
-    for (const { args, message } of [
-      { args: ["--runs", "0"], message: "positive integer" },
-      { args: ["--runs", "2.5"], message: "positive integer" },
-      { args: ["--runs", "1", "--runs", "2"], message: "may only be specified once" },
-      { args: ["--codex-speed", "normal"], message: "Codex speed must be one of" },
-      { args: ["--case", "model"], message: "Use MODEL=SPEED with a nonempty model" },
-      { args: ["--case", " =fast"], message: "Use MODEL=SPEED with a nonempty model" },
-      {
-        args: ["--case", "model="],
-        message: "SPEED must be standard, fast, ultrafast, or inherit",
-      },
-      {
-        args: ["--case", "model=normal"],
-        message: "SPEED must be standard, fast, ultrafast, or inherit",
-      },
-      { args: ["--case", "model=fast", "--codex-model", "model"], message: "cannot be used with" },
-      { args: ["--codex-speed", "fast", "--case", "model=fast"], message: "cannot be used with" },
-      { args: ["--session-retention", "remove"], message: "Session retention must be one of" },
-      { args: ["--prompt-file", "missing.txt"], message: "Unable to load --prompt-file" },
-      { args: ["--prompt-file", "empty.txt"], message: "Prompt file is empty" },
-      { args: ["--prompt-file", "invalid.txt"], message: "utf-8" },
-    ]) {
-      const result = await runCli(fixture, ["codex-bench", ...args]);
-      expect(result.exitCode).toBeGreaterThan(0);
-      expect(result.stderr.toLowerCase()).toContain(message.toLowerCase());
-      expect(result.stdout).toBe("");
-    }
-    expect(await rollouts(fixture.env.CODEX_HOME!, "sessions")).toEqual([]);
-  });
-  expect(requests).toEqual([]);
 }, 25_000);

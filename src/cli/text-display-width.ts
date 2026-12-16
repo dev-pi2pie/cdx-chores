@@ -87,6 +87,24 @@ export function padToDisplayWidth(value: string, width: number): string {
   return `${value}${" ".repeat(padding)}`;
 }
 
+export function wrapToDisplayWidth(value: string, columns: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  let used = 0;
+  for (const { segment } of graphemeSegmenter.segment(value)) {
+    const width = getGraphemeWidth(segment);
+    if (line && used + width > columns) {
+      lines.push(line);
+      line = "";
+      used = 0;
+    }
+    line += segment;
+    used += width;
+  }
+  lines.push(line);
+  return lines;
+}
+
 export function truncateToDisplayWidth(value: string, width: number): string {
   if (width <= 0) {
     return "";

@@ -14,10 +14,29 @@ export function styleCommanderErrorOutput(runtime: CliRuntime, value: string): s
   return `${label}${value.slice(COMMANDER_ERROR_LABEL.length)}`;
 }
 
-export function configureCliProgramOutput(program: Command, runtime: CliRuntime): void {
+export function configureCliProgramOutput(
+  program: Command,
+  runtime: CliRuntime,
+  prepareDiagnostic?: () => Promise<void>,
+) {
+  // Commander emits the diagnostic and its help synchronously before exiting.
+  // Keep them together until the diagnostic palette is ready.
+  const pending: string[] = [];
   program.configureOutput({
     writeOut: (value) => runtime.stdout.write(value),
-    writeErr: (value) => runtime.stderr.write(value),
-    outputError: (value, write) => write(styleCommanderErrorOutput(runtime, value)),
+    writeErr: (value) => {
+      if (pending.length) pending.push(value);
+      else runtime.stderr.write(value);
+    },
+    outputError: (value, write) => {
+      if (prepareDiagnostic && value.startsWith(COMMANDER_ERROR_LABEL)) pending.push(value);
+      else write(styleCommanderErrorOutput(runtime, value));
+    },
   });
+  return async () => {
+    if (!pending.length) return;
+    await prepareDiagnostic?.();
+    const [diagnostic, ...help] = pending;
+    runtime.stderr.write(styleCommanderErrorOutput(runtime, diagnostic!) + help.join(""));
+  };
 }

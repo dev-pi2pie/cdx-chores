@@ -1,5 +1,7 @@
-import { printLine, displayPath } from "../actions/shared";
+import { printLine } from "../actions/shared";
 import { CliError } from "../errors";
+import { pathForCommand } from "../path-utils";
+import { shellCommandHint } from "../terminal-text";
 import type { CliRuntime } from "../types";
 import type { DataQueryInputFormat } from "../duckdb/query";
 import { createSourceShapeInputReference } from "../duckdb/source-shape/normalize";
@@ -85,15 +87,15 @@ export function buildSourceShapeFollowUpCommand(options: {
     "cdx-chores",
     "data",
     "extract",
-    JSON.stringify(displayPath(options.runtime, options.inputPath)),
+    pathForCommand(options.runtime, options.inputPath),
     "--input-format",
     options.format,
     "--source-shape",
-    JSON.stringify(displayPath(options.runtime, options.artifactPath)),
+    pathForCommand(options.runtime, options.artifactPath),
     "--output",
-    JSON.stringify("<output.csv|.tsv|.json>"),
+    "<output.csv|.tsv|.json>",
   ];
-  return parts.join(" ");
+  return shellCommandHint(options.runtime.platform, parts);
 }
 
 export function buildSourceShapeHeaderSuggestionFollowUpCommand(options: {
@@ -106,16 +108,16 @@ export function buildSourceShapeHeaderSuggestionFollowUpCommand(options: {
     "cdx-chores",
     "data",
     "extract",
-    JSON.stringify(displayPath(options.runtime, options.inputPath)),
+    pathForCommand(options.runtime, options.inputPath),
     "--input-format",
     options.format,
     "--source-shape",
-    JSON.stringify(displayPath(options.runtime, options.artifactPath)),
+    pathForCommand(options.runtime, options.artifactPath),
     "--codex-suggest-headers",
     "--write-header-mapping",
-    JSON.stringify("<header-mapping.json>"),
+    "<header-mapping.json>",
   ];
-  return parts.join(" ");
+  return shellCommandHint(options.runtime.platform, parts);
 }
 
 export async function resolveReusableSourceShapeForDataFlow(options: {

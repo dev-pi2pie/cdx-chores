@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getCliColors } from "../colors";
+import { getCliColors, getCliPalette } from "../colors";
 import type { CliRuntime } from "../types";
 import { EMBEDDED_PACKAGE_VERSION } from "./version-embedded";
 
@@ -91,5 +91,27 @@ export function getFormattedVersionLabel(runtime: CliRuntime): string {
   const version = resolvePackageVersion();
   const pc = getCliColors(runtime, runtime.stdout);
 
-  return pc.bgBlack(pc.bold(pc.italic(` cdx-chores ${pc.cyanBright(`ver.${version}`)} `)));
+  const versionText = `ver.${version}`;
+  if (getCliPalette(runtime).theme === "light") {
+    const name = pc.bold("cdx-chores");
+    const styledVersion = pc.bold(pc.italic(versionText));
+    const text = ` ${name} ${styledVersion} `;
+    if (!pc.isColorSupported) return text;
+
+    const stream = runtime.stdout as NodeJS.WritableStream & {
+      getColorDepth?: () => number;
+    };
+    const depth = stream.getColorDepth?.() ?? 4;
+    if (depth < 8) return pc.inverse(text);
+
+    // Fixed colors keep the light badge and its blue version legible across profile palettes.
+    const [background, foreground, blue] =
+      depth >= 24
+        ? ["48;2;244;248;252", "38;2;32;37;45", "38;2;0;90;156"]
+        : ["48;5;255", "38;5;234", "38;5;25"];
+    return `\u001b[${background}m\u001b[${foreground}m ${name} \u001b[${blue}m${styledVersion} \u001b[39;49m`;
+  }
+  return pc.bgBlack(
+    pc.bold(pc.italic(` ${pc.whiteBright("cdx-chores")} ${pc.cyanBright(versionText)} `)),
+  );
 }

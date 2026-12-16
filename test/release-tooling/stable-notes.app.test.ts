@@ -209,7 +209,8 @@ describe("stable release notes script", () => {
         { cwd: repoDir },
       );
 
-      expectSuccess(result);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain("Looking up GitHub metadata");
       expect(result.stdout).toContain("### New Features");
       expect(result.stdout).toContain("- feat(api): generated fallback still works");
       expect(result.stdout).toContain(
@@ -280,11 +281,10 @@ describe("stable release notes script", () => {
           "IFS= read -r header",
           `[[ "$header" == "Authorization: Bearer ${token}" ]] || exit 1`,
           'url="${@: -1}"',
-          'if [[ "$url" == *"/repos/example/project/commits/"*"/pulls" ]]; then',
-          '  printf \'%s\' \'[{"number":77,"title":"fix(parser): release-safe title","user":{"login":"alice"}}]\'',
-          "else",
-          "  printf '%s' '{}'",
-          "fi",
+          '[[ "$url" == *"/repos/example/project/commits/"*"/pulls" ]] || exit 1',
+          'while [[ "$1" != --output ]]; do shift; done',
+          'printf \'%s\' \'[{"number":77,"title":"fix(parser): release-safe title","user":{"login":"alice"}}]\' > "$2"',
+          "printf 200",
           "",
         ].join("\n"),
         "utf8",
@@ -322,7 +322,8 @@ describe("stable release notes script", () => {
         },
       );
 
-      expectSuccess(result);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain("Looking up GitHub metadata");
 
       const groupedSection = result.stdout.split("### Changelog")[0] ?? "";
       expect(groupedSection).toContain("### Bug Fixes");

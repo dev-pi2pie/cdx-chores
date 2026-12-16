@@ -1,23 +1,13 @@
+import { runCodexCli } from "../../helpers/codex-fixture-environment";
 import {
-  chmod,
   readFile,
   writeFile,
   join,
   describe,
   expect,
   test,
-  seedDataExtractFixtures,
-  seedAmbiguousDuckDbSourceFixture,
-  seedDuckDbQuotedCommaSourceFixture,
-  seedDuckDbWorkspaceFixture,
-  seedSingleTableDuckDbFixture,
-  seedStackedMergedBandFixture,
   REPO_ROOT,
-  runCli,
-  toRepoRelativePath,
   withTempFixtureDir,
-  fixturePath,
-  createHeaderSuggestionStub,
 } from "./support";
 
 describe("CLI data query command header mapping", () => {
@@ -27,16 +17,8 @@ describe("CLI data query command header mapping", () => {
       const artifactPath = join(fixtureDir, "header-map.json");
       const promptPath = join(fixtureDir, "header-suggest-prompt.txt");
       await writeFile(inputPath, "column_1,column_2\n1001,active\n1002,paused\n", "utf8");
-      const stubPath = await createHeaderSuggestionStub({
-        promptPath,
-        suggestions: [
-          { from: "column_1", to: "id" },
-          { from: "column_2", to: "status" },
-        ],
-        workingDirectory: fixtureDir,
-      });
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "data",
           "query",
@@ -45,8 +27,15 @@ describe("CLI data query command header mapping", () => {
           "--write-header-mapping",
           artifactPath.slice(REPO_ROOT.length + 1),
         ],
-        REPO_ROOT,
-        { CDX_CHORES_CODEX_PATH: stubPath },
+        {
+          promptPath,
+          response: {
+            suggestions: [
+              { from: "column_1", to: "id" },
+              { from: "column_2", to: "status" },
+            ],
+          },
+        },
       );
 
       expect(result.exitCode).toBe(0);

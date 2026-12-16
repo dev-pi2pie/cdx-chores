@@ -1,7 +1,7 @@
 ---
 title: "Fix release workflow branch gating and stable notes grouping"
 created-date: 2026-02-27
-modified-date: 2026-02-27
+modified-date: 2026-12-12
 status: completed
 agent: codex
 ---
@@ -55,3 +55,7 @@ Fix the release workflow and stable release notes script issues found during rev
 - The GitHub Actions step `Generate release notes (stable, curated aggregate)` failed with exit code `126` because `scripts/generate-stable-release-notes.sh` was tracked without the executable bit, so direct execution returned `Permission denied`.
 - Updated `.github/workflows/release.yml` to invoke the script via `bash`, which avoids depending on checkout file mode for this CI step.
 - Restored the executable bit on `scripts/generate-stable-release-notes.sh` in git so direct local execution remains valid.
+
+## 2026-12-12 follow-up
+
+In `pr` and `hybrid` modes, GitHub merge subjects now supply missing PR references under `### Changelog`. References already resolved from commit subjects or GitHub metadata take precedence. Merge commits stay out of grouped highlights. See the [offline preview checks](2026-12-12-stable-release-notes-offline-preview.md#merge-references).

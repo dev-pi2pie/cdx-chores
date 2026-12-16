@@ -1,11 +1,11 @@
-import { input } from "@inquirer/prompts";
+import { input } from "./inquirer";
 import { resolveCliColorEnabled } from "../colors";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
+import type { CliPalette } from "../palette";
 
 import {
   beep,
   createInlinePromptRenderer,
-  dim,
   supportsRawSessionIO,
   type RawSessionKeypressInfo,
 } from "../tui";
@@ -33,6 +33,7 @@ export interface InlineTextPromptOptions {
   stdout?: NodeJS.WritableStream;
   validate: ValidationFn;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   signal?: AbortSignal;
   promptImpls?: {
     simpleInput?: typeof input;
@@ -100,6 +101,7 @@ export async function promptTextWithGhost(options: InlineTextPromptOptions): Pro
         stdout: options.stdout!,
         validate: options.validate,
         colorEnabled: options.colorEnabled,
+        palette: options.palette,
         signal: options.signal,
       });
     } catch (error) {
@@ -119,7 +121,10 @@ export async function promptTextWithGhost(options: InlineTextPromptOptions): Pro
     !options.initialValue &&
     options.stdout
   ) {
-    options.stdout.write(`${dim(`${options.ghostHintLabel}: ${options.ghostText}`)}\n`);
+    createInlinePromptRenderer(options.stdout, options.colorEnabled).writeHint(
+      options.ghostHintLabel,
+      options.ghostText,
+    );
   }
   return await simpleInput(
     {
@@ -152,6 +157,7 @@ export async function promptTextInlineGhost(options: {
   stdout: NodeJS.WritableStream;
   validate: ValidationFn;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   signal?: AbortSignal;
 }): Promise<string> {
   options.signal?.throwIfAborted();
@@ -164,7 +170,7 @@ export async function promptTextInlineGhost(options: {
   let ghostText = "";
   let closed = false;
   let renderScheduled = false;
-  const inlineRenderer = createInlinePromptRenderer(stdout);
+  const inlineRenderer = createInlinePromptRenderer(stdout, options.colorEnabled);
   let templateCompletion: TemplateCompletionMatch | undefined;
   let templateCycleState:
     | {
@@ -236,7 +242,7 @@ export async function promptTextInlineGhost(options: {
     stdout.write(`${options.helpLines.join("\n")}\n`);
   }
   if (options.ghostHintLabel && options.ghostText.length > 0 && !suppressFullGhost) {
-    stdout.write(`${dim(`${options.ghostHintLabel}: ${options.ghostText}`)}\n`);
+    inlineRenderer.writeHint(options.ghostHintLabel, options.ghostText);
   }
 
   refreshGhostText();
@@ -313,7 +319,10 @@ export async function promptTextInlineGhost(options: {
         }
         inlineRenderer.clear();
         const label = styleCliDiagnosticLabel(
-          { colorEnabled: options.colorEnabled ?? resolveCliColorEnabled() },
+          {
+            colorEnabled: options.colorEnabled ?? resolveCliColorEnabled(),
+            palette: options.palette,
+          },
           stdout,
           "error",
           "Error:",

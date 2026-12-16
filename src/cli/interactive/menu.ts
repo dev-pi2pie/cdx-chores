@@ -1,4 +1,5 @@
 import { selectInteractiveMenuChoice } from "./menu-prompt";
+import type { MenuPresentation } from "./menu-prompt";
 
 export type InteractiveActionKey =
   | "doctor"
@@ -51,6 +52,7 @@ interface SelectInteractiveActionOptions {
   initialGroup?: InteractiveSubmenuGroup;
   stdin?: NodeJS.ReadStream;
   stdout?: NodeJS.WritableStream;
+  presentation?: MenuPresentation;
   selectMenuChoiceImpl?: typeof selectInteractiveMenuChoice;
 }
 
@@ -115,6 +117,7 @@ export async function selectInteractiveAction(
   const stdout = options.stdout ?? process.stdout;
   const selectMenuChoice = options.selectMenuChoiceImpl ?? selectInteractiveMenuChoice;
   let initialGroup = options.initialGroup;
+  let firstPrompt = true;
 
   while (true) {
     const rootChoice =
@@ -125,8 +128,11 @@ export async function selectInteractiveAction(
         exitValue: "cancel",
         input: stdin,
         output: stdout,
+        presentation: options.presentation,
+        preserveQueuedInput: firstPrompt,
       }));
     initialGroup = undefined;
+    firstPrompt = false;
 
     if (rootChoice === "cancel") {
       return "cancel";
@@ -147,6 +153,7 @@ export async function selectInteractiveAction(
       exitValue: "cancel",
       input: stdin,
       output: stdout,
+      presentation: options.presentation,
     });
 
     if (submenuChoice === "back") {

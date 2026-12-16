@@ -76,13 +76,13 @@ describe("interactive notice helpers", () => {
     );
   });
 
-  test("colors a stderr tip when only stderr is a tty", () => {
+  test("emphasizes a stderr tip body when only stderr is a tty and the background is unknown", () => {
     const runtime = createRuntime({ isTTY: false, stderrIsTTY: true });
 
     writeInteractiveTip(runtime, "Review this output.");
 
     const text = (runtime.stderr as unknown as CaptureStream).text;
-    expect(text).toContain("\u001b[36mTip:\u001b[39m");
+    expect(text).toContain("Tip: ");
     expect(text).toContain("\u001b[2mReview this output.\u001b[22m");
     expect(text.replace(ANSI_PATTERN, "")).toBe("\nTip: Review this output.\n\n");
     expect((runtime.stdout as unknown as CaptureStream).text).toBe("");

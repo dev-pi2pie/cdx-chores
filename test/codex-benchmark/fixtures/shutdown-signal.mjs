@@ -33,14 +33,27 @@ if (process.env.FIXTURE_RECORD_APP_SERVER === "1") {
   // Bun's named spawn import sees the patch when the built-in is loaded through require.
   const childProcess = createRequire(import.meta.url)("node:child_process");
   const spawn = childProcess.spawn;
+  // A normal exit without a spawn must be distinguishable from missing evidence.
+  const recordNoSpawn = () => {
+    writeFileSync(join(process.env.CODEX_HOME, "app-server-spawn"), "not-attempted\n", {
+      flag: "wx",
+    });
+  };
+  if (process.env.FIXTURE_ALLOW_NO_APP_SERVER === "1") process.once("exit", recordNoSpawn);
   childProcess.spawn = (executable, args, options) => {
     const owner = servers.find(
       (server) => executable === server.executable || executable === server.executable?.trim(),
     );
     if (!owner || args?.[0] !== "app-server") return spawn(executable, args, options);
+    process.off("exit", recordNoSpawn);
     const receipt = join(owner.home, "app-server-spawn");
     writeFileSync(receipt, "starting", { flag: "wx" });
-    const child = spawn(executable, args, options);
+    // Exercise an actual failed spawn after the driver has verified the synthetic server.
+    const target =
+      process.env.FIXTURE_REJECT_APP_SERVER === "1"
+        ? join(owner.home, "missing-app-server")
+        : executable;
+    const child = spawn(target, args, options);
     // A partial write may contain a shorter, valid-looking PID.
     writeFileSync(receipt, `${child.pid ?? "not-started"}\n`);
     if (process.env.FIXTURE_READ_TURN_AFTER_EXIT === "1") {

@@ -1,7 +1,6 @@
 import {
   beep,
   createInlinePromptRenderer,
-  dim,
   supportsRawSessionIO,
   type RawSessionKeypressInfo,
 } from "../tui";
@@ -9,6 +8,7 @@ import { runInlinePromptSession } from "./inline-session";
 import type { PathPromptRuntimeConfig } from "./path-config";
 import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { resolveCliColorEnabled } from "../colors";
+import type { CliPalette } from "../palette";
 import {
   advanceSiblingPreview,
   acceptSiblingPreview,
@@ -49,6 +49,7 @@ export interface InlinePathPromptOptions {
   initialValue?: string;
   onChange?: (value: string) => void;
   colorEnabled?: boolean;
+  palette?: CliPalette;
   validate: ValidationFn;
   suggestionFilter: SuggestionFilter;
   resolveSuggestions?: (options: ResolvePathSuggestionsOptions) => Promise<PathSuggestion[]>;
@@ -113,7 +114,7 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
   let needsRefreshAgain = false;
   let activeRefreshSeq = 0;
   let closed = false;
-  const inlineRenderer = createInlinePromptRenderer(stdout);
+  const inlineRenderer = createInlinePromptRenderer(stdout, options.colorEnabled);
 
   const render = (): void => {
     if (closed) {
@@ -336,7 +337,7 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
     beforeStart() {
       if (options.defaultHint && options.defaultHint.trim().length > 0) {
         const label = options.defaultHintLabel?.trim() || "Default path";
-        stdout.write(`${dim(`${label}: ${options.defaultHint}`)}\n`);
+        inlineRenderer.writeHint(label, options.defaultHint);
       }
     },
     onClose(rejected) {
@@ -387,7 +388,10 @@ export async function promptPathInlineGhost(options: InlinePathPromptOptions): P
         }
         inlineRenderer.clear();
         const label = styleCliDiagnosticLabel(
-          { colorEnabled: options.colorEnabled ?? resolveCliColorEnabled() },
+          {
+            colorEnabled: options.colorEnabled ?? resolveCliColorEnabled(),
+            palette: options.palette,
+          },
           stdout,
           "error",
           "Error:",

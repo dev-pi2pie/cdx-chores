@@ -171,11 +171,10 @@ jobs:
                   PREVIOUS_TAG: ${{ steps.range.outputs.previous_tag }}
                   CURRENT_TAG: ${{ steps.tag.outputs.tag }}
                   REPOSITORY: ${{ github.repository }}
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   set -euo pipefail
                   SCRIPT_PATH="scripts/generate-stable-release-notes.sh"
-                  ARGS=(--mode "hybrid" --range "$RELEASE_RANGE" --current-tag "$CURRENT_TAG" --repository "$REPOSITORY")
+                  ARGS=(--mode "hybrid" --offline --range "$RELEASE_RANGE" --current-tag "$CURRENT_TAG" --repository "$REPOSITORY")
 
                   if [ -n "${PREVIOUS_TAG:-}" ]; then
                     ARGS+=(--previous-tag "$PREVIOUS_TAG")

@@ -1,5 +1,5 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
-import { confirm, editor, input, select } from "@inquirer/prompts";
+import { confirm, editor, input, select } from "../../../prompts/inquirer";
 
 import { printLine } from "../../../actions/shared";
 import {
@@ -14,6 +14,7 @@ import type { DataQueryInputFormat, DataQueryRelationBinding } from "../../../du
 import type { CliRuntime } from "../../../types";
 import { formatCodexTimeoutFailure } from "../../../../utils/codex-request-failure";
 import { createInteractiveAnalyzerStatus } from "../../analyzer-status";
+import { createRetentionNotice } from "../../session-retention";
 import type { InteractivePathPromptContext } from "../../shared";
 import { executeInteractiveCandidate } from "../execution";
 import type { DataQueryInteractiveScope, InteractiveQueryRunResult } from "../types";
@@ -44,6 +45,8 @@ export async function runCodexInteractiveQuery(
 ): Promise<InteractiveQueryRunResult> {
   let lastIntent = "";
   let preferMultilineEditor = false;
+  const showRetention = createRetentionNotice(runtime, options.codexExecution);
+  const status = createInteractiveAnalyzerStatus(runtime, { logWhenRedirected: false });
 
   while (true) {
     const useMultilineEditor = await confirm({
@@ -69,6 +72,7 @@ export async function runCodexInteractiveQuery(
             });
             const cleanedIntent = normalizeDataQueryCodexEditorIntent(intentValue);
             renderCodexIntentPreview(runtime, cleanedIntent);
+            showRetention();
             const confirmed = await confirm({
               message: "Send this intent to Codex drafting?",
               default: true,
@@ -88,83 +92,70 @@ export async function runCodexInteractiveQuery(
           }),
         );
     lastIntent = intent;
+    showRetention();
 
     while (true) {
-      const statusStream = runtime.stdout as NodeJS.WritableStream & { isTTY?: boolean };
-      const status = statusStream.isTTY
-        ? createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled)
-        : {
-            start() {},
-            update() {},
-            wait() {},
-            stop() {},
-          };
-
-      try {
-        status.wait("Drafting SQL with Codex");
-        const draftResult = await draftDataQueryWithCodex({
+      const draftResult = await status.wait("Drafting SQL with Codex", () =>
+        draftDataQueryWithCodex({
           format: options.format,
           intent,
           introspection: options.introspection,
           codexExecution: options.codexExecution,
           timeoutMs: options.timeoutMs,
           workingDirectory: runtime.cwd,
-        });
-        status.stop();
+        }),
+      );
 
-        if (!draftResult.draft) {
-          if (draftResult.failureKind === "timeout") {
-            printLine(
-              runtime.stderr,
-              formatCodexTimeoutFailure({
-                attemptsUsed: 1,
-                requestLabel: "Codex data-query drafting request",
-                timeoutMs: options.timeoutMs,
-              }),
-            );
-            printLine(
-              runtime.stderr,
-              "Regenerate this request, revise the intent, or restart with a longer limit: cdx-chores interactive --codex-timeout <duration>.",
-            );
-          } else {
-            printLine(
-              runtime.stderr,
-              `Codex drafting failed: ${draftResult.errorMessage ?? "Unknown error."}`,
-            );
-          }
+      if (!draftResult.draft) {
+        if (draftResult.failureKind === "timeout") {
+          printLine(
+            runtime.stderr,
+            formatCodexTimeoutFailure({
+              attemptsUsed: 1,
+              requestLabel: "Codex data-query drafting request",
+              timeoutMs: options.timeoutMs,
+            }),
+          );
+          printLine(
+            runtime.stderr,
+            "Regenerate this request, revise the intent, or restart with a longer limit: cdx-chores interactive --codex-timeout <duration>.",
+          );
         } else {
-          const executionResult = await executeInteractiveCandidate(runtime, pathPromptContext, {
-            format: options.format,
-            headerMappings: options.headerMappings,
-            input: options.input,
-            mode: options.mode,
-            reviewMode: "codex",
-            selectedBodyStartRow: options.selectedBodyStartRow,
-            selectedHeaderRow: options.selectedHeaderRow,
-            selectedNoHeader: options.selectedNoHeader,
-            relations: options.relations,
-            selectedRange: options.selectedRange,
-            selectedSource: options.selectedSource,
-            sql: draftResult.draft.sql,
-          });
-          if (executionResult === "executed") {
-            return "executed";
-          }
-          if (executionResult === "change-mode") {
-            return "change-mode";
-          }
-          if (executionResult === "cancel") {
-            return "cancel";
-          }
-          if (executionResult === "regenerate") {
-            continue;
-          }
-          if (executionResult === "revise") {
-            break;
-          }
+          printLine(
+            runtime.stderr,
+            `Codex drafting failed: ${draftResult.errorMessage ?? "Unknown error."}`,
+          );
         }
-      } finally {
-        status.stop();
+      } else {
+        const executionResult = await executeInteractiveCandidate(runtime, pathPromptContext, {
+          format: options.format,
+          headerMappings: options.headerMappings,
+          input: options.input,
+          mode: options.mode,
+          reviewMode: "codex",
+          selectedBodyStartRow: options.selectedBodyStartRow,
+          selectedHeaderRow: options.selectedHeaderRow,
+          selectedNoHeader: options.selectedNoHeader,
+          relations: options.relations,
+          selectedRange: options.selectedRange,
+          selectedSource: options.selectedSource,
+          sql: draftResult.draft.sql,
+        });
+        if (executionResult === "executed") {
+          return "executed";
+        }
+        if (executionResult === "change-mode") {
+          return "change-mode";
+        }
+        if (executionResult === "cancel") {
+          return "cancel";
+        }
+        if (executionResult === "regenerate") {
+          continue;
+        }
+        if (executionResult === "revise") {
+          break;
+        }
       }
 
       const nextStep = await select<"regenerate" | "revise" | "cancel">({

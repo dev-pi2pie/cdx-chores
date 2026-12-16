@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { stripAnsi } from "../../helpers/ansi";
 import { VirtualTerminal, wrapAscii } from "../inline-rendering/virtual-terminal";
 import { FakePromptReadStream, FakePromptWriteStream, nextRenderTick } from "./prompt-fixtures";
 
@@ -163,6 +164,7 @@ describe("text inline terminal controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Template",
       ghostText: "{timestamp}-{stem}",
       stdin: stdin as unknown as NodeJS.ReadStream,
@@ -186,6 +188,8 @@ describe("text inline terminal controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: false,
+      ghostHintLabel: "Suggestion",
       message: "Template",
       ghostText: "{timestamp}-{stem}",
       stdin: stdin as unknown as NodeJS.ReadStream,
@@ -194,6 +198,9 @@ describe("text inline terminal controller", () => {
     });
 
     await nextRenderTick();
+    expect(stdout.text).toContain("Suggestion: {timestamp}-{stem}");
+    expect(stdout.text).toContain("\x1b7{timestamp}-{stem}\x1b8");
+    expect(stripAnsi(stdout.text)).toBe(stdout.text);
     stdin.emit("keypress", "", { name: "right" });
     stdin.emit("keypress", "\r", { name: "return" });
 
@@ -252,6 +259,7 @@ describe("text inline terminal controller", () => {
     const stdin = new FakePromptReadStream();
     const stdout = new FakePromptWriteStream();
     const prompt = promptTextInlineGhost({
+      colorEnabled: true,
       message: "Template",
       ghostText: "資料😀.csv",
       stdin: stdin as unknown as NodeJS.ReadStream,
@@ -343,6 +351,7 @@ describe("visible inline text validation", () => {
         ghostText: "",
         initialValue: "x".repeat(513),
         colorEnabled,
+        palette: { theme: "light", origin: "explicit" },
         stdin: stdin as unknown as NodeJS.ReadStream,
         stdout: stdout as unknown as NodeJS.WritableStream,
         validate: (value) => (value.length > 512 ? message : true),
@@ -351,8 +360,8 @@ describe("visible inline text validation", () => {
       stdin.emit("keypress", "\r", { name: "return" });
       await nextRenderTick();
       expect(stdout.text).toContain(message);
-      if (colorEnabled) expect(stdout.text).toContain("\x1b[1m\x1b[31mError:");
-      else expect(stdout.text).not.toContain("\x1b[31m");
+      if (colorEnabled) expect(stdout.text).toContain("\x1b[1m\x1b[30mError:\x1b[39m\x1b[22m");
+      else expect(stdout.text).not.toContain("\x1b[30m");
       expect(stdin.rawModeCalls).toEqual([true]);
       stdin.emit("keypress", "\b", { name: "backspace" });
       await nextRenderTick();
@@ -375,8 +384,8 @@ describe("visible inline text validation", () => {
     try {
       const prompt = promptTextInlineGhost({
         message: "Header",
-        ghostText: "",
-        initialValue: "x",
+        ghostText: "suggestion",
+        ghostHintLabel: "Hint",
         stdin: stdin as unknown as NodeJS.ReadStream,
         stdout: stdout as unknown as NodeJS.WritableStream,
         validate: () => "Correct this value",
@@ -385,7 +394,8 @@ describe("visible inline text validation", () => {
       stdin.emit("keypress", "\r", { name: "return" });
       await nextRenderTick();
       expect(stdout.text).toContain("Error: Correct this value");
-      expect(stdout.text).not.toContain("\x1b[31m");
+      expect(stdout.text).toContain("Hint: suggestion");
+      expect(stripAnsi(stdout.text)).toBe(stdout.text);
       stdin.emit("keypress", "\x03", { name: "c", ctrl: true });
       await expect(prompt).rejects.toMatchObject({ name: "ExitPromptError" });
       expect(stdin.rawModeCalls).toEqual([true, false]);

@@ -11,6 +11,7 @@ export function runInteractiveHarness(
   const proc = Bun.spawnSync({
     cmd: [process.execPath, interactiveHarnessRunnerPath, JSON.stringify(scenario)],
     cwd: REPO_ROOT,
+    env: scenario.stdoutIsTTY ? { ...process.env, TERM: "xterm-256color" } : process.env,
     stdout: "pipe",
     stderr: "pipe",
   });

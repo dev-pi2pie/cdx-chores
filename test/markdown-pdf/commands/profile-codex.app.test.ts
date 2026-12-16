@@ -1,9 +1,10 @@
+import { runCodexCli } from "../../helpers/codex-fixture-environment";
 import { describe, expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { runCli, toRepoRelativePath, withTempFixtureDir } from "../../helpers/cli-test-utils";
-import { createProfileCodexStub } from "./fixtures";
+import { profileCodexResponse } from "./fixtures";
 import { pathExists } from "../support/path-fixtures";
 
 describe("cli command: md pdf-profile codex", () => {
@@ -76,9 +77,8 @@ describe("cli command: md pdf-profile codex", () => {
     await withTempFixtureDir("md-pdf-profile-codex-cli-no-usable-report", async (fixtureDir) => {
       const outputPath = join(fixtureDir, "profile.yml");
       const reportPath = join(fixtureDir, "profile.codex-report.json");
-      const codexStubPath = await createProfileCodexStub(fixtureDir);
-
-      const result = runCli(
+      const result = await runCodexCli(
+        fixtureDir,
         [
           "md",
           "pdf-profile",
@@ -90,12 +90,7 @@ describe("cli command: md pdf-profile codex", () => {
           "--codex-report-output",
           toRepoRelativePath(reportPath),
         ],
-        undefined,
-        {
-          CDX_CHORES_CODEX_PATH: codexStubPath,
-          CODEX_API_KEY: "",
-          OPENAI_API_KEY: "",
-        },
+        { response: profileCodexResponse },
       );
 
       expect(result.exitCode).toBe(1);

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { actionDoctor } from "../../../src/cli/actions/doctor";
+import { showDoctorConfiguration } from "../../../src/cli/actions/doctor-config";
+import { discover } from "../../../src/cli/configuration/discovery";
+import { resolveConfiguration } from "../../../src/cli/configuration/resolution";
+import { parseStructuredData } from "../../../src/structured-data";
 import { CliError } from "../../../src/cli/errors";
 import {
   assessMarkdownPdfRendererCapabilities,
@@ -22,6 +26,107 @@ function stripAnsi(value: string): string {
 }
 
 describe("doctor evidence report and legacy JSON projection", () => {
+  test("general Doctor retains dependency evidence and counts each configuration issue once", async () => {
+    const text =
+      '[cli]\nsession-retention=false\n[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
+    const { evidence } = await discover(
+      {
+        mode: "combined",
+        path: "named.toml",
+        platform: "darwin",
+        cwd: "/work",
+        env: { HOME: "/home/test" },
+      },
+      async (path) => (path === "/work/cdx-chores.toml" ? "present" : "missing"),
+    );
+    Object.assign(evidence.sources[1]!, { state: "shared", sharedWith: "explicit" });
+    const snapshot = resolveConfiguration({
+      discovery: evidence,
+      files: [
+        {
+          source: "explicit",
+          alias: "./named.toml",
+          text,
+          format: "toml",
+          result: parseStructuredData(text, "toml"),
+        },
+      ],
+    });
+    const dedicated = (json: boolean) => {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({ colorEnabled: false });
+      runtime.configuration = snapshot;
+      expect(showDoctorConfiguration(runtime, json)).toBe(2);
+      expectNoStderr();
+      return stdout.text;
+    };
+    const { sections, ...health } = JSON.parse(dedicated(true)).configuration;
+    expect(sections.cli.status).toBe("invalid");
+    expect(sections.interactive.status).toBe("blocked");
+    expect(sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
+    expect(health).toMatchObject({
+      status: "invalid",
+      mode: "combined",
+      issueCount: 2,
+      issues: [{ scope: "shared" }, { scope: "command" }],
+      sources: [
+        { source: "user", state: "missing" },
+        {
+          source: "project",
+          role: "project",
+          state: "shared",
+          sharedWith: "explicit",
+          validation: "invalid",
+        },
+        {
+          source: "explicit",
+          role: "preset",
+          state: "selected",
+          validation: "invalid",
+          selected: { alias: "./named.toml", format: "toml" },
+        },
+      ],
+    });
+    const checkText = (output: string) => {
+      expect(output.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
+      expect(output).toContain("Remove case or remove codex-model.");
+      expect(output).toContain("shared with Preset");
+      expect(output).toContain("./named.toml");
+      expect(output).not.toMatch(/\/home\/test|\/work\//);
+    };
+    const config = dedicated(false);
+    checkText(config);
+    expect(config).toContain("[codex-bench]  invalid");
+    expect(config).toContain("combined (automatic + explicit)");
+    for (const view of [{}, { details: true }, { json: true }]) {
+      const { runtime, stdout, expectNoStderr } = createActionTestRuntime({ colorEnabled: false });
+      const fixture = createDoctorFixture();
+      runtime.configuration = snapshot;
+      await actionDoctor(runtime, { ...view, inspectors: fixture.inspectors });
+      expectNoStderr();
+      expect(fixture.calls.commands.length).toBeGreaterThan(0);
+      expect(stdout.text.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
+      expect(stdout.text.match(/CONFIG_INVALID/g)).toHaveLength(1);
+      if ("json" in view) {
+        const payload = JSON.parse(stdout.text);
+        expect(payload.configuration).toEqual(health);
+        expect(payload.configuration.sources[2]).not.toHaveProperty("parsed");
+        expect(payload.configuration.packageVersion).toEqual(expect.any(String));
+        expect(payload.nodeVersion).toBe(process.version);
+        expect(payload.capabilities).toEqual(expect.any(Object));
+      } else {
+        checkText(stdout.text);
+        if ("details" in view) {
+          expect(stdout.text).toContain("cdx-chores ");
+          expect(stdout.text).toContain("invalid · combined (automatic + explicit)");
+        } else {
+          expect(stdout.text).toContain("Configuration: invalid");
+          expect(stdout.text).toContain("2 issues · 2 actions");
+          expect(stdout.text).toContain("Preset: ./named.toml · validation errors");
+        }
+      }
+    }
+  });
+
   test("preserves the complete all-ready legacy JSON contract under controlled inspectors", async () => {
     const fixture = createDoctorFixture();
     const { runtime, stdout, expectNoStderr } = createActionTestRuntime({
@@ -326,6 +431,44 @@ Run \`cdx-chores doctor --details\` for versions and capability evidence.
     tty.expectNoStderr();
     expect(stripAnsi(tty.stdout.text)).toBe(redirected.stdout.text);
     expect(tty.stdout.text).not.toBe(redirected.stdout.text);
+    expect(tty.stdout.text).toContain("\u001b[1mAffects:\u001b[22m");
+  });
+
+  test("uses Light and unknown-background styles while keeping Doctor values in the terminal foreground", async () => {
+    for (const source of ["explicit", "detected", "fallback"] as const) {
+      const light = source !== "fallback";
+      const fixture = createDoctorFixture({
+        commands: {
+          pandoc: { ...DOCTOR_FIXTURE_COMMANDS.pandoc, available: false, version: null },
+        },
+        query: {
+          ...DOCTOR_FIXTURE_QUERY,
+          sqlite: { installed: false, loaded: false, loadable: false, installable: null },
+        },
+      });
+      const { runtime, stdout } = createActionTestRuntime({ colorEnabled: true });
+      runtime.colorTheme = source === "explicit" ? "light" : "auto";
+      if (source === "detected") {
+        runtime.preparePalette = async (stream) => {
+          expect(stream).toBe(runtime.stdout);
+          runtime.palette = { theme: "light", origin: "detected" };
+        };
+      }
+      Object.assign(runtime.stdout, { isTTY: true });
+      await actionDoctor(runtime, { details: true, inspectors: fixture.inspectors });
+
+      expect(stdout.text).toContain("\u001b[1mNode.js:\u001b[22m v");
+      expect(stdout.text).toContain("available (8.0.1)");
+      expect(stdout.text).toContain(
+        light ? "\u001b[1m\u001b[30mmissing\u001b[39m\u001b[22m" : "\u001b[1mmissing\u001b[22m",
+      );
+      expect(stdout.text).toContain(
+        light
+          ? "installability=\u001b[4m\u001b[30munknown\u001b[39m\u001b[24m"
+          : "installability=\u001b[4munknown\u001b[24m",
+      );
+      expect(stdout.text).not.toContain("\u001b[37m");
+    }
   });
 
   test.each([

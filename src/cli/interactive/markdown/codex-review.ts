@@ -1,4 +1,4 @@
-import { confirm, select } from "@inquirer/prompts";
+import { confirm, select } from "../../prompts/inquirer";
 
 import { displayPath, printLine } from "../../actions/shared";
 import { getCliColors } from "../../colors";
@@ -266,6 +266,7 @@ export function renderMarkdownPdfCodexCandidateReview(
   if (candidate.artifact === "project-bundle") {
     printLine(runtime.stderr, "");
     for (const line of formatMdPdfProjectCodexHandoffReview({
+      platform: runtime.platform,
       finalProfile: candidate.prepared.profilePhase.finalProfile,
       hasExplicitPageInformation: hasExplicitMarkdownPdfCodexPageInformation(
         candidate.setup.pageInformation,

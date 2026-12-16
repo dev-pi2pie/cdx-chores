@@ -1,7 +1,7 @@
 ---
 title: "Interactive Data Query Usage"
 created-date: 2026-03-11
-modified-date: 2026-09-05
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -30,7 +30,7 @@ To select execution settings for every Codex helper in this session:
 cdx-chores interactive --codex-reasoning-effort medium
 ```
 
-The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. Omitted model/provider inherit Codex configuration; omitted effort requests `low`. These session settings apply to source-shape and header suggestions, SQL drafting, and regeneration. They persist through backtracking, do not enable Codex without the workflow's consent, and are not saved. See [Codex Execution Configuration](codex-execution-configuration.md).
+The explicit `interactive` command also accepts `--codex-model <model>` and `--codex-provider <provider-id>`. When neither flags nor file settings specify them, model and provider inherit from Codex and reasoning effort defaults to `low`. These session settings apply to source-shape and header suggestions, SQL drafting, and regeneration. They persist through backtracking, do not enable Codex without the workflow's consent, and are not saved. See [Codex Execution Configuration](codex-execution-configuration.md).
 
 To use a different per-attempt deadline for Codex-backed work throughout this Interactive session, pass the option to the `interactive` command.
 
@@ -46,7 +46,7 @@ cdx-chores interactive --codex-timeout 2m
 cdx-chores --codex-timeout 2m
 ```
 
-The root-level form is rejected. If the option is omitted, Interactive mode uses the 30-second default and the query flow does not prompt for timeout configuration.
+The root-level form is rejected. Without a flag or a timeout in `[interactive]` or `[cli]`, Interactive mode uses the 30-second default and the query flow does not prompt for timeout configuration.
 
 The session value applies independently to Codex source-shape suggestions, semantic header suggestions, and SQL drafting requests. Backtracking, revising intent, or returning to SQL review preserves the value. `Regenerate SQL` starts a new request with the same per-attempt window; the flow does not retry a failed request automatically.
 
@@ -161,7 +161,8 @@ Current interactive flow:
     - per-relation schema summary
     - per-relation small sample rows summary
 - comment lines that start with `#` are ignored when the editor content is submitted
-- the cleaned intent is shown back before Codex drafting, and drafting only continues after explicit confirmation
+- the multiline editor shows the cleaned intent and asks for confirmation before drafting
+- on an eligible TTY, a request that reaches 250 ms shows `Drafting SQL with Codex` with a Braille indicator. The line clears before SQL review or the failure and recovery choices. Redirected stdout omits the drafting indicator
 - SQL review actions use:
   - `Revise intent`
   - `Regenerate SQL`

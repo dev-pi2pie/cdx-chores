@@ -1,7 +1,7 @@
 ---
 title: "Data Source Shape Usage"
 created-date: 2026-03-20
-modified-date: 2026-07-10
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -96,6 +96,8 @@ cdx-chores data extract ./examples/playground/data-extract/stacked-merged-band.x
 
 If `--write-source-shape` is omitted, the CLI generates a filename in the shared `data-source-shape-<uid>.json` family.
 
+Worksheet inspection finishes before the request begins. On an eligible TTY, `Waiting for Codex source-shape suggestions` appears with Braille if the request is still pending after 250 ms. The wait clears before the suggested shape or error is shown. Redirected runs keep plain progress lines.
+
 ### Current Query Relationship
 
 `data query` and `data extract` now share the same reviewed source-shape replay contract.
@@ -139,7 +141,7 @@ Replay precedence rule:
 
 ### Interactive Relationship
 
-Interactive `data query` and interactive `data extract` can both inspect the current shaped source before continuing.
+Interactive `data query` and interactive `data extract` can both inspect the current shaped source before continuing. When you request a Codex suggestion, the wait clears before `Source shape review` or the message that the current shape is being kept.
 
 Current interactive boundary:
 

@@ -1,6 +1,6 @@
 # Can Fast start while Standard is still active?
 
-Use macOS with Node.js 24.22.3 and Bun 1.4.5 on `PATH`. Install the locked dependencies with `bun install --frozen-lockfile` and run this command from the repository root.
+Use macOS with Node.js 24.24.0 and Bun 1.4.5 on `PATH`. Install the locked dependencies with `bun install --frozen-lockfile` and run this command from the repository root.
 
 ```sh
 bun run build && bun scripts/spikes/codex-turn-lifecycle/run.ts

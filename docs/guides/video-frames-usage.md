@@ -1,7 +1,7 @@
 ---
 title: "Video Frames Usage"
 created-date: 2026-10-01
-modified-date: 2026-10-03
+modified-date: 2026-12-06
 status: completed
 agent: codex
 ---
@@ -151,7 +151,7 @@ Frames and GIF share the `Use default output` choice. Its below-list hint descri
 
 One frame offers `Use default output` or `Custom image file`. A custom path includes the literal filename and skips naming prompts. Frame set and Sequence offer `Use default output` or `Custom folder`, followed by applicable filename-pattern settings. Path hints explain that relative paths start from the invocation directory.
 
-Applicable processing phases report inspected frames, extracted frames and confirmed writes with elapsed time. Estimated totals are qualified. Quiet phases retain an activity cue without a fabricated overall percentage or ETA. Terminal progress updates in place and adapts to width. Redirected progress uses throttled plain stderr lines. Final successful results go to stdout; incomplete-output diagnostics go to stderr. Progress is stopped before final reporting or the next prompt.
+Applicable processing phases report inspected frames, extracted frames, and confirmed writes with elapsed time. Estimated totals are qualified. A Braille activity glyph updates in place on a terminal, including during quiet phases. Progress adapts to width and pauses for intervening notices. When cancellation is requested, the live view switches to a static `Stopping` status while the operation settles. Redirected progress uses throttled plain stderr lines. The presenter clears progress before successful results on stdout, incomplete-output diagnostics on stderr, or the next prompt.
 
 ## Related Guides
 

@@ -1,4 +1,5 @@
-import { confirm } from "@inquirer/prompts";
+import { confirm } from "../../prompts/inquirer";
+import { showInteractiveRetention } from "../session-retention";
 import { resolveCodexExecution, type CodexExecutionOptions } from "../../../utils/codex-execution";
 
 import {
@@ -63,7 +64,7 @@ export async function promptCleanupSettingsFromSuggestion(
   analysisReportPath?: string;
 }> {
   const codexExecution = resolveCodexExecution(options.codexExecution);
-  const status = createInteractiveAnalyzerStatus(runtime.stdout, runtime.colorEnabled);
+  const status = createInteractiveAnalyzerStatus(runtime);
 
   try {
     printLine(runtime.stdout, `Analyzer families selected: ${options.analyzerFamilies.join(", ")}`);
@@ -102,14 +103,15 @@ export async function promptCleanupSettingsFromSuggestion(
       return {};
     }
 
-    status.wait("Waiting for Codex cleanup suggestions...");
-    const result = await suggestRenameCleanupWithCodex({
-      evidence,
-      timeoutMs: options.timeoutMs,
-      codexExecution,
-      workingDirectory: runtime.cwd,
-    });
-    status.stop();
+    showInteractiveRetention(runtime, codexExecution);
+    const result = await status.wait("Waiting for Codex cleanup suggestions...", () =>
+      suggestRenameCleanupWithCodex({
+        evidence,
+        timeoutMs: options.timeoutMs,
+        codexExecution,
+        workingDirectory: runtime.cwd,
+      }),
+    );
 
     if (!result.suggestion) {
       if (result.errorMessage) {

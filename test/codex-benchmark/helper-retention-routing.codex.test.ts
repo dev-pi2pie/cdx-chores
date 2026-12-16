@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -10,15 +11,16 @@ import type {
 import { lifecycleDiagnostic } from "../codex-info/live-fixture";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
 import { responseFromDecision } from "../markdown-pdf/adapters/template-codex-fixtures";
-import { captureSpeedRequest } from "./fixtures/speed-provider";
+import { requireReadyProvider } from "./fixtures/loopback";
+import { type ProbeFixture, captureSpeedRequest } from "./fixtures/speed-provider";
 
-type Fixture = Parameters<Parameters<typeof captureSpeedRequest>[1]>[0];
-
-async function runHelper({ start, env, codex }: Fixture, args: string[]) {
+async function runHelper({ cwd, env, start }: ProbeFixture, args: string[]) {
+  await requireReadyProvider(cwd, env);
+  // Keep the SDK's repository check independent of the enclosing checkout.
+  execFileSync("git", ["init", "--quiet"], { cwd, env });
   const child = start({
     executable: process.execPath,
     args,
-    env: { ...env, CDX_CHORES_CODEX_PATH: codex },
     timeoutMs: 15_000,
   });
   child.child.stdin.end();
@@ -67,7 +69,7 @@ test("PDF template CLI retains speed and archives both owned threads across a re
         "archive",
       ]);
       expect(stdout).toContain("Decision mode: adapted");
-      await expectTwoArchivedThreads(fixture.env.CODEX_HOME!);
+      await expectTwoArchivedThreads(fixture.env.CODEX_HOME);
     },
     [invalid, valid],
   );
@@ -104,7 +106,7 @@ test("Interactive SQL regeneration passes startup speed and retention through bo
           options: expect.objectContaining({ sql: "select count(*) as total from file" }),
         }),
       );
-      await expectTwoArchivedThreads(fixture.env.CODEX_HOME!);
+      await expectTwoArchivedThreads(fixture.env.CODEX_HOME);
     },
     answer,
   );

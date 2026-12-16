@@ -1,57 +1,42 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import { startAnalyzerProgress } from "../../../src/cli/actions/rename/codex/testing";
-import type { CliRuntime } from "../../../src/cli/types";
+import { createCapturedRuntime, withAnsiTerminal } from "../../helpers/cli-test-utils";
 
-class CapturedTtyStream {
-  public isTTY = true;
-  public chunks: string[] = [];
+const label = "Codex: analyzing 1 file";
 
-  write(chunk: string | Uint8Array): boolean {
-    this.chunks.push(String(chunk));
-    return true;
-  }
-}
+test("a fast Rename fallback prints only the plain TTY outcome", () => {
+  const { runtime, stdout } = createCapturedRuntime();
+  Object.assign(stdout, { isTTY: true });
+  const progress = startAnalyzerProgress(runtime, label);
 
-function createProgressRuntime(stdout: CapturedTtyStream): CliRuntime {
-  return {
-    cwd: process.cwd(),
-    colorEnabled: false,
-    now: () => new Date("2026-02-25T03:04:05.000Z"),
-    platform: process.platform,
-    stdout: stdout as unknown as NodeJS.WritableStream,
-    stderr: new CapturedTtyStream() as unknown as NodeJS.WritableStream,
-    stdin: { isTTY: false } as NodeJS.ReadStream,
-    displayPathStyle: "relative",
-  };
-}
+  expect(stdout.text).toBe("");
+  progress.stop("fallback");
+  progress.stop("done");
+  expect(stdout.text).toBe(`${label}... fallback\n`);
+  expect(stdout.listenerCount("resize")).toBe(0);
+});
 
-describe("rename analyzer progress presentation", () => {
-  test("startAnalyzerProgress renders and stops the TTY spinner", () => {
-    const stdout = new CapturedTtyStream();
-    const progress = startAnalyzerProgress(
-      createProgressRuntime(stdout),
-      "Codex: analyzing 1 file",
-    );
+test("a pending Rename analysis clears its Braille frame before its outcome", () =>
+  withAnsiTerminal(async () => {
+    const { runtime, stdout } = createCapturedRuntime();
+    Object.assign(stdout, { isTTY: true });
+    const progress = startAnalyzerProgress(runtime, label);
 
     try {
-      progress.stop("fallback");
+      await Bun.sleep(420);
+      expect(stdout.text.startsWith(`⠋ ${label}`)).toBe(true);
     } finally {
-      expect(stdout.chunks[0]).toBe("\rCodex: analyzing 1 file... -");
-      expect(stdout.chunks.at(-1)).toBe("\rCodex: analyzing 1 file... fallback\n");
+      progress.stop("done");
     }
-  });
 
-  test("startAnalyzerProgress renders one progress line on non-TTY output", () => {
-    const stdout = new CapturedTtyStream();
-    stdout.isTTY = false;
-    const progress = startAnalyzerProgress(
-      createProgressRuntime(stdout),
-      "Codex: analyzing 1 file",
-    );
+    expect(stdout.text.endsWith(`\r\x1b[2K\r${label}... done\n`)).toBe(true);
+    expect(stdout.listenerCount("resize")).toBe(0);
+  }));
 
-    progress.stop("done");
-
-    expect(stdout.chunks).toEqual(["Codex: analyzing 1 file...\n"]);
-  });
+test("redirected Rename progress keeps its one plain start line", () => {
+  const { runtime, stdout } = createCapturedRuntime();
+  const progress = startAnalyzerProgress(runtime, label);
+  progress.stop("done");
+  expect(stdout.text).toBe(`${label}...\n`);
 });

@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { actionMdPdfTemplateCodex } from "../../../../src/cli/actions/markdown";
 import { createActionTestRuntime, expectCliError } from "../../../helpers/cli-action-test-utils";
-import { toRepoRelativePath, withTempFixtureDir } from "../../../helpers/cli-test-utils";
+import {
+  EXPECTED_SHELL_LABEL,
+  toRepoRelativePath,
+  withTempFixtureDir,
+} from "../../../helpers/cli-test-utils";
 import { pathExists } from "../../support/path-fixtures";
 
 describe("cli action modules: md pdf-template codex action", () => {
@@ -54,7 +58,9 @@ describe("cli action modules: md pdf-template codex action", () => {
       expect(stdout.text).toContain("Template HTML: template.html");
       expect(stdout.text).toContain("Stylesheet: style.css");
       expect(stdout.text).toContain("Managed assets: 0");
-      expect(stdout.text).toContain("Follow-up render: cdx-chores md to-pdf");
+      expect(stdout.text).toContain(
+        `Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores md to-pdf`,
+      );
       expect(stdout.text).toContain(`--bundle '${toRepoRelativePath(outputPath)}'`);
       expect(stdout.text).not.toContain("--template");
       expect(stdout.text).not.toContain("--css");
@@ -105,7 +111,9 @@ describe("cli action modules: md pdf-template codex action", () => {
       expect(stdout.text).toContain("Decision mode: deterministic");
       expect(stdout.text).toContain("Template family: document-layered");
       expect(stdout.text).toContain("Recipe preset: report (explicit-recipe)");
-      expect(stdout.text).toContain("Follow-up render: cdx-chores md to-pdf");
+      expect(stdout.text).toContain(
+        `Follow-up render: ${EXPECTED_SHELL_LABEL}cdx-chores md to-pdf`,
+      );
       expect(stdout.text).toContain(`--bundle '${toRepoRelativePath(outputPath)}'`);
       expect(stdout.text).not.toContain("--template");
       expect(stdout.text).not.toContain("--css");

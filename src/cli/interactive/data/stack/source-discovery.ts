@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 
-import { confirm, input, select } from "@inquirer/prompts";
+import { confirm, input, select } from "../../../prompts/inquirer";
 
 import { printLine } from "../../../actions/shared";
 import { isSupportedDataStackDiscoveryPath } from "../../../data-stack/formats";

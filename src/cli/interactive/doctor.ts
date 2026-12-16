@@ -1,7 +1,8 @@
 import { select } from "@inquirer/prompts";
 import type { Context as InquirerPromptContext } from "@inquirer/type";
+import { getMenuTheme, type MenuPresentation } from "./menu-prompt";
 
-export type InteractiveDoctorOutput = "summary" | "details" | "json";
+export type InteractiveDoctorOutput = "summary" | "details" | "json" | "configuration";
 
 type DoctorOutputChoice = {
   name: string;
@@ -12,6 +13,7 @@ type DoctorOutputChoice = {
 interface SelectInteractiveDoctorOutputOptions {
   input: NodeJS.ReadStream;
   output: NodeJS.WritableStream;
+  presentation: MenuPresentation;
   selectImpl?: (
     options: {
       message: string;
@@ -38,13 +40,23 @@ const DOCTOR_OUTPUT_CHOICES: readonly DoctorOutputChoice[] = [
     value: "json",
     description: "Machine-readable evidence",
   },
+  {
+    name: "Configuration",
+    value: "configuration",
+    description: "Show startup settings, sources and configuration issues",
+  },
 ];
 
 export async function selectInteractiveDoctorOutput(
   options: SelectInteractiveDoctorOutputOptions,
 ): Promise<InteractiveDoctorOutput> {
   const selectImpl =
-    options.selectImpl ?? ((promptOptions, context) => select(promptOptions, context));
+    options.selectImpl ??
+    ((promptOptions, context) =>
+      select(
+        { ...promptOptions, theme: getMenuTheme(options.presentation, options.output) },
+        context,
+      ));
 
   return await selectImpl(
     {

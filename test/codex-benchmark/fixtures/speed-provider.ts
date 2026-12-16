@@ -1,11 +1,18 @@
-import { writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { access, constants, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { lifecycleDiagnostic, withLiveCodexFixture } from "../../codex-info/live-fixture";
 import { REPO_ROOT } from "../../helpers/cli-test-utils";
+import {
+  fixtureModel,
+  loopbackConfig,
+  loopbackEnvironment,
+  requireLoopbackConfig,
+} from "./loopback";
+import { installedCodex as codex } from "./paths";
 
-const codex = join(REPO_ROOT, "node_modules", ".bin", "codex");
-export const fixtureModel = "fixture-speed-model";
+export { fixtureModel };
 export const fixturePrompt = "Reply with fixture-ok.";
 export const fixtureAnswer = "fixture-ok";
 
@@ -96,23 +103,32 @@ const stream = (answer: string) =>
     .join("");
 
 type Fixture = Parameters<Parameters<typeof withLiveCodexFixture>[0]>[0];
-type ProbeFixture = Pick<Fixture, "start" | "close" | "cwd"> & {
+type ProbeLaunch = Omit<Parameters<Fixture["start"]>[0], "env">;
+
+export type ProbeFixture = Pick<Fixture, "close" | "cwd"> & {
   codex: string;
-  env: NodeJS.ProcessEnv;
+  env: Readonly<NodeJS.ProcessEnv & { CODEX_HOME: string }>;
+  start(options: ProbeLaunch): ReturnType<Fixture["start"]>;
 };
 
 export async function captureSpeedRequest(
   baseline: (typeof speedCases)[number]["baseline"],
   exercise: (fixture: ProbeFixture) => Promise<void>,
   answers: string | readonly string[] = fixtureAnswer,
+  identity: "current" | "stale" = "current",
 ) {
+  await access(codex, constants.X_OK);
   const requests: Record<string, unknown>[] = [];
   await withLiveCodexFixture(async ({ root, cwd, env, start, close }) => {
     const home = join(root, "home", ".codex");
+    const providerId = randomUUID();
     const provider = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
       async fetch(request) {
+        if (request.method === "HEAD" && new URL(request.url).pathname === "/fixture-ready") {
+          return new Response(null, { headers: { "x-fixture-id": providerId } });
+        }
         if (request.method !== "POST" || new URL(request.url).pathname !== "/v1/responses") {
           return new Response("Unexpected loopback request", { status: 404 });
         }
@@ -124,35 +140,30 @@ export async function captureSpeedRequest(
       },
     });
     try {
+      if (!provider.port || provider.url.origin !== `http://127.0.0.1:${provider.port}`) {
+        throw new Error("The Codex test provider must use the fixture loopback address.");
+      }
       const catalogPath = join(home, "model-catalog.json");
       await writeFile(catalogPath, JSON.stringify(catalog));
-      await writeFile(
-        join(home, "config.toml"),
-        [
-          `model = "${fixtureModel}"`,
-          `model_catalog_json = ${JSON.stringify(catalogPath)}`,
-          'model_provider = "fixture"',
-          `service_tier = "${baseline}"`,
-          'web_search = "disabled"',
-          "[model_providers.fixture]",
-          'name = "Loopback fixture"',
-          `base_url = "${provider.url}v1"`,
-          'wire_api = "responses"',
-          "requires_openai_auth = false",
-          "supports_websockets = false",
-          "request_max_retries = 0",
-          "stream_max_retries = 0",
-          "[features]",
-          "plugins = false",
-          "fast_mode = true",
-          "ultrafast_mode = true",
-        ].join("\n"),
+      await writeFile(join(home, "config.toml"), loopbackConfig(home, baseline, provider.port));
+      // Bind every child to this home and provider, including focused runs outside the managed suite.
+      const probeEnv = Object.freeze(
+        loopbackEnvironment(
+          root,
+          baseline,
+          provider.port,
+          env.PATH,
+          identity === "stale" ? "stale" : providerId,
+        ),
       );
       await exercise({
         codex,
         cwd,
-        env: { ...env, CODEX_HOME: home, NO_PROXY: "127.0.0.1" },
-        start,
+        env: probeEnv,
+        start: (options) => {
+          requireLoopbackConfig(cwd, probeEnv);
+          return start({ ...options, env: probeEnv });
+        },
         close,
       });
     } finally {
@@ -162,12 +173,11 @@ export async function captureSpeedRequest(
   return requests;
 }
 
-export async function runSdkProbe({ codex, cwd, env, start }: ProbeFixture, selection?: string) {
+export async function runSdkProbe({ codex, cwd, start }: ProbeFixture, selection?: string) {
   const driver = join(REPO_ROOT, "test/codex-benchmark/fixtures/sdk-speed-probe.ts");
   const result = await start({
     executable: "node",
     args: [driver, codex, cwd, fixturePrompt, ...(selection === undefined ? [] : [selection])],
-    env,
     timeoutMs: 8_000,
   }).completion;
   if (!result.ok) {

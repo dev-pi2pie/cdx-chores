@@ -19,11 +19,10 @@ import {
 import { selectFontFaceForCheck, type FontCheckFaceSelectionReason } from "../../fonts/matching";
 import type { FontCoverageInconclusiveReason, FontCoverageProviderResult } from "../../fonts/types";
 import { getCliColors } from "../colors";
-import { styleCliDiagnosticLabel } from "../diagnostic-color";
 import { CliError } from "../errors";
 import { resolveFromCwd } from "../path-utils";
 import type { CliRuntime } from "../types";
-import { fontDiscoveryInfo, printFontDebugAttempts } from "./font-common";
+import { fontDiscoveryInfo, printDiscoveryWarnings, printFontDebugAttempts } from "./font-common";
 import { printLine } from "./shared";
 
 type FontCheckRequirement = "nerd";
@@ -192,15 +191,6 @@ function checkedFaceName(face: FontFace | undefined): string | null {
   return face?.fullName ?? null;
 }
 
-function printDiscoveryWarnings(runtime: CliRuntime, warnings: string[]): void {
-  for (const warning of warnings) {
-    printLine(
-      runtime.stderr,
-      `${styleCliDiagnosticLabel(runtime, runtime.stderr, "warning", "Warning:")} ${warning}`,
-    );
-  }
-}
-
 function printFontCheckTextOutput(runtime: CliRuntime, output: FontCheckOutput): void {
   const pc = getCliColors(runtime, runtime.stdout);
   printLine(runtime.stdout, pc.bold(pc.cyan("cdx-chores font check")));
@@ -338,7 +328,7 @@ export async function actionFontCheck(
     if (options.debug) {
       printFontDebugAttempts(runtime, discovery);
     }
-    printDiscoveryWarnings(runtime, discovery.warnings);
+    await printDiscoveryWarnings(runtime, discovery.warnings);
   }
 
   return {

@@ -1,7 +1,7 @@
 ---
 title: "Markdown PDF Codex Profile Helper"
 created-date: 2026-06-16
-modified-date: 2026-11-23
+modified-date: 2026-12-14
 status: completed
 agent: codex
 ---
@@ -31,9 +31,11 @@ Common options:
 - `--codex-report-output <path>`: explicit diagnostic report JSON path.
 - `--overwrite`: allow selected output artifacts to be replaced.
 - `--codex-timeout <duration>`: command-local deadline for each Codex profile request attempt.
-- `--codex-model <model>`: override the inherited Codex model.
-- `--codex-provider <provider-id>`: override the inherited Codex provider.
-- `--codex-reasoning-effort <effort>`: requested effort; defaults to `low`.
+- `--codex-model <model>` selects the model for this invocation.
+- `--codex-provider <provider-id>` selects the provider for this invocation.
+- `--codex-reasoning-effort <effort>` selects the requested effort.
+
+Explicit flags override `[cli]` settings. With neither a flag nor a file preference, model and provider inherit from Codex and reasoning effort defaults to `low`.
 
 Execution options affect helper requests and are not saved in the PDF profile. They do not force the signal ladder to call Codex. See [Codex Execution Configuration](codex-execution-configuration.md) for the shared validation and failure contract. The render command's `--profile` continues to select a PDF profile file; it is unrelated to Codex configuration.
 
@@ -145,6 +147,8 @@ cdx-chores md pdf-profile codex ./report.md \
 ```
 
 Dry-run still validates the recommendation path. It does not write the profile or diagnostic report.
+
+On an eligible stderr TTY, a Codex request still active at 250 ms shows a Braille wait before the request outcome. A fast request can show only the outcome. A deterministic decision that skips Codex opens no wait. Redirected stderr keeps the plain request stage line.
 
 When `--output` is omitted, the helper generates a profile path with a stable profile UID. With an input file, the generated profile is written next to the input. Without an input file, it is written in the current working directory.
 

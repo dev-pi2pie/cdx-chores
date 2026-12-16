@@ -44,7 +44,7 @@ export function startShutdownLiveCheck(
 
 export async function readSpawnedLeader(home: string) {
   const receipt = await readFile(join(home, "app-server-spawn"), "utf8");
-  if (receipt === "not-started\n") return undefined;
+  if (receipt === "not-started\n" || receipt === "not-attempted\n") return undefined;
   const pid = Number(receipt);
   if (!/^[1-9]\d*\n$/.test(receipt) || !Number.isSafeInteger(pid) || pid <= 1) {
     throw new Error("Incomplete fixture app-server spawn receipt.");

@@ -1,6 +1,6 @@
 import type { CodexExecutionOptions } from "../../../../utils/codex-execution";
 import type { DuckDBConnection } from "@duckdb/node-api";
-import { select } from "@inquirer/prompts";
+import { select } from "../../../prompts/inquirer";
 
 import { printLine } from "../../../actions/shared";
 import {

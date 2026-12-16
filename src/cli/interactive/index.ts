@@ -1,5 +1,7 @@
 import { actionDoctor } from "../actions";
+import { showDoctorConfiguration } from "../actions/doctor-config";
 import { resolvePathPromptRuntimeConfig } from "../prompts/path-config";
+import { withPromptPresentation } from "../prompts/inquirer";
 import type { CliRuntime } from "../types";
 import { handleDataInteractiveAction } from "./data";
 import { selectInteractiveDoctorOutput } from "./doctor";
@@ -21,6 +23,15 @@ export async function runInteractiveMode(
   impls: RunInteractiveModeImpls = {},
   sessionOptions: InteractiveSessionOptions = {},
 ): Promise<void> {
+  await runtime.preparePalette?.(runtime.stdout, runtime.stderr);
+  return withPromptPresentation(runtime, () => runSession(runtime, impls, sessionOptions));
+}
+
+async function runSession(
+  runtime: CliRuntime,
+  impls: RunInteractiveModeImpls,
+  sessionOptions: InteractiveSessionOptions,
+): Promise<void> {
   const session = createInteractiveSession(sessionOptions);
   const pathPromptContext: InteractivePathPromptContext = {
     runtimeConfig: resolvePathPromptRuntimeConfig(),
@@ -28,6 +39,7 @@ export async function runInteractiveMode(
     stdin: runtime.stdin,
     stdout: runtime.stdout,
     colorEnabled: runtime.colorEnabled,
+    palette: runtime.palette,
   };
   const selectInteractiveActionImpl = impls.selectInteractiveActionImpl ?? selectInteractiveAction;
   const selectInteractiveDoctorOutputImpl =
@@ -38,6 +50,7 @@ export async function runInteractiveMode(
     const action = await selectInteractiveActionImpl({
       stdin: runtime.stdin,
       stdout: runtime.stdout,
+      presentation: runtime,
       initialGroup,
     });
     initialGroup = undefined;
@@ -51,7 +64,12 @@ export async function runInteractiveMode(
       const output = await selectInteractiveDoctorOutputImpl({
         input: runtime.stdin,
         output: runtime.stdout,
+        presentation: runtime,
       });
+      if (output === "configuration") {
+        showDoctorConfiguration(runtime);
+        return;
+      }
       await actionDoctorImpl(runtime, {
         details: output === "details",
         json: output === "json",
