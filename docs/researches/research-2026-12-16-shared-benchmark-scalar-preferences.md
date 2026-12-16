@@ -1,7 +1,8 @@
 ---
 title: "Shared CLI settings for Codex benchmarks"
 created-date: 2026-12-16
-status: draft
+modified-date: 2026-12-16
+status: in-progress
 agent: codex
 ---
 
@@ -96,7 +97,24 @@ runs = 3
 | Session retention | `delete` | `keep` | `delete` |
 | Measured runs per pair | — | — | 3 |
 
-**This example would permanently delete all eight new benchmark sessions**, including two warm-ups and six measured trials. To keep them without changing helper settings, add `session-retention = "keep"` under `[codex-bench]`.
+**This example selects permanent deletion for all eight scheduled trials**, including two warm-ups and six measured trials. All eight sessions are deleted only if each trial creates a fresh thread, the benchmark receives a matching `turn/completed` event for each thread and turn, and every deletion succeeds. To keep benchmark sessions without changing helper settings, add `session-retention = "keep"` under `[codex-bench]`.[^retention]
+
+### Which commands are affected by errors
+
+Add the diagnostic scope `shared` for invalid `codex-provider`, `codex-reasoning-effort` or `session-retention` values in `[cli]`. These errors affect benchmarks as well as helpers. Unrelated commands can still run. The same keys in `[interactive]` or `[codex-bench]` affect only that command.[^validation]
+
+| Invalid setting or file | Issue scope | Commands blocked |
+| --- | --- | --- |
+| Unreadable file or invalid file syntax | `file` | All commands that load the file |
+| Invalid display setting or unknown key in `[cli]` | `global` | All commands that load the file |
+| `[cli]` provider, reasoning effort or retention | `shared` | Supported direct helpers, Interactive and Codex Bench |
+| `[cli]` model, speed or timeout | `helper` | Supported direct helpers and Interactive |
+| `[interactive]` setting | `command` | Interactive only |
+| `[codex-bench]` setting | `command` | Codex Bench only |
+
+Validate every loaded file, even if a flag or another file overrides the value. Doctor still inspects blocked configurations and reports each error once at its source. It marks sections with their own errors `invalid` and other affected sections `blocked`. Keep valid display settings available unless a `file` or `global` error prevents it.
+
+For example, if `[cli]` sets invalid retention and `[codex-bench]` sets `keep`, Doctor would report one `shared` issue in `[cli]`. Both Interactive and the benchmark would be `blocked`. The benchmark override cannot repair the file.
 
 ## Implementation Direction
 
@@ -115,37 +133,49 @@ When you load the example as a Preset, Doctor reports `source: "explicit"` for b
 
 Use `inherited` only when Codex supplies the value. Standalone `doctor config` shows file settings and defaults. Benchmark flags apply at run time.
 
-### Which commands are affected by errors
-
-Validate every loaded file, even if a flag or another file overrides it. Report each error once at its source. Doctor and command startup follow the same rules.[^validation]
-
-| Invalid setting | Direct helpers | Interactive | Codex Bench |
-| --- | --- | --- | --- |
-| `[cli]` provider, reasoning effort or retention | Blocked | Blocked | Blocked |
-| `[cli]` model, speed or timeout | Blocked | Blocked | Unaffected |
-| `[interactive]` setting | Unaffected | Blocked | Unaffected |
-| `[codex-bench]` setting | Unaffected | Unaffected | Blocked |
-
-Doctor marks sections with errors `invalid` and other sections that depend on them `blocked`. Unrelated commands keep valid display settings. File-wide and global errors still affect all commands.
-
 ## Compatibility and migration
 
 Test this change in `0.2.3-canary.7` before releasing `0.2.3`. Settings that earlier canary users intended only for helpers could send benchmark prompts to a different provider, change timings or permanently delete new sessions.
 
 Run `doctor config` before benchmarking. Override shared settings in the highest-priority file or use flags such as `--session-retention keep`. To let Codex choose the provider or effort, omit that key from `[cli]` and `[codex-bench]` in every loaded file.
 
+Consumers of `doctor config --json` should accept `shared` in `configuration.issues[].scope`. The three shared `[cli]` keys previously reported `helper` for invalid values. The existing discovery fields `state: "shared"` and `sharedWith` still describe selections that refer to the same file.
+
 When this ships, add the matrix and example beside the CLI guide’s supported settings table. Append a canary migration note and update the README, execution guide and benchmark guide. Cover shared defaults in the stable release notes.[^guide][^comparison]
+
+### Keep helper settings and let Codex choose benchmark defaults
+
+To keep existing User and Project files unchanged, save the comparison in a separate `benchmark.toml`. This Preset keeps the same two cases and run count as the [same-file example](#same-file-example). It omits provider and reasoning effort so Codex can choose both.
+
+```toml
+[codex-bench]
+case = ["gpt-6-luna=fast", "gpt-6.2-sol=ultrafast"]
+runs = 3
+session-retention = "keep"
+```
+
+Inspect the Preset first. Use the same selectors when running the benchmark.
+
+```sh
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores codex-bench --no-auto-config --config benchmark.toml
+```
+
+`--config` alone still loads automatic preferences. Adding `--no-auto-config` skips **all** User and Project settings for that invocation, including display preferences. Codex's own configuration still applies.[^isolation]
 
 ## Verification Scenarios
 
 - Recheck the three original examples in Doctor text and JSON. Verify visible sections, status, workload and sources. An explicit `keep` must show its file source even though it matches the default.
 - Let the named file, Project and User each supply one shared setting. Check that `--no-auto-config` isolates the named file, `--no-config` skips all files and scalar flags win on either side of `--config`.
+- Compare the benchmark-only Preset with and without automatic files that set provider and effort in `[cli]`. Only the isolated run should leave both to Codex. Both runs should keep the same comparison, run count and explicit `keep` policy.
 - In simulated benchmarks, verify that warm-ups and measured trials use the Preset’s `[cli]` provider and `archive` policy in combined and isolated modes. Check the requested effort too. Test deletion only with synthetic sessions.[^tests]
-- Verify that an invalid shared value blocks benchmarks even with a valid override. A helper-only error must still allow benchmarks to run with valid shared settings.
+- With shared `delete` selected, verify eight deletions for eight confirmed synthetic sessions when cleanup succeeds. Verify that unconfirmed completion skips deletion and a rejected deletion reports failure.[^retention]
+- For each shared key, check that an invalid `[cli]` value produces one `shared` issue in Doctor text and JSON and blocks benchmark startup even with a valid override. Repeat in each command section and expect `command` scope. A `helper` error must still allow benchmarks to run with valid shared settings.
 - Set a helper model and speed. Test benchmark cases, model-only lists and speed-only lists. Check pair order, counts, conflicts and which values Codex supplies. Confirm that helpers and Interactive ignore benchmark overrides.
 
 ## Related Plans
 
+- [Shared CLI settings for Codex benchmarks](../plans/plan-2026-12-16-shared-benchmark-scalar-preferences.md) covers implementation and verification for this change.
 - [Unified CLI configuration](../plans/plan-2026-12-13-unified-cli-configuration.md) established the original separation of helper and benchmark settings.
 - [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) established the current file selection and Preset rules.
 
@@ -159,3 +189,5 @@ When this ships, add the matrix and example beside the CLI guide’s supported s
 [^comparison]: [Benchmark comparison rules](../guides/codex-benchmark.md#configure-a-comparison) and [comparison resolver](../../src/cli/configuration/comparison.ts).
 [^priority]: [Sources and priority](research-2026-12-14-cli-configuration-behavior-refinement.md#sources-and-priority).
 [^validation]: [File validation](../../src/cli/configuration/validation.ts) and [configuration troubleshooting](../guides/cli-configuration.md#troubleshooting).
+[^retention]: [Benchmark session retention](../guides/codex-benchmark.md#manage-benchmark-sessions) and [cleanup outcomes](../../src/adapters/codex/session-retention.ts).
+[^isolation]: [Configuration selectors](../guides/cli-configuration.md#inspect-and-override-settings).
