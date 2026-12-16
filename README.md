@@ -51,7 +51,7 @@ In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` o
 
 ## CLI configuration
 
-Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. Before reusing benchmark commands, review the changes to [Preset comparisons](docs/guides/cli-configuration.md#migrating-to-023-canary5) and [shared execution settings](docs/guides/cli-configuration.md#migrating-to-023-canary7).
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. If you used an earlier `0.2.3` canary, check the [migration notes](docs/guides/cli-configuration.md#migration-notes) before reusing benchmark commands.
 
 ## Command Overview
 

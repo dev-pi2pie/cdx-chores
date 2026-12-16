@@ -304,7 +304,7 @@ During execution, suppose the simulated catalog advertises Fast for `model-a` an
 
 ## Compatibility and Migration
 
-The [migration guide](../guides/cli-configuration.md#migrating-to-023-canary5) targets `0.2.3-canary.5`. Adding `--no-auto-config` to `--config FILE` restores file isolation. Isolated files always act as Presets. To keep the entire comparison on the command line, omit `case`, `codex-model` and `codex-speed` from that file.
+The [migration guide](../guides/cli-configuration.md#migration-notes) targets `0.2.3-canary.5`. Adding `--no-auto-config` to `--config FILE` restores file isolation. Isolated files always act as Presets. To keep the entire comparison on the command line, omit `case`, `codex-model` and `codex-speed` from that file.
 
 Compare `doctor config --config FILE` with `doctor config --no-auto-config --config FILE` before running a workflow. Inherited settings can change the provider, workload and retention policy, including permanent deletion of newly created sessions. The [benchmark guide](../guides/codex-benchmark.md#combine-a-preset-with-flags) shows how comparison flags can change the configured workload or cause a conflict.
 

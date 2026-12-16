@@ -26,20 +26,6 @@ Run `cdx-chores doctor config` to check the result. A direct helper with timeout
 
 **Inspect unfamiliar projects before running a helper or benchmark.** A project file can select a provider, increase the number of requests or permanently delete newly created Codex sessions and their descendants. Settings alone do not activate assistance or grant consent.
 
-## Migrating to 0.2.3-canary.5
-
-Starting with `0.2.3-canary.5`, `--config FILE` supplements automatic User and Project preferences. To load only that file, add `--no-auto-config`. Compare both reports before running a workflow. Inherited settings can change the provider, workload or retention policy, including permanent deletion of new sessions.
-
-An isolated file always acts as a **Preset**. Benchmark comparison flags previously replaced the file comparison. They now combine with Preset entries in argument order. This can add trials or cause a conflict. To choose all pairs on the command line, omit `case`, `codex-model` and `codex-speed` from the Preset. See [benchmark examples](codex-benchmark.md#configure-a-comparison).
-
-## Migrating to 0.2.3-canary.7
-
-**Check `cdx-chores doctor config` before reusing a benchmark command.** A provider, reasoning effort or retention policy you set in `[cli]` for helpers now applies to benchmarks too. This can change who receives the prompt, affect timings or permanently delete new sessions, including warm-ups.
-
-File priority comes first. For example, Project `[cli]` with `session-retention = "delete"` overrides User `[codex-bench]` with `keep`. Set `session-retention = "keep"` in Project `[codex-bench]` to keep benchmark sessions, or run `cdx-chores codex-bench --session-retention keep` for one invocation. To leave provider and effort to Codex, [load a benchmark Preset alone](codex-benchmark.md#isolate-a-benchmark-preset).
-
-If you read Doctor JSON, accept `shared` in `configuration.issues[].scope` for invalid values of these three `[cli]` keys. Earlier versions reported `helper`. The discovery fields `state: "shared"` and `sharedWith` still identify selections of the same file.
-
 ## Inspect and override settings
 
 ```sh
@@ -233,6 +219,19 @@ JSONC permits comments and trailing commas. For a project beside a local package
 ```
 
 For strict JSON, omit comments and trailing commas. For TOML, put `#:schema ./node_modules/cdx-chores/dist/schemas/cdx-chores.schema.json` on the first line. Adjust the path relative to your file. The CLI never opens or downloads schema references. See [editor associations](codex-execution-configuration.md#editor-schema) for version-pinned URLs and validation limits.
+
+## Migration notes
+
+These changes shipped during the `0.2.3` canary releases.
+
+| Since | Change |
+| --- | --- |
+| `canary.5` | `--config FILE` also loads User and Project settings. Add `--no-auto-config` to load only the named file. |
+| `canary.5` | Benchmark comparison flags combine with Preset entries in argument order. |
+| `canary.7` | Benchmarks inherit provider, reasoning effort and session retention from `[cli]`. |
+| `canary.7` | Doctor now reports invalid values for these three `[cli]` settings under the `shared` scope instead of `helper`. |
+
+**Check session retention before benchmarking.** Use `--session-retention keep` to prevent permanent deletion of new benchmark sessions, including warm-ups.
 
 ## Troubleshooting
 

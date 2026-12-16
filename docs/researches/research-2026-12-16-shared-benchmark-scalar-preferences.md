@@ -141,7 +141,7 @@ Run `doctor config` before benchmarking. Override shared settings in the highest
 
 Consumers of `doctor config --json` should accept `shared` in `configuration.issues[].scope`. The three shared `[cli]` keys previously reported `helper` for invalid values. The existing discovery fields `state: "shared"` and `sharedWith` still describe selections that refer to the same file.
 
-See the [field precedence matrix](../guides/cli-configuration.md#field-precedence-matrix), [canary migration note](../guides/cli-configuration.md#migrating-to-023-canary7) and [isolated Preset example](../guides/codex-benchmark.md#isolate-a-benchmark-preset). Stable release notes and publishing are separate work.[^guide][^comparison]
+See the [field precedence matrix](../guides/cli-configuration.md#field-precedence-matrix), [canary migration note](../guides/cli-configuration.md#migration-notes) and [isolated Preset example](../guides/codex-benchmark.md#isolate-a-benchmark-preset). Stable release notes and publishing are separate work.[^guide][^comparison]
 
 ### Keep helper settings and let Codex choose benchmark defaults
 

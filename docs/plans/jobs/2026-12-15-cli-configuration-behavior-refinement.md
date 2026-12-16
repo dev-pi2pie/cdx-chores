@@ -254,7 +254,7 @@ Implementation, independent, coverage, maintainability and security reviews foun
 
 ## Phase 6. Documentation, migration and final verification
 
-The [migration guide](../../guides/cli-configuration.md#migrating-to-023-canary5) identifies `0.2.3-canary.5` as the first target for the revised behavior. Help, the README and the guides explain when automatic preferences survive, how to isolate a file, and how to control benchmark pairs and session retention. The [configuration](../../references/test-suite-case-matrices.md#cli-configuration) and [benchmark](../../references/test-suite-case-matrices.md#codex-benchmark) catalog entries cover the revised behavior.
+The [migration guide](../../guides/cli-configuration.md#migration-notes) identifies `0.2.3-canary.5` as the first target for the revised behavior. Help, the README and the guides explain when automatic preferences survive, how to isolate a file, and how to control benchmark pairs and session retention. The [configuration](../../references/test-suite-case-matrices.md#cli-configuration) and [benchmark](../../references/test-suite-case-matrices.md#codex-benchmark) catalog entries cover the revised behavior.
 
 ### Source and managed suites
 
