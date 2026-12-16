@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { loadConfiguration } from "../../src/cli/configuration/loader";
 import { resolveConfiguration } from "../../src/cli/configuration/resolution";
 import { withTempFixtureDir } from "../helpers/cli-test-utils";
-import { startFixtureCli, traceMethod, withRunnerFixture } from "./fixtures/runner";
+import {
+  benchmarkSpawnGuard as guard,
+  startFixtureCli,
+  traceMethod,
+  withRunnerFixture,
+} from "./fixtures/runner";
 
 test("all five file roles accept the same six scalars and three comparison keys", () =>
   withTempFixtureDir("benchmark-roles", async (cwd) => {
@@ -68,7 +73,6 @@ const first = ["--case", "C=fast", "--runs", "1"];
 const last = "--case=D=standard";
 const selector = ["--config", "benchmark.toml"];
 const reserved = "--config=cdx-chores.toml";
-const guard = join(import.meta.dir, "fixtures/benchmark-spawn-guard.mjs");
 
 test("a dropped benchmark override is rejected before starting a different executable", async () => {
   await withRunnerFixture({}, async ({ options, start, trace }) => {
@@ -192,8 +196,11 @@ test("a speed-only Preset drops both Project axes but keeps the run count", asyn
       '[codex-bench]\ncodex-model=["model-b"]\ncodex-speed=["standard"]\nruns=5',
     );
     await writeFile(join(options.cwd, "speeds.json"), '{"codex-bench":{"codex-speed":["fast"]}}');
-    const run = await startFixtureCli(options, ["codex-bench", "--config=speeds.json", "--json"])
-      .completion;
+    const run = await startFixtureCli(
+      options,
+      ["codex-bench", "--config=speeds.json", "--json"],
+      guard,
+    ).completion;
     expect(run.ok, run.stderr).toBe(true);
     expect(JSON.parse(run.stdout).run).toMatchObject({
       requested: { models: [null], speeds: ["fast"] },
@@ -223,18 +230,22 @@ test("split matrix axes preserve duplicates and form the full product", async ()
         },
       }),
     );
-    const run = await startFixtureCli(options, [
-      "codex-bench",
-      "--codex-speed=standard",
-      "--codex-model",
-      "model-a",
-      "--config",
-      "matrix.jsonc",
-      "--codex-model=model-a",
-      "--codex-speed",
-      "standard",
-      "--json",
-    ]).completion;
+    const run = await startFixtureCli(
+      options,
+      [
+        "codex-bench",
+        "--codex-speed=standard",
+        "--codex-model",
+        "model-a",
+        "--config",
+        "matrix.jsonc",
+        "--codex-model=model-a",
+        "--codex-speed",
+        "standard",
+        "--json",
+      ],
+      guard,
+    ).completion;
     expect(run.ok, run.stderr).toBe(true);
     const report = JSON.parse(run.stdout);
     const models = ["model-a", "model-b", "model-a"];
@@ -274,7 +285,7 @@ test.each(["before", "after"])(
       ];
       const named = "--config=prefs.toml";
       const args = position === "before" ? [...flags, named] : [named, ...flags];
-      const run = await startFixtureCli(options, ["codex-bench", ...args]).completion;
+      const run = await startFixtureCli(options, ["codex-bench", ...args], guard).completion;
       expect(run.ok, run.stderr).toBe(true);
       expect(run.stdout).toContain("Codex benchmark completed 1/1");
       expect(run.stdout).toContain("Reported token usage");
@@ -295,7 +306,8 @@ test.each(["before", "after"])(
       );
       const reverse = ["--compact", "--no-show-token-usage"];
       const inverted = position === "before" ? [...reverse, named] : [named, ...reverse];
-      const compact = await startFixtureCli(options, ["codex-bench", ...inverted]).completion;
+      const compact = await startFixtureCli(options, ["codex-bench", ...inverted], guard)
+        .completion;
       expect(compact.ok, compact.stderr).toBe(true);
       expect(compact.stdout).not.toContain("Codex benchmark completed");
       expect(compact.stdout).not.toContain("Tokens ·");
@@ -310,12 +322,11 @@ test("an unavailable Preset tier stays in the comparison without a fallback turn
       join(options.cwd, "tier.toml"),
       '[codex-bench]\ncase=["model-b=ultrafast"]\nruns=1',
     );
-    const run = await startFixtureCli(options, [
-      "codex-bench",
-      "--case=model-a=fast",
-      "--config=tier.toml",
-      "--json",
-    ]).completion;
+    const run = await startFixtureCli(
+      options,
+      ["codex-bench", "--case=model-a=fast", "--config=tier.toml", "--json"],
+      guard,
+    ).completion;
     expect(run.ok, run.stderr).toBe(true);
     const unavailable = {
       model: "model-b",

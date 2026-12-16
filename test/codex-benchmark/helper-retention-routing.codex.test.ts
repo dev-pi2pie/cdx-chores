@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -10,9 +11,13 @@ import type {
 import { lifecycleDiagnostic } from "../codex-info/live-fixture";
 import { REPO_ROOT } from "../helpers/cli-test-utils";
 import { responseFromDecision } from "../markdown-pdf/adapters/template-codex-fixtures";
+import { requireReadyProvider } from "./fixtures/loopback";
 import { type ProbeFixture, captureSpeedRequest } from "./fixtures/speed-provider";
 
-async function runHelper({ start }: ProbeFixture, args: string[]) {
+async function runHelper({ cwd, env, start }: ProbeFixture, args: string[]) {
+  await requireReadyProvider(cwd, env);
+  // Keep the SDK's repository check independent of the enclosing checkout.
+  execFileSync("git", ["init", "--quiet"], { cwd, env });
   const child = start({
     executable: process.execPath,
     args,

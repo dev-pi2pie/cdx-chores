@@ -1,5 +1,10 @@
 import type { BenchmarkCase } from "../../adapters/codex/benchmark/types";
-import { CLI_PATH_STYLES, type comparisonKeys, sections } from "../../configuration-schema.mjs";
+import {
+  CLI_PATH_STYLES,
+  type comparisonKeys,
+  sections,
+  sharedExecution,
+} from "../../configuration-schema.mjs";
 import type { ValueKind } from "../../structured-data";
 import type { CodexExecutionOptions } from "../../utils/codex-execution";
 import { parseTimeoutMilliseconds } from "../../utils/codex-timeout";
@@ -44,6 +49,10 @@ export function isSection(name: string): name is Section {
 
 export function supports(section: Section, key: string): key is Preference {
   return Object.hasOwn(sections[section], key);
+}
+
+export function isSharedExecutionKey(key: string): key is keyof typeof sharedExecution {
+  return Object.hasOwn(sharedExecution, key);
 }
 
 type Scalar = string | number | boolean;

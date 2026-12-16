@@ -126,7 +126,8 @@ test("configuration wraps escaped paths, wide values and sources without droppin
     cwd: "/work",
     env: {},
   });
-  const text = '[interactive]\ncodex-model="模型模型-1234567890"';
+  const text =
+    '[cli]\nsession-retention="delete"\n[interactive]\ncodex-model="模型模型-1234567890"';
   const snapshot = resolveConfiguration({
     discovery: evidence,
     files: [
@@ -149,6 +150,7 @@ test("configuration wraps escaped paths, wide values and sources without droppin
   const wide = render();
   expect(wide).toContain("./sub/測試-\\u001bname.toml");
   expect(wide).toContain("模型模型-1234567890 (preset [interactive])");
+  expect(wide.split("[codex-bench]")[1]).toContain("delete (preset [cli])");
   const keyLine = wide.split("\n").find((line) => line.includes("模型模型"))!;
   const fit = getDisplayWidth(keyLine);
   expect(render(fit)).toContain(keyLine);

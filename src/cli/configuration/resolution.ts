@@ -4,6 +4,7 @@ import { resolveCodexExecution } from "../../utils/codex-execution";
 import type { ConfigurationLoad } from "./loader";
 import { resolveComparison, type Layer } from "./comparison";
 import {
+  isSharedExecutionKey,
   sections,
   type ComparisonOffsets,
   type Preference,
@@ -16,6 +17,7 @@ import {
   comparisonKeys,
   sectionNames,
   validateFile,
+  type Issue,
   type Source,
 } from "./validation";
 import { countWorkload } from "./workload";
@@ -71,13 +73,15 @@ function fallback(section: Section, key: Preference): PreferenceValue | null {
 }
 
 function resolveSetting(section: Section, key: Preference, layers: Layer[]): Setting {
+  const useCli =
+    section === "interactive" || (section === "codex-bench" && isSharedExecutionKey(key));
   for (const { source, values } of layers) {
     const value = values[section]?.[key];
     if (value !== undefined) {
       return source === "cli" ? { source, value } : { source, value, sourceSection: section };
     }
     // Check both sections of one file before falling through to the next file.
-    if (section === "interactive" && source !== "cli") {
+    if (useCli && source !== "cli") {
       const shared = values.cli?.[key];
       if (shared !== undefined) return { source, value: shared, sourceSection: "cli" };
     }
@@ -168,14 +172,19 @@ export function resolveConfiguration(
     });
   }
 
-  const blocked = issues.some((issue) => issue.scope === "file" || issue.scope === "global");
-  const helperError = issues.some((issue) => issue.scope === "helper");
+  const blocked = issues.some((issue) => blocksSection(issue));
+  // Invalid shared settings have an issue instead of a normalized value.
+  const hasSharedSettings =
+    files.some(({ values }) => Object.keys(values.cli ?? {}).some(isSharedExecutionKey)) ||
+    issues.some((issue) => issue.scope === "shared");
   const results = {} as Record<Section, SectionResult>;
   for (const section of sectionNames) {
     const visible =
-      section !== "codex-bench" || layers.some(({ values }) => values[section] !== undefined);
+      section !== "codex-bench" ||
+      hasSharedSettings ||
+      layers.some(({ values }) => values[section] !== undefined);
     if (issues.some((issue) => issue.section === section)) {
-      // Helper errors leave display preferences available to unrelated commands.
+      // Execution errors leave display preferences available to unrelated commands.
       const effective =
         section === "cli" && !blocked
           ? {
@@ -185,7 +194,7 @@ export function resolveConfiguration(
             }
           : null;
       results[section] = { visible, status: "invalid", effective };
-    } else if (blocked || (helperError && section === "interactive")) {
+    } else if (issues.some((issue) => blocksSection(issue, section))) {
       results[section] = { visible, status: "blocked", effective: null };
     } else {
       const effective = resolveSettings(section, layers, comparison);
@@ -225,13 +234,21 @@ export function resolveConfiguration(
 
 export type ConfigurationSnapshot = ReturnType<typeof resolveConfiguration>;
 
-// Commands without helper or benchmark options still depend on global settings.
+// Commands without an execution section depend only on file and global settings.
+function blocksSection(issue: Issue, section?: Section): boolean {
+  switch (issue.scope) {
+    case "file":
+    case "global":
+      return true;
+    case "shared":
+      return section !== undefined;
+    case "helper":
+      return section === "cli" || section === "interactive";
+    case "command":
+      return section === issue.section;
+  }
+}
+
 export function blockingIssue(snapshot: ConfigurationSnapshot, section?: Section) {
-  return snapshot.issues.find(
-    (issue) =>
-      issue.scope === "file" ||
-      issue.scope === "global" ||
-      (issue.scope === "helper" && (section === "cli" || section === "interactive")) ||
-      (issue.scope === "command" && section === issue.section),
-  );
+  return snapshot.issues.find((issue) => blocksSection(issue, section));
 }

@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-15
+modified-date: 2026-12-16
 status: completed
 agent: codex
 ---
@@ -56,7 +56,7 @@ Additional prerequisites depend on the selected suite:
 | --- | --- |
 | Unit | None |
 | Application | Node.js with `node:sqlite`; bash, git, zip, unzip, jq and shell utilities; DuckDB under Bun and Node.js; the matching existing DuckDB `excel` and `sqlite_scanner` extension cache; PDF.js |
-| Codex | Node.js and the repository-installed Codex CLI at `node_modules/.bin/codex` |
+| Codex | Node.js, the repository-installed Codex CLI at `node_modules/.bin/codex` and Git for temporary SDK test repositories |
 | Pandoc | Pandoc on `PATH` with a readable version from `pandoc --version` |
 
 For PDF rendering, follow `cdx-chores doctor` and use [Pandoc 2.0 or newer](markdown-pdf-usage.md#requirements). The [suite preflight](../../scripts/testing/execution/prerequisite-probe.ts) records the installed version without imposing a separate minimum or maximum. Some reader assertions depend on the installed version because [list parsing differs across releases](markdown-pdf-usage.md#codex-helper-choice).

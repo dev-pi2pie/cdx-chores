@@ -1,14 +1,14 @@
 ---
 title: "Codex Execution Configuration"
 created-date: 2026-09-05
-modified-date: 2026-12-15
+modified-date: 2026-12-16
 status: completed
 agent: codex
 ---
 
 ## Choose Model, Provider, Reasoning, And Speed
 
-Interactive and [supported direct helpers](#command-scope) share `[cli]` defaults. Benchmarks use `[codex-bench]`. Scalar flags take priority. Benchmark model, speed and case flags [combine with Preset entries](codex-benchmark.md#combine-a-preset-with-flags) and replace the inherited comparison.
+Interactive and [supported direct helpers](#command-scope) share `[cli]` defaults. Benchmarks share the provider, reasoning effort and session retention set in `[cli]`. Within each file, `[codex-bench]` can override each of these [shared preferences](cli-configuration.md#field-precedence-matrix). Scalar flags take priority. Benchmark model, speed and case flags [combine with Preset entries](codex-benchmark.md#combine-a-preset-with-flags) and replace the inherited comparison.
 
 | Option                              | Without a flag or file setting                          | When supplied                          |
 | ----------------------------------- | ------------------------------------- | -------------------------------------- |
@@ -43,11 +43,11 @@ codex-timeout = "2m"
 session-retention = "keep"
 ```
 
-Here direct helpers use 60 seconds and archive sessions. Interactive uses two minutes and keeps sessions. Only `[cli]` accepts `color-theme`, `no-color` and `path-style`. Benchmarks take their execution settings from `[codex-bench]` independently.
+Here direct helpers use 60 seconds and archive sessions. Interactive uses two minutes and keeps sessions. Only `[cli]` accepts `color-theme`, `no-color` and `path-style`. Benchmarks also archive sessions here. They ignore helper timeouts.
 
 Former command sections such as `[rename.batch]` are rejected. Move only preferences you want to share into `[cli]`. For a choice specific to one command, pass its flag after the command name.
 
-**Inspect unfamiliar projects before sending a request.** Project `[cli]` settings apply to supported direct helpers and Interactive. They can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
+**Inspect unfamiliar projects before sending a request.** Project `[cli]` settings can affect supported direct helpers, Interactive and benchmarks. They can select a different provider or permanently delete newly created sessions and their descendants. Use `cdx-chores --no-config interactive` to bypass files or `cdx-chores interactive --session-retention keep` to override retention alone.
 
 ### Editor schema
 
@@ -229,4 +229,4 @@ JSON uses `schemaVersion: 1` and curated fields for context, configured selectio
 
 ## Related Research
 
-- [File preferences for helpers and benchmarks](../researches/research-2026-12-13-unified-cli-configuration.md#keep-helper-and-benchmark-settings-independent)
+- [Shared CLI settings for Codex benchmarks](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md)

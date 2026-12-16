@@ -27,7 +27,8 @@ function stripAnsi(value: string): string {
 
 describe("doctor evidence report and legacy JSON projection", () => {
   test("general Doctor retains dependency evidence and counts each configuration issue once", async () => {
-    const text = '[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
+    const text =
+      '[cli]\nsession-retention=false\n[codex-bench]\ncase=["A=fast"]\ncodex-model=["B"]';
     const { evidence } = await discover(
       {
         mode: "combined",
@@ -59,11 +60,14 @@ describe("doctor evidence report and legacy JSON projection", () => {
       return stdout.text;
     };
     const { sections, ...health } = JSON.parse(dedicated(true)).configuration;
+    expect(sections.cli.status).toBe("invalid");
+    expect(sections.interactive.status).toBe("blocked");
     expect(sections["codex-bench"]).toEqual({ status: "invalid", effective: null });
     expect(health).toMatchObject({
       status: "invalid",
       mode: "combined",
-      issueCount: 1,
+      issueCount: 2,
+      issues: [{ scope: "shared" }, { scope: "command" }],
       sources: [
         { source: "user", state: "missing" },
         {
@@ -101,6 +105,7 @@ describe("doctor evidence report and legacy JSON projection", () => {
       expectNoStderr();
       expect(fixture.calls.commands.length).toBeGreaterThan(0);
       expect(stdout.text.match(/CONFIG_OPTION_CONFLICT/g)).toHaveLength(1);
+      expect(stdout.text.match(/CONFIG_INVALID/g)).toHaveLength(1);
       if ("json" in view) {
         const payload = JSON.parse(stdout.text);
         expect(payload.configuration).toEqual(health);
@@ -115,7 +120,7 @@ describe("doctor evidence report and legacy JSON projection", () => {
           expect(stdout.text).toContain("invalid · combined (automatic + explicit)");
         } else {
           expect(stdout.text).toContain("Configuration: invalid");
-          expect(stdout.text).toContain("1 issue · 1 action");
+          expect(stdout.text).toContain("2 issues · 2 actions");
           expect(stdout.text).toContain("Preset: ./named.toml · validation errors");
         }
       }

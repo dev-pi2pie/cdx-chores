@@ -50,9 +50,10 @@ const rules = {
 };
 
 const descriptions = {
-  cli: "Global display preferences and defaults for supported Codex helpers.",
+  cli: "Global display and helper defaults. Provider, reasoning effort and session retention also apply to benchmarks.",
   interactive: "Menu overrides for helper settings in this file.",
-  "codex-bench": "Independent benchmark settings. Choose a matrix or explicit cases.",
+  "codex-bench":
+    "Choose a matrix or explicit cases. Override provider, reasoning effort or session retention from [cli] in this file.",
   "color-theme": "Terminal theme. Use auto to detect the background.",
   "no-color": "Disable ANSI colors. False allows normal terminal color detection.",
   "path-style":

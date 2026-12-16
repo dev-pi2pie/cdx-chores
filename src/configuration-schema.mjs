@@ -14,13 +14,13 @@ export const CODEX_REASONING_EFFORTS = /** @type {const} */ ([
   "persistent",
 ]);
 
-const common = /** @type {const} */ ({
+export const sharedExecution = /** @type {const} */ ({
   "codex-provider": "provider",
   "codex-reasoning-effort": "effort",
   "session-retention": "retention",
 });
 const helper = /** @type {const} */ ({
-  ...common,
+  ...sharedExecution,
   "codex-model": "model",
   "codex-speed": "speed",
   "codex-timeout": "timeout",
@@ -30,7 +30,7 @@ export const sections = /** @type {const} */ ({
   cli: { "color-theme": "theme", "no-color": "boolean", "path-style": "pathStyle", ...helper },
   interactive: helper,
   "codex-bench": {
-    ...common,
+    ...sharedExecution,
     "codex-model": "models",
     "codex-speed": "speeds",
     case: "cases",

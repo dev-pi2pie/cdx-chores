@@ -64,6 +64,8 @@ try {
       throw new Error("Unsupported Node runtime.");
   }
   if (suite === "codex") {
+    prerequisite = "Git";
+    versions.git = version(await command("git", ["--version"]));
     prerequisite = "Installed repository Codex CLI";
     versions.codex = version(
       await command(join(process.cwd(), "node_modules/.bin/codex"), ["--version"]),

@@ -250,7 +250,10 @@ test("Interactive Configuration ends the session after reporting the startup sna
     expect(Object.is(spawn, launches)).toBe(true);
     const path = join(cwd, "startup.toml");
     const changed = '[interactive]\ncodex-timeout="1ms"';
-    await writeFile(path, '[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0');
+    await writeFile(
+      path,
+      '[cli]\nsession-retention="delete"\n[interactive]\ncodex-timeout="90s"\n[codex-bench]\nruns=0',
+    );
     const select = spyOn(menu, "selectInteractiveAction")
       .mockResolvedValueOnce("doctor")
       .mockResolvedValue("cancel");
@@ -276,6 +279,7 @@ test("Interactive Configuration ends the session after reporting the startup sna
       expect(result.out).toContain("Loaded files");
       expect(result.out).toContain("validation errors");
       expect(result.out).toContain("90s (preset [interactive])");
+      expect(result.out).toContain("delete (preset [cli])");
       expect(result.out).toContain("MixedCase (CLI flag)");
       expect(result.out).toContain("[codex-bench]  invalid");
       expect(result.out).not.toContain("Cancelled.");
@@ -315,6 +319,90 @@ test("equal normalized speeds still identify the section supplying the menu sett
     }
   }));
 
+test("Doctor shows the benchmark only for a declared section or shared file settings", () =>
+  withTempFixtureDir("doctor-visibility", async (cwd) => {
+    using launches = blockInspectionLaunches();
+    async function inspect(data: string) {
+      await writeFile(join(cwd, "test.toml"), data);
+      const args = ["doctor", "config", "--config=test.toml"];
+      const text = await invoke(cwd, ...args);
+      const json = await invoke(cwd, ...args, "--json");
+      for (const result of [text, json]) expect(result).toMatchObject({ status: 0, err: "" });
+      const bench = JSON.parse(json.out).configuration.sections["codex-bench"];
+      expect(text.out.includes("[codex-bench]")).toBe(!!bench);
+      return bench;
+    }
+    expect(await inspect("")).toBeUndefined();
+    expect(
+      await inspect(
+        '[cli]\nno-color=true\ncodex-model="M"\ncodex-speed="fast"\ncodex-timeout="1s"',
+      ),
+    ).toBeUndefined();
+    const empty = await inspect("[codex-bench]");
+    expect(empty.effective["session-retention"]).toEqual({ value: "keep", source: "default" });
+    const shared = await inspect('[cli]\nsession-retention="keep"');
+    expect(shared.effective["session-retention"]).toEqual({
+      value: "keep",
+      source: "explicit",
+      sourceSection: "cli",
+    });
+    for (const key of ["codex-model", "codex-speed"]) {
+      expect(shared.effective[key]).toEqual({ value: null, source: "inherited" });
+    }
+    expect(shared.workload).toEqual({ pairs: 1, warmups: 1, measured: 3, total: 4 });
+    expect(launches).not.toHaveBeenCalled();
+  }));
+
+test("Doctor identifies shared and overridden preferences in the two-case Preset", () =>
+  withTempFixtureDir("doctor-benchmark", async (cwd) => {
+    using launches = blockInspectionLaunches();
+    const cli = '[cli]\ncodex-model="gpt-6-luna"\ncodex-speed="fast"\nsession-retention="delete"';
+    const cases = '[codex-bench]\ncase=["gpt-6-luna=fast","gpt-6.2-sol=ultrafast"]';
+    const overrides =
+      'codex-provider="openai"\ncodex-reasoning-effort="low"\ncodex-timeout="30s"\n[interactive]\ncodex-reasoning-effort="medium"\nsession-retention="keep"';
+    const preset = (value: string, sourceSection: string) => ({
+      value,
+      source: "explicit",
+      sourceSection,
+    });
+    for (const data of [
+      [cli, cases],
+      [cli, overrides, cases, 'codex-reasoning-effort="high"\nruns=3'],
+    ]) {
+      await writeFile(join(cwd, "test.toml"), data.join("\n"));
+      const args = ["doctor", "config", "--config=test.toml"];
+      const text = await invoke(cwd, ...args);
+      const json = await invoke(cwd, ...args, "--json");
+      for (const result of [text, json]) expect(result).toMatchObject({ status: 0, err: "" });
+      const output = text.out.split("\n[codex-bench]\n")[1]!;
+      expect(output).toMatch(/session-retention\s+delete \(preset \[cli\]\)/);
+      expect(output).toContain("cases · pairs 2 · warm-ups 2 · measured 6 · total 8");
+      const { sections } = JSON.parse(json.out).configuration;
+      const bench = sections["codex-bench"];
+      expect(bench.workload).toEqual({ pairs: 2, warmups: 2, measured: 6, total: 8 });
+      expect(bench.effective["session-retention"]).toEqual(preset("delete", "cli"));
+      if (data.includes(overrides)) {
+        expect(output).toMatch(/codex-reasoning-effort\s+high \(preset \[codex-bench\]\)/);
+        expect(bench.effective["codex-provider"]).toEqual(preset("openai", "cli"));
+        expect(bench.effective["codex-reasoning-effort"]).toEqual(preset("high", "codex-bench"));
+        expect(sections.cli.effective["codex-reasoning-effort"]).toEqual(preset("low", "cli"));
+        expect(sections.interactive.effective["codex-reasoning-effort"]).toEqual(
+          preset("medium", "interactive"),
+        );
+        expect(sections.interactive.effective["session-retention"]).toEqual(
+          preset("keep", "interactive"),
+        );
+      } else {
+        expect(output).toMatch(/codex-reasoning-effort\s+inherited/);
+        expect(bench.effective["codex-reasoning-effort"]).toEqual({
+          value: null,
+          source: "inherited",
+        });
+      }
+    }
+    expect(launches).not.toHaveBeenCalled();
+  }));
+
 test("dedicated views agree on conflicts, definition sites and failures without positions", () =>
   withTempFixtureDir("doctor-issues", async (cwd) => {
     const path = join(cwd, "test.toml");
@@ -336,6 +424,32 @@ test("dedicated views agree on conflicts, definition sites and failures without 
         expect(text.out).toContain(line + ":" + column);
       return { config, issue, output: text.out };
     }
+    using launches = blockInspectionLaunches();
+    for (const key of ["codex-provider", "codex-reasoning-effort", "session-retention"]) {
+      for (const section of ["cli", "interactive", "codex-bench"]) {
+        const { config, issue, output } = await report("[" + section + "]\n" + key + "=false");
+        expect(issue).toMatchObject({
+          source: "explicit",
+          section,
+          keys: [key],
+          lines: [2],
+          scope: section === "cli" ? "shared" : "command",
+        });
+        expect(config.sections[section].status).toBe("invalid");
+        if (section === "cli") {
+          expect(config.sections.interactive.status).toBe("blocked");
+          expect(config.sections["codex-bench"].status).toBe("blocked");
+          expect(output).toContain("[codex-bench]  blocked");
+        } else {
+          expect(config.sections.cli.status).toBe("valid");
+        }
+      }
+    }
+    const overridden = await report(
+      '[cli]\nsession-retention=false\n[codex-bench]\nsession-retention="keep"',
+    );
+    expect(overridden.config.sections["codex-bench"].status).toBe("blocked");
+    expect(launches).not.toHaveBeenCalled();
     const conflict = await report('[codex-bench]\ncodex-speed=["fast"]\ncase=["A=Fast"]');
     expect(conflict.issue).toMatchObject({
       code: "CONFIG_OPTION_CONFLICT",

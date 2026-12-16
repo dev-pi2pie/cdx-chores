@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
+  benchmarkSpawnGuard as guard,
   startCliBenchmark,
   startFixtureCli,
   traceMethod,
@@ -12,7 +14,11 @@ test("a helper error preserves display preferences and independent benchmark exe
   await withRunnerFixture({}, async ({ options, trace }) => {
     const { cwd } = options;
     const preload = join(cwd, "stdout-tty.mjs");
-    await writeFile(preload, 'Object.defineProperty(process.stdout, "isTTY", { value: true });');
+    await writeFile(
+      preload,
+      `import ${JSON.stringify(pathToFileURL(guard).href)};
+Object.defineProperty(process.stdout, "isTTY", { value: true });`,
+    );
     const prompt = join(cwd, "sample.txt");
     await writeFile(prompt, "Fixture prompt");
     const config = join(cwd, "prefs.toml");
@@ -51,7 +57,7 @@ test("the selector can surround benchmark options while --runs stays local", asy
       '[codex-bench]\nruns = 3\nsession-retention = "archive"',
     );
     const invoke = (...args: string[]) => {
-      const fixture = startFixtureCli(options, args);
+      const fixture = startFixtureCli(options, args, guard);
       fixture.child.stdin.end();
       return fixture.completion;
     };
@@ -96,31 +102,195 @@ test.each(["combined", "isolated"])(
         join(options.cwd, "preset.toml"),
         '[cli]\ncodex-provider="helper"\nsession-retention="archive"\n[codex-bench]\nruns=1',
       );
-      const result = await startCliBenchmark({ ...options, runs: undefined }, [
-        ...(isolated ? ["--no-auto-config"] : []),
-        "--config=preset.toml",
-        "--json",
-      ]).completion;
+      const result = await startCliBenchmark(
+        { ...options, runs: undefined },
+        [...(isolated ? ["--no-auto-config"] : []), "--config=preset.toml", "--json"],
+        guard,
+      ).completion;
       expect(result.ok, result.stderr).toBe(true);
       expect(JSON.parse(result.stdout).run).toMatchObject({
-        requested: { provider: isolated ? null : "personal" },
-        sessionRetention: isolated ? "keep" : "delete",
+        requested: { provider: "helper" },
+        sessionRetention: "archive",
         warmupTrials: 1,
         completedMeasuredTrials: 1,
       });
       const events = await trace();
       expect(
         traceMethod(events, "thread/start").map((event) => event.params?.modelProvider),
-      ).toEqual(isolated ? [undefined, undefined] : ["personal", "personal"]);
-      expect(traceMethod(events, "thread/delete")).toHaveLength(isolated ? 0 : 2);
-      expect(traceMethod(events, "thread/archive")).toHaveLength(0);
+      ).toEqual(["helper", "helper"]);
+      expect(traceMethod(events, "thread/delete")).toHaveLength(0);
+      expect(traceMethod(events, "thread/archive").map(({ params }) => params?.threadId)).toEqual([
+        "thread-1",
+        "thread-2",
+      ]);
     });
   },
   15_000,
 );
 
+test.each(["shared delete", "override keep", "isolated keep"])(
+  "Doctor and all eight synthetic trials agree on %s",
+  async (mode) => {
+    await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+      const isolated = mode === "isolated keep";
+      const remove = mode === "shared delete";
+      const shared =
+        '[cli]\ncodex-provider="company"\ncodex-reasoning-effort="low"\nsession-retention="delete"';
+      const cases = '[codex-bench]\ncase=["model-b=fast","model-a=ultrafast"]\nruns=3';
+      await writeFile(join(options.cwd, "cdx-chores.toml"), shared);
+      await writeFile(
+        join(options.cwd, "benchmark.toml"),
+        remove
+          ? shared + "\n" + cases + '\ncodex-reasoning-effort="high"'
+          : cases + '\nsession-retention="keep"',
+      );
+      const args = [...(isolated ? ["--no-auto-config"] : []), "--config=benchmark.toml", "--json"];
+      const inspect = startFixtureCli(options, ["doctor", "config", ...args], guard);
+      inspect.child.stdin.end();
+      const result = await inspect.completion;
+      expect(result.ok, result.stderr).toBe(true);
+      expect(await trace()).toEqual([]);
+      const bench = JSON.parse(result.stdout).configuration.sections["codex-bench"];
+      expect(bench.workload).toEqual({ pairs: 2, warmups: 2, measured: 6, total: 8 });
+      const provider = isolated ? null : "company";
+      const reasoningEffort = isolated ? null : remove ? "high" : "low";
+      const sessionRetention = remove ? "delete" : "keep";
+      expect(bench.effective["codex-provider"].value).toBe(provider);
+      expect(bench.effective["codex-reasoning-effort"].value).toBe(reasoningEffort);
+      expect(bench.effective["session-retention"]).toEqual({
+        value: sessionRetention,
+        source: "explicit",
+        sourceSection: remove ? "cli" : "codex-bench",
+      });
+      const run = await startCliBenchmark({ ...options, runs: undefined }, args, guard).completion;
+      expect(run.ok, run.stderr).toBe(true);
+      const report = JSON.parse(run.stdout);
+      expect(report.run).toMatchObject({
+        requested: { provider, reasoningEffort },
+        sessionRetention,
+        runsPerCombination: 3,
+        warmupTrials: bench.workload.warmups,
+        completedMeasuredTrials: bench.workload.measured,
+      });
+      const events = await trace();
+      expect(traceMethod(events, "guard/spawn")).toHaveLength(1);
+      const lookups = traceMethod(events, "model/list");
+      const starts = traceMethod(events, "thread/start");
+      expect(lookups.length).toBeGreaterThan(0);
+      expect(starts).toHaveLength(8);
+      for (const event of [...lookups, ...starts]) {
+        expect(event.params?.modelProvider).toBe(provider ?? undefined);
+      }
+      const ids = Array.from({ length: 8 }, (_, i) => "thread-" + (i + 1));
+      expect(traceMethod(events, "turn/start").map((e) => e.params?.effort)).toEqual(
+        Array(8).fill(reasoningEffort ?? undefined),
+      );
+      expect(traceMethod(events, "turn/completed").map((e) => e.params)).toMatchObject(
+        ids.map((threadId) => ({ threadId, turnId: "turn-" + threadId })),
+      );
+      expect(traceMethod(events, "thread/archive")).toHaveLength(0);
+      expect(traceMethod(events, "thread/delete").map((e) => e.params?.threadId)).toEqual(
+        remove ? ids : [],
+      );
+      expect(report.trials).toMatchObject(
+        ids.map((threadId, index) => ({
+          threadId,
+          turnId: "turn-" + threadId,
+          status: "completed",
+          warmup: index < 2,
+          sessionRetention: { status: remove ? "deleted" : "kept", threadId },
+        })),
+      );
+      for (let i = 0; i < 8; i += 2) {
+        expect(report.trials.slice(i, i + 2)).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ model: "model-b", requestedSpeed: "fast" }),
+            expect.objectContaining({ model: "model-a", requestedSpeed: "ultrafast" }),
+          ]),
+        );
+      }
+    });
+  },
+  30_000,
+);
+
+test.each(["skipped", "failed"])(
+  "shared deletion reports %s without losing trial evidence",
+  async (status) => {
+    const scenario =
+      status === "skipped" ? { mismatchedCompletion: "thread" as const } : { retentionError: true };
+    await withRunnerFixture(scenario, async ({ options, trace }) => {
+      await writeFile(join(options.cwd, "cdx-chores.toml"), '[cli]\nsession-retention="delete"');
+      const result = await startCliBenchmark(options, ["--json"], guard).completion;
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.stdout);
+      expect(report.run.sessionRetention).toBe("delete");
+      const deletes = traceMethod(await trace(), "thread/delete");
+      if (status === "skipped") {
+        expect(deletes).toHaveLength(0);
+        expect(report.trials).toMatchObject([{ status: "failed", sessionRetention: { status } }]);
+      } else {
+        expect(deletes).toHaveLength(2);
+        expect(report.run.completedMeasuredTrials).toBe(1);
+        expect(report.trials[1]).toMatchObject({
+          status: "completed",
+          eligible: true,
+          sessionRetention: { status, threadId: "thread-2" },
+        });
+      }
+    });
+  },
+  15_000,
+);
+
+test.each(["codex-provider", "codex-reasoning-effort", "session-retention"])(
+  "invalid shared %s blocks startup despite valid file and flag overrides",
+  async (key) => {
+    await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+      await writeFile(
+        join(options.cwd, "cdx-chores.toml"),
+        "[cli]\n" +
+          key +
+          '=false\n[codex-bench]\ncodex-provider="fixture"\ncodex-reasoning-effort="high"\nsession-retention="archive"',
+      );
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"], guard);
+      inspect.child.stdin.end();
+      const result = await inspect.completion;
+      expect(result.exitCode).toBe(2);
+      expect(JSON.parse(result.stdout).configuration).toMatchObject({
+        issueCount: 1,
+        issues: [{ scope: "shared", source: "project", keys: [key] }],
+        sections: { "codex-bench": { status: "blocked" } },
+      });
+      const rejected = await startCliBenchmark(
+        options,
+        [
+          "--codex-provider",
+          "fixture",
+          "--codex-reasoning-effort",
+          "low",
+          "--session-retention",
+          "keep",
+        ],
+        guard,
+      ).completion;
+      expect(rejected.exitCode).toBe(2);
+      expect(rejected.stderr).toContain(key);
+      expect(await trace()).toEqual([]);
+      const bypass = await startCliBenchmark(options, ["--no-config", "--json"], guard).completion;
+      expect(bypass.ok, bypass.stderr).toBe(true);
+      expect(JSON.parse(bypass.stdout).run).toMatchObject({
+        requested: { provider: null, reasoningEffort: null },
+        sessionRetention: "keep",
+      });
+    });
+  },
+  45_000,
+);
+
 test.each([
   { name: "inherited axes", settings: {}, pairs: 1, runs: 3 },
+  { name: "model matrix", settings: { "codex-model": ["model-b", "model-a"] }, pairs: 2, runs: 3 },
   {
     name: "speed matrix",
     settings: { "codex-speed": ["standard", "Fast"], runs: 2 },
@@ -149,7 +319,7 @@ test.each([
         join(cwd, "cdx-chores.json"),
         JSON.stringify({ cli: shared, "codex-bench": settings }),
       );
-      const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"], guard);
       inspect.child.stdin.end();
       const result = await inspect.completion;
       expect(result.ok, result.stderr).toBe(true);
@@ -160,19 +330,22 @@ test.each([
         warmups: pairs,
         total: pairs * (runs + 1),
       });
-      const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"]).completion;
+      expect(await trace()).toEqual([]);
+      const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"], guard)
+        .completion;
       expect(run.ok, run.stderr).toBe(true);
       expect(run.stderr).toBe("");
       const report = JSON.parse(run.stdout);
       expect(report.run).toMatchObject({
         runsPerCombination: runs,
-        requested: { reasoningEffort: null, provider: null },
-        sessionRetention: "keep",
+        requested: { reasoningEffort: "high", provider: "helper-provider" },
+        sessionRetention: "archive",
         warmupTrials: estimates.warmups,
         completedMeasuredTrials: estimates.measured,
       });
       expect(traceMethod(await trace(), "turn/start")).toHaveLength(estimates.total);
-      if (!settings.case) expect(report.run.requested.models).toEqual([null]);
+      if (!settings.case)
+        expect(report.run.requested.models).toEqual(settings["codex-model"] ?? [null]);
       if (!settings.case && !settings["codex-speed"])
         expect(report.run.requested.speeds).toEqual([null]);
       if (settings.case)
@@ -185,7 +358,7 @@ test.each([
           "model-a",
         ]);
       if (runs === 2) {
-        const override = await startCliBenchmark(options, ["--json"]).completion;
+        const override = await startCliBenchmark(options, ["--json"], guard).completion;
         expect(override.ok, override.stderr).toBe(true);
         expect(JSON.parse(override.stdout).run).toMatchObject({
           warmupTrials: 2,
@@ -216,7 +389,7 @@ show-token-usage=true
 runs=1`,
     );
     const run = (...args: string[]) =>
-      startCliBenchmark({ ...options, runs: undefined }, args).completion;
+      startCliBenchmark({ ...options, runs: undefined }, args, guard).completion;
     // The simulated catalog advertises Ultrafast for model-a only.
     const configured = await run();
     expect(configured.ok, configured.stderr).toBe(true);

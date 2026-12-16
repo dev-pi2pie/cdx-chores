@@ -51,7 +51,7 @@ In Interactive mode, choose `doctor`, then select `Summary`, `Details`, `JSON` o
 
 ## CLI configuration
 
-Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. See the [migration note](docs/guides/cli-configuration.md#migrating-to-023-canary5) before reusing benchmark commands.
+Save personal defaults or project overrides in `cdx-chores.toml`, `cdx-chores.jsonc` or `cdx-chores.json`. Use `--config FILE` to add a named file or `--no-auto-config --config FILE` to load it alone. Before reusing benchmark commands, review the changes to [Preset comparisons](docs/guides/cli-configuration.md#migrating-to-023-canary5) and [shared execution settings](docs/guides/cli-configuration.md#migrating-to-023-canary7).
 
 ## Command Overview
 
@@ -89,9 +89,9 @@ Use `cdx-chores doctor` before relying on a command in a script, a CI job, or a 
 | `data extract` reviewed suggestions, `data query codex`                 | Codex-assisted source shaping, semantic header review, and natural-language SQL drafting | Codex support must be configured and an auth/session signal must be available                                                 | Run `cdx-chores doctor`                                                                                            |
 | `md pdf-profile codex`, `md pdf-template codex`, `md pdf-project codex` | Codex-assisted Markdown PDF profile, template, and coordinated project drafting          | Codex support must be configured for Codex-assisted decisions; deterministic fallback paths remain available where documented | Run `cdx-chores doctor`                                                                                            |
 
-The Codex SDK baseline for `v0.2.3-canary.6` is `@openai/codex-sdk` `0.178.0`.
+The Codex SDK baseline for `v0.2.3-canary.7` is `@openai/codex-sdk` `0.178.0`.
 
-Run `cdx-chores doctor config` before using Codex Helpers in an unfamiliar project. A project file can change the provider or permanently delete new sessions after use. Supported direct helpers and Interactive share `[cli]` defaults. Benchmarks read execution preferences from `[codex-bench]`. Within each file `[interactive]` overrides helper defaults for the menu. Scalar flags win. Repeatable benchmark selections combine with Preset entries in argument order. See [Codex execution configuration](docs/guides/codex-execution-configuration.md#helper-file-settings) for examples and safeguards.
+Run `cdx-chores doctor config` before using Codex helpers or benchmarks in an unfamiliar project. A project file can change the provider or permanently delete new sessions. Supported direct helpers, Interactive and benchmarks share provider, reasoning effort and session retention from `[cli]`. Within each file, `[interactive]` and `[codex-bench]` override those settings for their respective commands. See the [field precedence matrix](docs/guides/cli-configuration.md#field-precedence-matrix) and [benchmark comparison rules](docs/guides/codex-benchmark.md#combine-a-preset-with-flags).
 
 Inspect the configuration and reported catalog without drafting a helper result:
 

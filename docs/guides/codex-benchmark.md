@@ -1,7 +1,7 @@
 ---
 title: "Codex Benchmark"
 created-date: 2026-11-18
-modified-date: 2026-12-15
+modified-date: 2026-12-16
 status: completed
 agent: codex
 ---
@@ -42,7 +42,27 @@ To use a matrix, replace `case` with `codex-model = ["model-a", "model-b"]` and 
 
 User and Project comparisons compete as a whole, including explicitly selected reserved files. The highest-priority file containing `case`, `codex-model` or `codex-speed` supplies the comparison. A missing axis inherits from Codex. With the example above, `cdx-chores codex-bench --codex-speed fast` selects Fast with the inherited model and keeps the two measured trials, compact output, token counts and archive policy.
 
-Other preferences resolve independently. Use `--no-compact` or `--no-show-token-usage` to turn off a file setting. Supplying both forms of the same switch is an error. Prompt selection, prompt disclosure and JSON output remain CLI-only.
+For provider, reasoning effort and session retention, a flag wins. Otherwise check the named file, Project and User in order, looking in `[codex-bench]` before `[cli]` in each file. Helper model, speed and timeout settings never apply to benchmarks. See the [field precedence matrix](cli-configuration.md#field-precedence-matrix).
+
+Use `--no-compact` or `--no-show-token-usage` to turn off a file setting. Supplying both forms of the same switch is an error. Prompt selection, prompt disclosure and JSON output remain CLI-only.
+
+#### Isolate a benchmark Preset
+
+To let Codex choose the provider and reasoning effort while keeping your helper preferences, save this as `benchmark.toml`. Replace the example IDs with models that support the selected tiers.
+
+```toml
+[codex-bench]
+case = ["gpt-6-luna=fast", "gpt-6.2-sol=ultrafast"]
+runs = 3
+session-retention = "keep"
+```
+
+```sh
+cdx-chores doctor config --no-auto-config --config benchmark.toml
+cdx-chores codex-bench --no-auto-config --config benchmark.toml
+```
+
+With `--config` alone, automatic files can still supply provider and effort. Adding `--no-auto-config` skips all automatic preferences, including display settings. Codex's own configuration still applies. Both commands use the same two pairs and three measured runs per pair.
 
 #### Combine a Preset with flags
 
@@ -177,7 +197,11 @@ Both report formats preserve a relative prompt path as supplied and abbreviate p
 
 Detailed and compact output show the retention mode and source once on stderr, just below the workload summary and before the first warm-up. For example, `Codex session retention: archive (project)` shortens to `Retention: archive (project)` on narrow terminals. JSON mode omits this notice and records the mode in `run.sessionRetention`.
 
-The benchmark keeps its sessions by default, including warm-ups. Use `--session-retention archive` to move them out of active history while preserving the rollout. `--session-retention delete` permanently removes them. Both options require a nonempty thread ID that is fresh for the invocation and a live `turn/completed` event matching that thread and its known turn. The benchmark applies retention after rollout readback or its deadline and after resolving any pending `turn/start` reply. A matching live terminal event can authorize retention even when the saved `task_complete` needed for timing is missing. A cleanup failure preserves the report and ordinarily returns exit status 1. If Ctrl-C also interrupted the invocation, the CLI reports the cleanup error and exits with status 130. See the [shared retention guidance](codex-execution-configuration.md#retain-codex-sessions) for compatibility.
+With no retention setting, the benchmark keeps all sessions, including warm-ups. An explicit `[cli]` policy applies unless overridden. Use `cdx-chores codex-bench --session-retention keep` to keep sessions for one run.
+
+In JSON, `run.sessionRetention` shows the selected policy. When a trial has a retention result, check `trials[].sessionRetention.status` for the outcome. For example, an unconfirmed completion can leave deletion `skipped`, while a rejected deletion is `failed`.
+
+Use `--session-retention archive` to move them out of active history while preserving the rollout. `--session-retention delete` permanently removes them. Both options require a nonempty thread ID that is fresh for the invocation and a live `turn/completed` event matching that thread and its known turn. The benchmark applies retention after rollout readback or its deadline and after resolving any pending `turn/start` reply. A matching live terminal event can authorize retention even when the saved `task_complete` needed for timing is missing. A cleanup failure preserves the report and ordinarily returns exit status 1. If Ctrl-C also interrupted the invocation, the CLI reports the cleanup error and exits with status 130. See the [shared retention guidance](codex-execution-configuration.md#retain-codex-sessions) for compatibility.
 
 ## Failures and exit codes
 
