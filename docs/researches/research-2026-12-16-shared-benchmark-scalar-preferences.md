@@ -12,7 +12,7 @@ Set the provider, reasoning effort and session retention once in `[cli]`. Intera
 
 ## Current behavior
 
-Before this change, the schema grouped these settings together. Interactive checked `[cli]` for missing values. Benchmarks checked only `[codex-bench]`. [Phase 1](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-1-shared-settings-and-validation) introduced shared lookup and validation.[^schema][^resolution][^tests]
+Before this change, the schema grouped these settings together. Interactive checked `[cli]` for missing values. Benchmarks checked only `[codex-bench]`. [Phase 1](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-1-shared-settings-and-validation) introduced shared lookup and validation. [Phase 2](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-2-benchmark-execution-and-doctor-reporting) made shared settings visible in Doctor and verified them against simulated benchmark requests.[^schema][^resolution][^tests]
 
 At `5a799b5a` (`0.2.3-canary.7` in development), Doctor checked each file separately without starting Codex.[^doctor]
 
@@ -114,7 +114,7 @@ Add the diagnostic scope `shared` for invalid `codex-provider`, `codex-reasoning
 
 Validate every loaded file, even if a flag or another file overrides the value. Doctor still inspects blocked configurations and reports each error once at its source. It marks sections with their own errors `invalid` and other affected sections `blocked`. Keep valid display settings available unless a `file` or `global` error prevents it.
 
-For example, if `[cli]` sets invalid retention and `[codex-bench]` sets `keep`, Doctor would report one `shared` issue in `[cli]`. Both Interactive and the benchmark would be `blocked`. The benchmark override cannot repair the file.
+For example, if `[cli]` sets invalid retention and `[codex-bench]` sets `keep`, Doctor reports one `shared` issue in `[cli]`. Both Interactive and the benchmark are `blocked`. The benchmark override cannot repair the file.
 
 ## Implementation Direction
 
