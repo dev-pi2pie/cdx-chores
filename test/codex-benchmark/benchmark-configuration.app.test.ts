@@ -103,17 +103,20 @@ test.each(["combined", "isolated"])(
       ]).completion;
       expect(result.ok, result.stderr).toBe(true);
       expect(JSON.parse(result.stdout).run).toMatchObject({
-        requested: { provider: isolated ? null : "personal" },
-        sessionRetention: isolated ? "keep" : "delete",
+        requested: { provider: "helper" },
+        sessionRetention: "archive",
         warmupTrials: 1,
         completedMeasuredTrials: 1,
       });
       const events = await trace();
       expect(
         traceMethod(events, "thread/start").map((event) => event.params?.modelProvider),
-      ).toEqual(isolated ? [undefined, undefined] : ["personal", "personal"]);
-      expect(traceMethod(events, "thread/delete")).toHaveLength(isolated ? 0 : 2);
-      expect(traceMethod(events, "thread/archive")).toHaveLength(0);
+      ).toEqual(["helper", "helper"]);
+      expect(traceMethod(events, "thread/delete")).toHaveLength(0);
+      expect(traceMethod(events, "thread/archive").map(({ params }) => params?.threadId)).toEqual([
+        "thread-1",
+        "thread-2",
+      ]);
     });
   },
   15_000,
@@ -166,8 +169,8 @@ test.each([
       const report = JSON.parse(run.stdout);
       expect(report.run).toMatchObject({
         runsPerCombination: runs,
-        requested: { reasoningEffort: null, provider: null },
-        sessionRetention: "keep",
+        requested: { reasoningEffort: "high", provider: "helper-provider" },
+        sessionRetention: "archive",
         warmupTrials: estimates.warmups,
         completedMeasuredTrials: estimates.measured,
       });

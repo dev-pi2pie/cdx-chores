@@ -70,6 +70,120 @@ compact=true`,
   });
 });
 
+test("benchmarks resolve shared values per file before moving to the next source", () => {
+  const user = file("user", '[codex-bench]\nsession-retention="keep"\ncodex-provider="user"');
+  const project = file(
+    "project",
+    '[cli]\nsession-retention="delete"\ncodex-reasoning-effort="low"',
+  );
+  const preset = file("explicit", '[cli]\ncodex-provider="preset"');
+  const bench = (...files: LoadedFile[]) =>
+    resolveConfiguration(load(...files)).sections["codex-bench"].effective!;
+  expect(bench()["codex-reasoning-effort"]).toEqual({ source: "inherited", value: null });
+  expect(bench(user)["session-retention"]).toEqual({
+    source: "user",
+    sourceSection: "codex-bench",
+    value: "keep",
+  });
+  expect(bench(user, project, preset)).toMatchObject({
+    "session-retention": { source: "project", sourceSection: "cli", value: "delete" },
+    "codex-provider": { source: "explicit", sourceSection: "cli", value: "preset" },
+    "codex-reasoning-effort": { source: "project", sourceSection: "cli", value: "low" },
+  });
+  const overrides = file(
+    "project",
+    `[cli]
+session-retention="delete"
+codex-provider="same"
+[codex-bench]
+session-retention="archive"
+codex-provider="same"`,
+  );
+  expect(bench(user, overrides)).toMatchObject({
+    "session-retention": { source: "project", sourceSection: "codex-bench", value: "archive" },
+    "codex-provider": { source: "project", sourceSection: "codex-bench", value: "same" },
+  });
+  const flags = resolveConfiguration(load(user, overrides), {
+    "codex-bench": { "session-retention": "keep" },
+  });
+  expect(flags.sections["codex-bench"].effective?.["session-retention"]).toEqual({
+    source: "cli",
+    value: "keep",
+  });
+});
+
+test("each file can supply a separate benchmark default without sharing helper axes", () => {
+  const snapshot = resolveConfiguration(
+    load(
+      file("user", '[cli]\ncodex-provider="user"\ncodex-speed="fast"'),
+      file("project", '[cli]\ncodex-reasoning-effort="high"\ncodex-model="helper"'),
+      file("explicit", '[cli]\nsession-retention="keep"\ncodex-timeout="2m"'),
+    ),
+  );
+  expect(snapshot.sections["codex-bench"].effective).toMatchObject({
+    "codex-provider": { source: "user", sourceSection: "cli", value: "user" },
+    "codex-reasoning-effort": { source: "project", sourceSection: "cli", value: "high" },
+    "session-retention": { source: "explicit", sourceSection: "cli", value: "keep" },
+    "codex-model": { source: "inherited", value: null },
+    "codex-speed": { source: "inherited", value: null },
+  });
+  expect(snapshot.sections["codex-bench"].effective).not.toHaveProperty("codex-timeout");
+});
+
+test.each(["codex-provider", "codex-reasoning-effort", "session-retention"])(
+  "invalid [cli] %s blocks only consumers of shared settings even after overrides",
+  (key) => {
+    const snapshot = resolveConfiguration(
+      load(
+        file("user", `[cli]\n${key}=false`),
+        file(
+          "project",
+          '[cli]\nno-color=true\n[codex-bench]\ncodex-provider="valid"\ncodex-reasoning-effort="low"\nsession-retention="keep"',
+        ),
+      ),
+      {
+        "codex-bench": {
+          "codex-provider": "override",
+          "codex-reasoning-effort": "high",
+          "session-retention": "archive",
+        },
+      },
+    );
+    expect(snapshot.issues).toMatchObject([
+      { scope: "shared", source: "user", section: "cli", keys: [key] },
+    ]);
+    expect(snapshot.sections.cli.status).toBe("invalid");
+    expect(snapshot.sections.cli.effective?.["no-color"]?.value).toBe(true);
+    expect(blockingIssue(snapshot)).toBeUndefined();
+    expect(blockingIssue(snapshot, "cli")).toBe(snapshot.issues[0]);
+    for (const section of ["interactive", "codex-bench"] as const) {
+      expect(snapshot.sections[section]).toMatchObject({ status: "blocked", effective: null });
+      expect(blockingIssue(snapshot, section)).toBe(snapshot.issues[0]);
+      const local = resolveConfiguration(load(file("user", `[${section}]\n${key}=false`)));
+      expect(blockingIssue(local, section)?.scope).toBe("command");
+      expect(blockingIssue(local, "cli")).toBeUndefined();
+      expect(
+        blockingIssue(local, section === "interactive" ? "codex-bench" : "interactive"),
+      ).toBeUndefined();
+    }
+  },
+);
+
+test.each(["codex-speed", "codex-model", "codex-timeout"])(
+  "invalid helper %s preserves valid shared settings for benchmarks",
+  (key) => {
+    const snapshot = resolveConfiguration(
+      load(file("project", `[cli]\n${key}=false\nsession-retention="delete"`)),
+    );
+    expect(blockingIssue(snapshot, "interactive")?.scope).toBe("helper");
+    expect(blockingIssue(snapshot, "codex-bench")).toBeUndefined();
+    expect(snapshot.sections["codex-bench"]).toMatchObject({
+      status: "valid",
+      effective: { "session-retention": { value: "delete", sourceSection: "cli" } },
+    });
+  },
+);
+
 test("display defaults and explicit false retain their independent sources", () => {
   expect(resolveConfiguration(load()).sections.cli.effective).toMatchObject({
     "no-color": { source: "default", value: false },

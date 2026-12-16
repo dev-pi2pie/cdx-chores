@@ -10,6 +10,7 @@ import type { LoadedFile } from "./loader";
 import type { FileSource } from "./paths";
 import {
   isSection,
+  isSharedExecutionKey,
   parsePreference,
   sections,
   supports,
@@ -38,7 +39,7 @@ export interface Issue {
     | "workload";
   source: FileSource | "cli" | "effective";
   path?: string;
-  scope: "file" | "global" | "helper" | "command";
+  scope: "file" | "global" | "shared" | "helper" | "command";
   section?: string;
   keys?: string[];
   locations?: Position[];
@@ -51,6 +52,12 @@ export interface Issue {
 
 export const sectionNames = Object.keys(sections) as Section[];
 export { comparisonKeys };
+
+function optionScope(section: Section, key: string): Issue["scope"] {
+  if (section !== "cli") return "command";
+  if (isSharedExecutionKey(key)) return "shared";
+  return supports("interactive", key) ? "helper" : "global";
+}
 
 export function comparisonConflict(values: Record<string, unknown>) {
   const keys = comparisonKeys.filter(
@@ -128,9 +135,8 @@ export function validateFile(file: LoadedFile) {
       const parsed = parsePreference(section, key, option.kind, raw);
       if ("error" in parsed) {
         const span = parsed.index === undefined ? option : origin([section, key, parsed.index])!;
-        const shared = section === "cli" && supports("interactive", key);
         report(
-          { code: parsed.error, scope: shared ? "helper" : scope, section, keys: [key] },
+          { code: parsed.error, scope: optionScope(section, key), section, keys: [key] },
           parsed.error === "unknown" ? option.key : (span.value ?? span.key),
         );
       } else if (supports(section, key)) {
