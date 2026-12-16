@@ -12,7 +12,7 @@ Set the provider, reasoning effort and session retention once in `[cli]`. Intera
 
 ## Current behavior
 
-The schema groups these three settings as `common`. Interactive checks `[cli]` for missing values. Benchmarks currently check only `[codex-bench]`, as the tests confirm.[^schema][^resolution][^tests]
+Before this change, the schema grouped these settings together. Interactive checked `[cli]` for missing values. Benchmarks checked only `[codex-bench]`. [Phase 1](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md#phase-1-shared-settings-and-validation) introduced shared lookup and validation.[^schema][^resolution][^tests]
 
 At `5a799b5a` (`0.2.3-canary.7` in development), Doctor checked each file separately without starting Codex.[^doctor]
 
@@ -118,7 +118,7 @@ For example, if `[cli]` sets invalid retention and `[codex-bench]` sets `keep`, 
 
 ## Implementation Direction
 
-Use the schema’s `common` keys for lookup and validation. Check each file before applying defaults. Reusing the final `[cli]` settings would ignore file priority and copy helper defaults. Keep the existing syntax, flag scope and comparison rules.[^schema][^resolution]
+Use the schema’s `sharedExecution` keys for lookup and validation. Check each file before applying defaults. Reusing the final `[cli]` settings would ignore file priority and copy helper defaults. Keep the existing syntax, flag scope and comparison rules.[^schema][^resolution]
 
 ### How Doctor reports settings
 
