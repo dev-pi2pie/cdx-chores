@@ -2,7 +2,7 @@
 title: "Shared CLI settings for Codex benchmarks"
 created-date: 2026-12-16
 modified-date: 2026-12-16
-status: draft
+status: active
 agent: codex
 ---
 
@@ -24,7 +24,7 @@ Target `0.2.3-canary.7`. Keep the existing file discovery, configuration syntax,
 
 ## Unified job record
 
-At implementation start, mark the plan `active` and link one `in-progress` [job record](../../DOCUMENTATION_POLICY.md#job-records) for all phases. Capture the starting revision, [original Doctor results](../researches/research-2026-12-16-shared-benchmark-scalar-preferences.md#current-behavior) and existing failures.
+Use the [implementation record](jobs/2026-12-16-shared-benchmark-scalar-preferences.md) for the baseline, all three phases and final verification.
 
 For each phase, record changes, tested revision, commands, results, limitations and findings. Review the exact `base..tip` range using eight-character commit IDs before checking off outcomes. If fixes move the tip, rerun affected checks and review the widened range. Distinguish later evidence updates from the tested revision.
 

@@ -176,6 +176,7 @@ cdx-chores codex-bench --no-auto-config --config benchmark.toml
 ## Related Plans
 
 - [Shared CLI settings for Codex benchmarks](../plans/plan-2026-12-16-shared-benchmark-scalar-preferences.md) covers implementation and verification for this change.
+  - The [implementation record](../plans/jobs/2026-12-16-shared-benchmark-scalar-preferences.md) tracks verification and review by phase.
 - [Unified CLI configuration](../plans/plan-2026-12-13-unified-cli-configuration.md) established the original separation of helper and benchmark settings.
 - [CLI configuration behavior refinement](../plans/plan-2026-12-15-cli-configuration-behavior-refinement.md) established the current file selection and Preset rules.
 
