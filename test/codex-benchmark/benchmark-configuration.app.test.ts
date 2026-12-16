@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
+  benchmarkSpawnGuard as guard,
   startCliBenchmark,
   startFixtureCli,
   traceMethod,
@@ -12,7 +14,11 @@ test("a helper error preserves display preferences and independent benchmark exe
   await withRunnerFixture({}, async ({ options, trace }) => {
     const { cwd } = options;
     const preload = join(cwd, "stdout-tty.mjs");
-    await writeFile(preload, 'Object.defineProperty(process.stdout, "isTTY", { value: true });');
+    await writeFile(
+      preload,
+      `import ${JSON.stringify(pathToFileURL(guard).href)};
+Object.defineProperty(process.stdout, "isTTY", { value: true });`,
+    );
     const prompt = join(cwd, "sample.txt");
     await writeFile(prompt, "Fixture prompt");
     const config = join(cwd, "prefs.toml");
@@ -51,7 +57,7 @@ test("the selector can surround benchmark options while --runs stays local", asy
       '[codex-bench]\nruns = 3\nsession-retention = "archive"',
     );
     const invoke = (...args: string[]) => {
-      const fixture = startFixtureCli(options, args);
+      const fixture = startFixtureCli(options, args, guard);
       fixture.child.stdin.end();
       return fixture.completion;
     };
@@ -96,11 +102,11 @@ test.each(["combined", "isolated"])(
         join(options.cwd, "preset.toml"),
         '[cli]\ncodex-provider="helper"\nsession-retention="archive"\n[codex-bench]\nruns=1',
       );
-      const result = await startCliBenchmark({ ...options, runs: undefined }, [
-        ...(isolated ? ["--no-auto-config"] : []),
-        "--config=preset.toml",
-        "--json",
-      ]).completion;
+      const result = await startCliBenchmark(
+        { ...options, runs: undefined },
+        [...(isolated ? ["--no-auto-config"] : []), "--config=preset.toml", "--json"],
+        guard,
+      ).completion;
       expect(result.ok, result.stderr).toBe(true);
       expect(JSON.parse(result.stdout).run).toMatchObject({
         requested: { provider: "helper" },
@@ -139,7 +145,7 @@ test.each(["shared delete", "override keep", "isolated keep"])(
           : cases + '\nsession-retention="keep"',
       );
       const args = [...(isolated ? ["--no-auto-config"] : []), "--config=benchmark.toml", "--json"];
-      const inspect = startFixtureCli(options, ["doctor", "config", ...args]);
+      const inspect = startFixtureCli(options, ["doctor", "config", ...args], guard);
       inspect.child.stdin.end();
       const result = await inspect.completion;
       expect(result.ok, result.stderr).toBe(true);
@@ -156,7 +162,7 @@ test.each(["shared delete", "override keep", "isolated keep"])(
         source: "explicit",
         sourceSection: remove ? "cli" : "codex-bench",
       });
-      const run = await startCliBenchmark({ ...options, runs: undefined }, args).completion;
+      const run = await startCliBenchmark({ ...options, runs: undefined }, args, guard).completion;
       expect(run.ok, run.stderr).toBe(true);
       const report = JSON.parse(run.stdout);
       expect(report.run).toMatchObject({
@@ -167,6 +173,7 @@ test.each(["shared delete", "override keep", "isolated keep"])(
         completedMeasuredTrials: bench.workload.measured,
       });
       const events = await trace();
+      expect(traceMethod(events, "guard/spawn")).toHaveLength(1);
       const lookups = traceMethod(events, "model/list");
       const starts = traceMethod(events, "thread/start");
       expect(lookups.length).toBeGreaterThan(0);
@@ -214,12 +221,12 @@ test.each(["skipped", "failed"])(
       status === "skipped" ? { mismatchedCompletion: "thread" as const } : { retentionError: true };
     await withRunnerFixture(scenario, async ({ options, trace }) => {
       await writeFile(join(options.cwd, "cdx-chores.toml"), '[cli]\nsession-retention="delete"');
-      const result = await startCliBenchmark(options, ["--json"]).completion;
+      const result = await startCliBenchmark(options, ["--json"], guard).completion;
+      expect(result.exitCode).toBe(1);
       const report = JSON.parse(result.stdout);
       expect(report.run.sessionRetention).toBe("delete");
       const deletes = traceMethod(await trace(), "thread/delete");
       if (status === "skipped") {
-        expect(result.exitCode).toBe(1);
         expect(deletes).toHaveLength(0);
         expect(report.trials).toMatchObject([{ status: "failed", sessionRetention: { status } }]);
       } else {
@@ -246,7 +253,7 @@ test.each(["codex-provider", "codex-reasoning-effort", "session-retention"])(
           key +
           '=false\n[codex-bench]\ncodex-provider="fixture"\ncodex-reasoning-effort="high"\nsession-retention="archive"',
       );
-      const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"], guard);
       inspect.child.stdin.end();
       const result = await inspect.completion;
       expect(result.exitCode).toBe(2);
@@ -255,18 +262,22 @@ test.each(["codex-provider", "codex-reasoning-effort", "session-retention"])(
         issues: [{ scope: "shared", source: "project", keys: [key] }],
         sections: { "codex-bench": { status: "blocked" } },
       });
-      const rejected = await startCliBenchmark(options, [
-        "--codex-provider",
-        "fixture",
-        "--codex-reasoning-effort",
-        "low",
-        "--session-retention",
-        "keep",
-      ]).completion;
+      const rejected = await startCliBenchmark(
+        options,
+        [
+          "--codex-provider",
+          "fixture",
+          "--codex-reasoning-effort",
+          "low",
+          "--session-retention",
+          "keep",
+        ],
+        guard,
+      ).completion;
       expect(rejected.exitCode).toBe(2);
       expect(rejected.stderr).toContain(key);
       expect(await trace()).toEqual([]);
-      const bypass = await startCliBenchmark(options, ["--no-config", "--json"]).completion;
+      const bypass = await startCliBenchmark(options, ["--no-config", "--json"], guard).completion;
       expect(bypass.ok, bypass.stderr).toBe(true);
       expect(JSON.parse(bypass.stdout).run).toMatchObject({
         requested: { provider: null, reasoningEffort: null },
@@ -308,7 +319,7 @@ test.each([
         join(cwd, "cdx-chores.json"),
         JSON.stringify({ cli: shared, "codex-bench": settings }),
       );
-      const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"], guard);
       inspect.child.stdin.end();
       const result = await inspect.completion;
       expect(result.ok, result.stderr).toBe(true);
@@ -319,7 +330,9 @@ test.each([
         warmups: pairs,
         total: pairs * (runs + 1),
       });
-      const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"]).completion;
+      expect(await trace()).toEqual([]);
+      const run = await startCliBenchmark({ ...options, runs: undefined }, ["--json"], guard)
+        .completion;
       expect(run.ok, run.stderr).toBe(true);
       expect(run.stderr).toBe("");
       const report = JSON.parse(run.stdout);
@@ -345,7 +358,7 @@ test.each([
           "model-a",
         ]);
       if (runs === 2) {
-        const override = await startCliBenchmark(options, ["--json"]).completion;
+        const override = await startCliBenchmark(options, ["--json"], guard).completion;
         expect(override.ok, override.stderr).toBe(true);
         expect(JSON.parse(override.stdout).run).toMatchObject({
           warmupTrials: 2,
@@ -376,7 +389,7 @@ show-token-usage=true
 runs=1`,
     );
     const run = (...args: string[]) =>
-      startCliBenchmark({ ...options, runs: undefined }, args).completion;
+      startCliBenchmark({ ...options, runs: undefined }, args, guard).completion;
     // The simulated catalog advertises Ultrafast for model-a only.
     const configured = await run();
     expect(configured.ok, configured.stderr).toBe(true);

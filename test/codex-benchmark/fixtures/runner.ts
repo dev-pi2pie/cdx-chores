@@ -87,6 +87,7 @@ export interface RunnerFixture {
 
 const nodeCallerBuilds = new Map<string, ReturnType<typeof Bun.build>>();
 const syntheticServer = join(import.meta.dir, "benchmark-app-server.mjs");
+export const benchmarkSpawnGuard = join(import.meta.dir, "benchmark-spawn-guard.mjs");
 
 export async function buildNodeCaller(entry: string, cwd: string) {
   let pending = nodeCallerBuilds.get(entry);
