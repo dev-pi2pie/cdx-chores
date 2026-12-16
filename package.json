@@ -54,8 +54,8 @@
   "dependencies": {
     "@duckdb/node-api": "^2.0.1-r.1",
     "@inquirer/figures": "3.0.0",
-    "@inquirer/prompts": "9.0.0",
-    "@inquirer/search": "5.0.0",
+    "@inquirer/prompts": "10.0.0",
+    "@inquirer/search": "6.0.0",
     "@openai/codex-sdk": "^0.178.0",
     "@shikijs/transformers": "^4.6.1",
     "commander": "^15.1.0",
