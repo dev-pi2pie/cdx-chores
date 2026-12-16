@@ -122,8 +122,164 @@ test.each(["combined", "isolated"])(
   15_000,
 );
 
+test.each(["shared delete", "override keep", "isolated keep"])(
+  "Doctor and all eight synthetic trials agree on %s",
+  async (mode) => {
+    await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+      const isolated = mode === "isolated keep";
+      const remove = mode === "shared delete";
+      const shared =
+        '[cli]\ncodex-provider="company"\ncodex-reasoning-effort="low"\nsession-retention="delete"';
+      const cases = '[codex-bench]\ncase=["model-b=fast","model-a=ultrafast"]\nruns=3';
+      await writeFile(join(options.cwd, "cdx-chores.toml"), shared);
+      await writeFile(
+        join(options.cwd, "benchmark.toml"),
+        remove
+          ? shared + "\n" + cases + '\ncodex-reasoning-effort="high"'
+          : cases + '\nsession-retention="keep"',
+      );
+      const args = [...(isolated ? ["--no-auto-config"] : []), "--config=benchmark.toml", "--json"];
+      const inspect = startFixtureCli(options, ["doctor", "config", ...args]);
+      inspect.child.stdin.end();
+      const result = await inspect.completion;
+      expect(result.ok, result.stderr).toBe(true);
+      expect(await trace()).toEqual([]);
+      const bench = JSON.parse(result.stdout).configuration.sections["codex-bench"];
+      expect(bench.workload).toEqual({ pairs: 2, warmups: 2, measured: 6, total: 8 });
+      const provider = isolated ? null : "company";
+      const reasoningEffort = isolated ? null : remove ? "high" : "low";
+      const sessionRetention = remove ? "delete" : "keep";
+      expect(bench.effective["codex-provider"].value).toBe(provider);
+      expect(bench.effective["codex-reasoning-effort"].value).toBe(reasoningEffort);
+      expect(bench.effective["session-retention"]).toEqual({
+        value: sessionRetention,
+        source: "explicit",
+        sourceSection: remove ? "cli" : "codex-bench",
+      });
+      const run = await startCliBenchmark({ ...options, runs: undefined }, args).completion;
+      expect(run.ok, run.stderr).toBe(true);
+      const report = JSON.parse(run.stdout);
+      expect(report.run).toMatchObject({
+        requested: { provider, reasoningEffort },
+        sessionRetention,
+        runsPerCombination: 3,
+        warmupTrials: bench.workload.warmups,
+        completedMeasuredTrials: bench.workload.measured,
+      });
+      const events = await trace();
+      const lookups = traceMethod(events, "model/list");
+      const starts = traceMethod(events, "thread/start");
+      expect(lookups.length).toBeGreaterThan(0);
+      expect(starts).toHaveLength(8);
+      for (const event of [...lookups, ...starts]) {
+        expect(event.params?.modelProvider).toBe(provider ?? undefined);
+      }
+      const ids = Array.from({ length: 8 }, (_, i) => "thread-" + (i + 1));
+      expect(traceMethod(events, "turn/start").map((e) => e.params?.effort)).toEqual(
+        Array(8).fill(reasoningEffort ?? undefined),
+      );
+      expect(traceMethod(events, "turn/completed").map((e) => e.params)).toMatchObject(
+        ids.map((threadId) => ({ threadId, turnId: "turn-" + threadId })),
+      );
+      expect(traceMethod(events, "thread/archive")).toHaveLength(0);
+      expect(traceMethod(events, "thread/delete").map((e) => e.params?.threadId)).toEqual(
+        remove ? ids : [],
+      );
+      expect(report.trials).toMatchObject(
+        ids.map((threadId, index) => ({
+          threadId,
+          turnId: "turn-" + threadId,
+          status: "completed",
+          warmup: index < 2,
+          sessionRetention: { status: remove ? "deleted" : "kept", threadId },
+        })),
+      );
+      for (let i = 0; i < 8; i += 2) {
+        expect(report.trials.slice(i, i + 2)).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ model: "model-b", requestedSpeed: "fast" }),
+            expect.objectContaining({ model: "model-a", requestedSpeed: "ultrafast" }),
+          ]),
+        );
+      }
+    });
+  },
+  30_000,
+);
+
+test.each(["skipped", "failed"])(
+  "shared deletion reports %s without losing trial evidence",
+  async (status) => {
+    const scenario =
+      status === "skipped" ? { mismatchedCompletion: "thread" as const } : { retentionError: true };
+    await withRunnerFixture(scenario, async ({ options, trace }) => {
+      await writeFile(join(options.cwd, "cdx-chores.toml"), '[cli]\nsession-retention="delete"');
+      const result = await startCliBenchmark(options, ["--json"]).completion;
+      const report = JSON.parse(result.stdout);
+      expect(report.run.sessionRetention).toBe("delete");
+      const deletes = traceMethod(await trace(), "thread/delete");
+      if (status === "skipped") {
+        expect(result.exitCode).toBe(1);
+        expect(deletes).toHaveLength(0);
+        expect(report.trials).toMatchObject([{ status: "failed", sessionRetention: { status } }]);
+      } else {
+        expect(deletes).toHaveLength(2);
+        expect(report.run.completedMeasuredTrials).toBe(1);
+        expect(report.trials[1]).toMatchObject({
+          status: "completed",
+          eligible: true,
+          sessionRetention: { status, threadId: "thread-2" },
+        });
+      }
+    });
+  },
+  15_000,
+);
+
+test.each(["codex-provider", "codex-reasoning-effort", "session-retention"])(
+  "invalid shared %s blocks startup despite valid file and flag overrides",
+  async (key) => {
+    await withRunnerFixture({ traceStartup: true }, async ({ options, trace }) => {
+      await writeFile(
+        join(options.cwd, "cdx-chores.toml"),
+        "[cli]\n" +
+          key +
+          '=false\n[codex-bench]\ncodex-provider="fixture"\ncodex-reasoning-effort="high"\nsession-retention="archive"',
+      );
+      const inspect = startFixtureCli(options, ["doctor", "config", "--json"]);
+      inspect.child.stdin.end();
+      const result = await inspect.completion;
+      expect(result.exitCode).toBe(2);
+      expect(JSON.parse(result.stdout).configuration).toMatchObject({
+        issueCount: 1,
+        issues: [{ scope: "shared", source: "project", keys: [key] }],
+        sections: { "codex-bench": { status: "blocked" } },
+      });
+      const rejected = await startCliBenchmark(options, [
+        "--codex-provider",
+        "fixture",
+        "--codex-reasoning-effort",
+        "low",
+        "--session-retention",
+        "keep",
+      ]).completion;
+      expect(rejected.exitCode).toBe(2);
+      expect(rejected.stderr).toContain(key);
+      expect(await trace()).toEqual([]);
+      const bypass = await startCliBenchmark(options, ["--no-config", "--json"]).completion;
+      expect(bypass.ok, bypass.stderr).toBe(true);
+      expect(JSON.parse(bypass.stdout).run).toMatchObject({
+        requested: { provider: null, reasoningEffort: null },
+        sessionRetention: "keep",
+      });
+    });
+  },
+  45_000,
+);
+
 test.each([
   { name: "inherited axes", settings: {}, pairs: 1, runs: 3 },
+  { name: "model matrix", settings: { "codex-model": ["model-b", "model-a"] }, pairs: 2, runs: 3 },
   {
     name: "speed matrix",
     settings: { "codex-speed": ["standard", "Fast"], runs: 2 },
@@ -175,7 +331,8 @@ test.each([
         completedMeasuredTrials: estimates.measured,
       });
       expect(traceMethod(await trace(), "turn/start")).toHaveLength(estimates.total);
-      if (!settings.case) expect(report.run.requested.models).toEqual([null]);
+      if (!settings.case)
+        expect(report.run.requested.models).toEqual(settings["codex-model"] ?? [null]);
       if (!settings.case && !settings["codex-speed"])
         expect(report.run.requested.speeds).toEqual([null]);
       if (settings.case)

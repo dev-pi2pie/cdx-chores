@@ -46,6 +46,10 @@ codex-reasoning-effort = "HIGH"
 codex-provider = "Company"
 codex-timeout = "35s"
 session-retention = "delete"
+[codex-bench]
+codex-provider = "Benchmark"
+codex-reasoning-effort = "low"
+session-retention = "keep"
 `,
       );
       await writeFile(join(cwd, "rows.csv"), "value\n1\n");
