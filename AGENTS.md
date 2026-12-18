@@ -19,7 +19,7 @@ Assumptions:
 
 Testing scratch-space note:
 
-- Prefer `examples/playground/` for isolated manual smoke-test artifacts and temporary local test files (instead of creating ad-hoc temp folders at the repository root).
+- Prefer an OS temporary directory for disposable artifacts. `examples/playground/` is a good fit when the check depends on the repository layout or when keeping its artifacts would help with later inspection.
 
 ---
 
