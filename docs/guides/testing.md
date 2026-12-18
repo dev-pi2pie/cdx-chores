@@ -1,7 +1,7 @@
 ---
 title: "Contributor Testing Guide"
 created-date: 2026-09-06
-modified-date: 2026-12-16
+modified-date: 2026-12-18
 status: completed
 agent: codex
 ---
@@ -61,7 +61,7 @@ Additional prerequisites depend on the selected suite:
 
 For PDF rendering, follow `cdx-chores doctor` and use [Pandoc 2.0 or newer](markdown-pdf-usage.md#requirements). The [suite preflight](../../scripts/testing/execution/prerequisite-probe.ts) records the installed version without imposing a separate minimum or maximum. Some reader assertions depend on the installed version because [list parsing differs across releases](markdown-pdf-usage.md#codex-helper-choice).
 
-Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.24.0 || ^24.24.0 || >=26.15.0`. These minimums follow the [December 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). Node.js 23 and 25 remain unsupported.
+Application and Codex preflight check the Node.js executable on `PATH` against `engines.node` in [`package.json`](../../package.json). The supported range is `^22.24.0 || ^24.24.0 || >=26.15.1`. The 22.x and 24.x minimums follow the [December 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). Node.js 26.15.1 includes the [critical `JSON.parse()` fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). Node.js 23 and 25 remain unsupported.
 
 Keep package dependencies aligned with the lockfile. The runner checks installed tools and existing native caches. It does not install tools or download missing DuckDB extensions. Install or repair a reported prerequisite before retrying. See the [suite requirements](../../scripts/testing/suites/suite-policy.ts) and [Node.js baseline verification](../plans/jobs/2026-12-14-nodejs-security-baseline-refresh.md#verification).
 
