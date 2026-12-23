@@ -3,6 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 
+if (process.argv[2] === "exec" && process.argv[3] === "--help") process.exit(0);
+
 const env = { home: process.env.CODEX_HOME ?? null, marker: process.env.CDX_TEST_ENV_MARKER };
 const send = (message) => console.log(JSON.stringify(message));
 if (process.argv[2] === "app-server") {

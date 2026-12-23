@@ -24,10 +24,7 @@ AbortSignal.timeout = (ms) => {
   return signal;
 };
 
-const childProcess = createRequire(import.meta.url)("node:child_process");
-const spawn = childProcess.spawn;
-childProcess.spawn = (executable, args, options) => {
-  const env = options?.env ?? process.env;
+function check(executable, env) {
   if (
     executable !== recorder ||
     !lstatSync(recorder).isFile() ||
@@ -38,6 +35,18 @@ childProcess.spawn = (executable, args, options) => {
   ) {
     throw new Error("Refusing a launch outside the synthetic SDK recorder.");
   }
+}
+
+const childProcess = createRequire(import.meta.url)("node:child_process");
+const execFile = childProcess.execFile;
+const spawn = childProcess.spawn;
+childProcess.execFile = (executable, args, options, callback) => {
+  check(executable, options?.env ?? process.env);
+  return execFile(executable, args, options, callback);
+};
+childProcess.spawn = (executable, args, options) => {
+  const env = options?.env ?? process.env;
+  check(executable, env);
   const timeoutMs = timeouts.get(options?.signal) ?? null;
   return spawn(executable, args, {
     ...options,

@@ -27,7 +27,7 @@ export function runCli(
   args: string[],
   cwd = REPO_ROOT,
   env?: NodeJS.ProcessEnv,
-): { exitCode: number; stdout: string; stderr: string } {
+): { exitCode: number | null; stdout: string; stderr: string } {
   const proc = Bun.spawnSync({
     cmd: [process.execPath, join(REPO_ROOT, "src/bin.ts"), ...args],
     cwd,

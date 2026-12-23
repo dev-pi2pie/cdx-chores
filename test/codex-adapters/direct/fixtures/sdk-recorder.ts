@@ -41,6 +41,7 @@ export function withSdkRecorder<T>(
     const source = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] !== "exec") process.exit(1);
+if (args[1] === "--help") process.exit(0);
 const timeoutMs = JSON.parse(process.env.FIXTURE_SDK_TIMEOUT);
 require("node:fs").appendFileSync(${JSON.stringify(trace)}, JSON.stringify({args, timeoutMs}) + "\\n");
 process.stdin.resume();
