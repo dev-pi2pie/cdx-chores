@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
+if (process.argv[2] === "exec" && process.argv[3] === "--help") process.exit(0);
+
 const threadId = "owned-fixture-thread";
 function record(event) {
   appendFileSync(

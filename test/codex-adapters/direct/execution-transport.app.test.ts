@@ -62,11 +62,11 @@ describe("Codex execution SDK transport", () => {
         "read-only",
       ]);
       expect(args![args!.indexOf("--cd") + 1]).toBe(recorder.cwd);
-      expect(configArguments(args!)).toEqual([
+      expect(configArguments(args!).sort()).toEqual([
+        'approval_policy="never"',
         'model_reasoning_effort="low"',
         "sandbox_workspace_write.network_access=true",
         'web_search="disabled"',
-        'approval_policy="never"',
       ]);
     });
   });

@@ -23,7 +23,12 @@ check(process.env.CDX_CHORES_CODEX_PATH, process.env);
 
 // Check the actual SDK and discovery launches even if the adapter drops the override.
 const childProcess = createRequire(import.meta.url)("node:child_process");
+const execFile = childProcess.execFile;
 const spawn = childProcess.spawn;
+childProcess.execFile = (executable, args, options, callback) => {
+  check(executable, options?.env ?? process.env);
+  return execFile(executable, args, options, callback);
+};
 childProcess.spawn = (executable, args, options) => {
   check(executable, options?.env ?? process.env);
   return spawn(executable, args, options);
